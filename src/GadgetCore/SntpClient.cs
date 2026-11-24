@@ -41,22 +41,54 @@ public static class SntpClient
 
         var r = res.Buffer;
         if (r.Length < 48) throw new InvalidOperationException("Short NTP reply");
+        byte liVN = (byte)(r[0] >> 2);
+        if ((liVN & 0x07) < 2) throw new InvalidOperationException("Bad NTP version in reply");
+        if ((r[0] >> 6) == 3) throw new InvalidOperationException("Server reports clock unsynchronised (LI=3)");
         byte mode = (byte)(r[0] & 7);
         if (mode != 4 && mode != 1) throw new InvalidOperationException("Not an NTP reply");
         byte stratum = r[1];
-        if (stratum == 0 || stratum > 15) throw new InvalidOperationException("Invalid NTP stratum");
+        if (stratum == 0)
+            throw new InvalidOperationException("Kiss-o'-death from server: " + KissCode(r));
+        if (stratum > 15) throw new InvalidOperationException("Invalid NTP stratum");
+
+        // The reply must carry OUR transmit timestamp back in its Origin field (bytes 24-31).
+        // Without this check a spoofed/stale/bogus packet could produce any offset — including
+        // multi-year ones that crash the OS when applied.
+        ulong origin = FromNtp(r, 24);
+        long originDeltaSec = (long)((origin - ntp) >> 32);
+        if (Math.Abs(originDeltaSec) > 60)
+            throw new InvalidOperationException("Origin timestamp mismatch — reply does not match our request");
 
         ulong t2 = FromNtp(r, 32);   // server receive
         ulong t3 = FromNtp(r, 40);   // server transmit
 
-        var spanT1 = TimeSpan.FromTicks(TicksFromNtp(ToNtp(t1)));
+        var spanT1 = TimeSpan.FromTicks(TicksFromNtp(ntp));
         var spanT2 = TimeSpan.FromTicks(TicksFromNtp(t2));
         var spanT3 = TimeSpan.FromTicks(TicksFromNtp(t3));
         var spanT4 = t4 - DateTime.UnixEpoch;
 
+        // sanity: server timestamps must be in a plausible window (±1 year of local time)
+        if (Math.Abs((spanT2 - spanT4).TotalDays) > 365 || Math.Abs((spanT3 - spanT4).TotalDays) > 365)
+            throw new InvalidOperationException("Implausible server timestamps — refusing this sample");
+
         var roundTrip = (spanT4 - spanT1) - (spanT3 - spanT2);
         var offset = ((spanT2 - spanT1) + (spanT3 - spanT4)) / 2;   // ≈ server − local
         return new Result(roundTrip, offset);
+    }
+
+    private static string KissCode(byte[] r)
+    {
+        try
+        {
+            var chars = new char[4];
+            for (int i = 0; i < 4; i++)
+            {
+                byte b = r[8 + i];
+                chars[i] = b >= 32 && b < 127 ? (char)b : '?';
+            }
+            return new string(chars);
+        }
+        catch { return "?"; }
     }
 
     private const long NtpTicksEpoch = 621355968000000000L;   // DateTime(1900,1,1).Ticks
