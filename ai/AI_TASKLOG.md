@@ -4,11 +4,41 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 03-12-2026 03:53:51 | [T10: Round 7 — menu PopupAnimation via ContextMenu template, snap rect-republish, update on startup+30min, ⟳ left, CPU name Viewbox, drives icons+byte offsets 16/24+volume-first, network names/IP-link/rate rows/Gbps/ExtIP hover, TickList adjacent-step drag](#task-t10-round-7--menu-popupanimation-via-contextmenu-template-snap-rect-republish-update-on-startup30min--left-cpu-name-viewbox-drives-iconsbyte-offsets-1624volume-first-network-namesip-linkrate-rsgbgpsextip-hover-ticklist-adjacent-step-drag) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 13/13 | 25m | none |
 | 03-12-2026 02:33:00 | [T9: Round 6 — instant menu (popup anim), snap proximity, drag-by-text fix, footer build line + manual update, CPU P/H colors + sockets + compact, drives one-line agg + byte-offset fix, network descriptions/WiFi/IP/down/ExtIP](#task-t9-round-6--instant-menu-popup-anim-snap-proximity-drag-by-text-fix-footer-build-line--manual-update-cpu-ph-colors--sockets--compact-drives-one-line-agg--byte-offset-fix-network-descriptionswifidownextip) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 17/17 | 55m | none |
 | 03-12-2026 00:42:48 | [T8: Round 5 — per-monitor snap, hover legend, drag-by-text, instant menu, CPU temps/sockets, network one-liners](#task-t8-round-5--per-monitor-snap-hover-legend-drag-by-text-instant-menu-cpu-tempssockets-network-one-liners) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 15/15 | 20m | none |
 | 02-12-2026 23:25:51 | [T7: Round 4 — icons in taskbar+exe, wifi icon, fonts, snap edges, graphs, tick-lists](#task-t7-round-4--icons-in-taskbar-exe-wifi-icon-fonts-snap-edges-graphs-tick-lists) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 10m | none |
 
 > ✅ **6 completed task(s)** — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T10: Round 7 — menu PopupAnimation via ContextMenu template, snap rect-republish, update on startup+30min, ⟳ left, CPU name Viewbox, drives icons+byte offsets 16/24+volume-first, network names/IP-link/rate rows/Gbps/ExtIP hover, TickList adjacent-step drag
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> (all code done, all 5 projects build 0 errors, render-verified via harness, smoke-tested, bin\ published framework-dependent; **awaiting user desktop test** — same branch as T8/T9, merge all when approved)
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 03-12-2026 03:53:51
+- **Last Updated**: 03-12-2026 03:53:51
+- **Time Spent**: 25m
+- **Branch**: [`feat/ai-round-5-feedback`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-5-feedback)
+- **Commit(s)**: pending (log commit + code commit this round)
+- **Blockers**: none
+- **Findings & Notes**:
+  - General a (menu still needs 1 px move): the r6 "implicit Popup style PopupAnimation=None" never applied to the top-level ContextMenu because the ContextMenu default template sets PART_Popup's PopupAnimation via a **local attribute** (beats an implicit style). ROOT FIX: a custom `MenuStyle.ContextMenuTemplate()` with `PART_Popup PopupAnimation="None"` set as ContextMenu's `Control.Template`. ContextMenu has NO public `PopupAnimation` property/DP (both a style setter and an instance set failed to compile) — the template is the only lever.
+  - General b (magnet to another gadget only works after that gadget moves): the `.rect` files expire after 10 s and were published only on LocationChanged/settle. FIX: GadgetWindow now republishes its own rect on a 2 s DispatcherTimer so other gadgets always see a fresh rect while it sits still. (Per-monitor + >16 px perpendicular-overlap gating from r6 kept.)
+  - General c: UpdateNotifier now checks on startup (~6 s) and every 30 min (was 1 h, no startup).
+  - General d: footer ⟳ moved to column 0 (LEFT), build/update text column 1 — matches the network ExtIP refresh button position.
+  - CPU a: model name wrapped in a Viewbox (Stretch=Uniform, StretchDirection=DownOnly) so long dual-Xeon names fit one line.
+  - Drives a (icons "removed"): the app-wide implicit TextBlock style is Foreground=black; MakeRateCell's ▲/▼ icon TextBlock set no Foreground → black-on-dark = invisible. FIX: icon takes `value.Foreground`.
+  - Drives b (wrong values + broken graphs) + drives c (C/D/E identical): r6's "byte offsets 56/64" was WRONG — DISK_PERFORMANCE puts ReadTransferCount/WriteTransferCount (BYTES) at **16/24**; 56/64 are ReadTime/WriteTime (durations) → ~100× wrong rates → graphs flat. Reverted to 16/24 in VolumeCounters + PhysicalCounters. Also now prefer **Volume** counter first (only one that separates partitions sharing one physical disk → C/D/E differ). NOTE: Explorer's copy speed is largely RAM-cache; these are the volume's real byte counters (Task Manager tracks these). Needs user re-test of the big copy.
+  - Network a (names removed): the r6 refactor set `_nameLine.Text=s.Name` with NO Foreground → black-on-dark. FIX: `_nameLine.Foreground=Theme.White` (and _wifiLine). Names + adapter descriptions both show.
+  - Network b: interface now two rows — row1 `IP: <addr>` LEFT + `Link: <x>Gbps` RIGHT; row2 `Private/Public` LEFT + `▲ up (green) ▼ down (yellow)` RIGHT. Fmt.LinkSpeed reverted to full units (Gbps/Mbps/Kbps).
+  - Network c: ExtIP Hyperlink ToolTip = "Click to open myip.com in the browser" (NavigateUri set so click works).
+  - drives d / network (drag jiggle): the live reorder jumped straight to the target slot, then the neighbour's shifted midpoint re-triggered a swap-back at the same pointer → oscillation. FIX: move ONE adjacent slot toward the target per mouse-move (`step = to>from? from+1 : from-1`) — stable and smooth.
+- **Full Context Notes for AI Agents**:
+  - Files changed: `src/GadgetCore/MenuStyle.cs` (ContextMenuTemplate + style), `src/GadgetCore/GadgetWindow.cs` (2 s Snap.Publish timer; footer column swap; OpenMenu comment), `src/GadgetCore/UpdateNotifier.cs` (startup + 30 min), `src/GadgetCore/Fmt.cs` (LinkSpeed full units), `src/GadgetCore/TickList.cs` (adjacent-step drag), `src/CpuMeter/MainWindow.cs` (Viewbox name), `src/DrivesMeter/Sampler.cs` (offsets 16/24 + volume-first), `src/DrivesMeter/MainWindow.cs` (MakeRateCell icon foreground), `src/NetworkMeter/MainWindow.cs` (IfBlock rewrite: name/desc/wifi/row1/row2, _nameLine Foreground, ExtIP tooltip).
+  - Render harness: `c:\temp\ai_artifacts\20261203_035205_round7-verify` (compiles src globs; PNGs in its `--nologo` subdir). All four windows + two options render correctly.
+  - Cannot verify headless (need user desktop): right-click menu timing, drag feel, snap magnetism, live cable-down, big-copy rate magnitude, Wi-Fi band.
 
 ---
 
