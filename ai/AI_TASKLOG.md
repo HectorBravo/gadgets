@@ -4,12 +4,8 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
-| 02-12-2026 06:16:01 | [T5: Windows Restart Manager registration for all 4 gadgets (auto-relaunch after reboot)](#task-t5-windows-restart-manager-registration-for-all-4-gadgets-auto-relaunch-after-reboot) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 5/5 | 18m | none |
-| 24-11-2026 21:33:00 | [T4: Fix DigitalClock sync-time crash + Chrome tab rescue](#task-t4-fix-digitalclock-sync-time-crash--chrome-tab-rescue) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/7 | 49m | none |
-| 24-11-2026 04:21:45 | [T3: Review round 2 — 21 global + 17 gadget-specific fixes](#task-t3-review-round-2--21-global--17-gadget-specific-fixes) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 14/14 | 6h 5m | none |
-| 23-11-2026 01:21:00 | [T1: Rust desktop gadgets (cpu/drives/network/clock)](#task-t1-rust-desktop-gadgets-cpudrivesnetworkclock) | <span style="background-color:#da3633;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">blocked</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/14 | 7h 30m | superseded — Rust removed, see [T2](#task-t2-migrate-all-4-gadgets-rust--csharpwpf) (done) |
 
-> ✅ **2 completed task(s)** — [View completed tasks](#completed-tasks)
+> ✅ **5 completed task(s)** — [View completed tasks](#completed-tasks)
 
 ---
 
@@ -65,13 +61,13 @@ None yet.
 
 ## Task T4: Fix DigitalClock sync-time crash + Chrome tab rescue
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
 - **Created**: 24-11-2026 21:33:00
 - **Last Updated**: 02-12-2026 06:55:00
 - **Time Spent**: 35m
 - **Branch**: [`fix/ai-ntp-clock-jump-crash`](https://github.com/HectorBravo/gadgets/tree/fix/ai-ntp-clock-jump-crash)
-- **Commit(s)**: [cff8596](https://github.com/HectorBravo/gadgets/commit/cff8596), [6871c64](https://github.com/HectorBravo/gadgets/commit/6871c64)
+- **Commit(s)**: [cff8596](https://github.com/HectorBravo/gadgets/commit/cff8596), [6871c64](https://github.com/HectorBravo/gadgets/commit/6871c64), [a7740fc](https://github.com/HectorBravo/gadgets/commit/a7740fc381b8cc21b4944a328e67fdeabe8fdedc) (merge to main)
 - **Blockers**: none
 - **Findings & Notes**:
   - **Crash root cause CONFIRMED**: `TimeSync.ApplyOffset` called Win32 `SetSystemTime()` with an unvalidated NTP offset. Event log shows the OS clock jumped to **year 2096** (Kernel-Power 41 + EventLog 6008 logged at 23/11/2096). Chrome's Preferences sessions event_log timestamps confirm: crash events at 15649002275654012 (= 2096-11-23). A bogus/huge clock step destabilises kernel drivers/cert validation → two hard crashes; post-reboot cert errors were residual clock skew.
@@ -97,8 +93,8 @@ None yet.
 - [x] Subtask 3 — Harden TimeSync (±15 min cap, w32tm delegation, year range guard)
 - [x] Subtask 4 — Tab rescue analysis: prove rollback viability; extract recoverable URLs (CSV/HTML/JSON)
 - [x] Subtask 5 — Rebuild all gadgets + verify DigitalClock runs; live-test sync (small offset OK, huge offset rejected) (done 02-12-2026: all 5 build clean, DigitalClock alive, live offset −0.234 s, all reject paths confirmed)
-- [ ] Subtask 6 — Release new digital-clock version with changelog; merge to main; delete branch
-- [ ] Subtask 7 — Final task log update
+- [x] Subtask 6 — Release new digital-clock version with changelog; merge to main; delete branch
+- [x] Subtask 7 — Final task log update
 
 ### Full Context Notes for AI Agents
 
@@ -356,4 +352,6 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
 | 24-11-2026 04:21:45 | [T3: Review round 2 — 21 global + 17 gadget-specific fixes](#task-t3-review-round-2--21-global--17-gadget-specific-fixes) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 14/14 | 6h 5m |
+| 02-12-2026 06:16:01 | [T5: Windows Restart Manager registration for all 4 gadgets (auto-relaunch after reboot)](#task-t5-windows-restart-manager-registration-for-all-4-gadgets-auto-relaunch-after-reboot)  <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>  5/5  18m |
+| 24-11-2026 21:33:00 | [T4: Fix DigitalClock sync-time crash + Chrome tab rescue](#task-t4-fix-digitalclock-sync-time-crash--chrome-tab-rescue) |  | 7/7 | 50m |
 | 23-11-2026 12:00:57 | [T2: Migrate all 4 gadgets Rust → C#/WPF](#task-t2-migrate-all-4-gadgets-rust--csharpwpf) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 10/10 | 18m |
