@@ -4,10 +4,61 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 02-12-2026 06:16:01 | [T5: Windows Restart Manager registration for all 4 gadgets (auto-relaunch after reboot)](#task-t5-windows-restart-manager-registration-for-all-4-gadgets-auto-relaunch-after-reboot) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 3/5 | 10m | none |
 | 24-11-2026 04:21:45 | [T3: Review round 2 — 21 global + 17 gadget-specific fixes](#task-t3-review-round-2--21-global--17-gadget-specific-fixes) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 14/14 | 6h 5m | none |
 | 23-11-2026 01:21:00 | [T1: Rust desktop gadgets (cpu/drives/network/clock)](#task-t1-rust-desktop-gadgets-cpudrivesnetworkclock) | <span style="background-color:#da3633;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">blocked</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/14 | 7h 30m | superseded — Rust removed, see [T2](#task-t2-migrate-all-4-gadgets-rust--csharpwpf) (done) |
 
 > ✅ **2 completed task(s)** — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T5: Windows Restart Manager registration for all 4 gadgets (auto-relaunch after reboot)
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 02-12-2026 06:16:01
+- **Last Updated**: 02-12-2026 06:16:01
+- **Time Spent**: 10m
+- **Branch**: [`feat/ai-gadget-application-restart`](https://github.com/HectorBravo/gadgets/tree/feat/ai-gadget-application-restart)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - Port of the `nvidia_app` T53 feature: makes each gadget "restartable" so Windows relaunches it after a reboot / Windows Update via `kernel32!RegisterApplicationRestart`.
+  - **DRY design**: all 4 gadgets (`CpuMeter`, `DigitalClock`, `DrivesMeter`, `NetworkMeter`) share one `GadgetApplication` (constructed once per process in each `Program.Main`), so the registration lives in `GadgetCore` (`ApplicationRestart.Register()`) called from `GadgetApplication`'s constructor — zero changes to the four `Program.cs` files, exactly one registration per process.
+  - Flags: `RESTART_NO_LOGOFF | RESTART_NO_HIBERNATE` (same as nvidia_app) — back on reboot/shutdown/update; a quiet sign-out or hibernate does not relaunch; crash/hang recovery still restarts. NULL cmd line → Windows appends `/Restart` (gadgets ignore it, open normally). Wrapped in `try/catch` so registration never breaks startup.
+  - **Build:** all 4 gadget projects `dotnet build -c Release` → **0 errors, 0 warnings**.
+  - **Runtime/reboot verification:** not yet run (needs a live reboot on the target box, same caveat as nvidia_app T53). Requires the OS sign-in option "Automatically save my restartable apps…" to be enabled.
+  - **Base/branch isolation:** this was built on a **separate `git worktree` off `main`** because the primary working tree is on `fix/ai-ntp-clock-jump-crash` with **uncommitted T4 WIP** (`src/GadgetCore/SntpClient.cs`) and `tmp_ntptest/`. That branch and its WIP were **not touched**. Note `main` here does NOT yet contain T4's commits (`cff8596`, `17b4b54`).
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- [ ] (02-12-2026 06:16:01) Merge `feat/ai-gadget-application-restart` into `main` now (no release), or leave the branch pushed for review? (Primary tree has pending T4 work.)
+
+**Confirmed (user provided):**
+
+- (02-12-2026 06:16:01) "Add the same feature to the gadgets in the repo D:\Repos\gadgets" → (implemented + built on an isolated worktree off main).
+
+### Subtasks / Plan
+
+- [x] Subtask 1 — Explore repo; pick DRY design (shared `GadgetApplication` ctor).
+- [x] Subtask 2 — Add `src/GadgetCore/ApplicationRestart.cs`; call `ApplicationRestart.Register()` from `GadgetApplication` ctor.
+- [x] Subtask 3 — Build all 4 gadgets → 0/0.
+- [ ] Subtask 4 — Commit on the AI branch + `git push -u` (isolated worktree; primary tree's T4 WIP untouched).
+- [ ] Subtask 5 — (await user) merge to `main` + final log; **no** `release-csharp.ps1` run.
+
+### Full Context Notes for AI Agents
+
+> Self-contained recovery notes.
+
+- **Repo:** `D:/Repos/gadgets` (remote `https://github.com/HectorBravo/gadgets.git`). C#/.NET 8 WPF (`net8.0-windows`). 4 gadgets + shared `src/GadgetCore` (ns `HectorBravo.Gadgets.Core`). No root `AGENTS.md`; no project-map freshness mandate.
+- **Entry points:** each gadget `src/<G>/Program.cs` → `public static class Program` with `[STAThread] public static void Main()` doing `var app = new GadgetApplication { ShutdownMode = ShutdownMode.OnExplicitShutdown }; app.Run(new MainWindow());`.
+- **Change (on worktree branch):**
+  1. NEW `src/GadgetCore/ApplicationRestart.cs`: `[Flags] public enum RestartFlags` (NoCrash 0x1, NoReboot 0x2, NoHibernate 0x4, NoShutdown 0x8, NoLogoff 0x10, NoHang 0x40) + `public static class ApplicationRestart` with `[DllImport("kernel32.dll", CharSet=CharSet.Unicode)] private static extern int RegisterApplicationRestart(string?, RestartFlags)` and `public static void Register()` → `RegisterApplicationRestart(null, NoLogoff|NoHibernate)` in `try/catch`.
+  2. `src/GadgetCore/GadgetApplication.cs` ctor now calls `MenuStyle.Apply(this); ApplicationRestart.Register();`.
+- **Worktree location (temporary):** `C:\temp\ai_artifacts\20261202_061419_gadgets-restart\wt` (branch `feat/ai-gadget-application-restart`, based off `main` @ `e89b12b`). Remove with `git -C 'D:\Repos\gadgets' worktree remove <path> --force` when done; artifacts dir also under `%TEMP%\ai_artifacts`.
+- **Commit/merge flow (on go-ahead):** AI identity via `$env:GIT_AUTHOR_NAME/COMMITTER_NAME='AI_bot'` only (email stays `hbravo@cuic.net`, no `git config`). Dedicated `docs(ai):` before-push log commit + `feat(gadgets): [ai] ...` code commit, push `-u`. Merge to `main` only if user confirms (their fix branch has pending T4). Do NOT run `release-csharp.ps1` (other changes pending). FF the AI branch onto final main + `--force-with-lease`.
 
 ---
 
