@@ -111,10 +111,9 @@ public class MainWindow : GadgetWindow<ClockSettings>
         try
         {
             var r = await SntpClient.QueryAsync(Cfg.Data.NtpServer);
-            var ok = TimeSync.ApplyOffset(r.Offset);
-            _syncStatus.Text = ok
-                ? $"ok ({r.Offset.TotalSeconds:+0.00;-0.00}s)"
-                : $"{r.Offset.TotalSeconds:+0.00;-0.00}s — needs admin to apply";
+            // The measured offset itself is reported first — applying it is the guarded step.
+            string outcome = TimeSync.ApplyOffset(r.Offset);
+            _syncStatus.Text = $"{r.Offset.TotalSeconds:+0.00;-0.00}s — {outcome}";
         }
         catch (Exception ex)
         {
