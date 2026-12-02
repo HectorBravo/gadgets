@@ -18,7 +18,7 @@
 - **Last Updated**: 02-12-2026 23:25:51
 - **Time Spent**: 0m
 - **Branch**: [`feat/ai-round-4-feedback`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-4-feedback)
-- **Commit(s)**: pending
+- **Commit(s)**: [97a89df](https://github.com/HectorBravo/gadgets/commit/97a89df), [d3e9b10](https://github.com/HectorBravo/gadgets/commit/d3e9b106a5859c485be02759f34ad29cc7f4875a) — **awaiting user test of `bin\` before merge to main**
 - **Blockers**: none
 - **Findings & Notes**:
 - User tests from `bin\` — publish **framework-dependent** single-file exes there (NOT self-contained): 0.3–0.6 MB each (was 154 MB self-contained). All 4 smoke-tested (launch + 4 s alive, killed by recorded PID only).
