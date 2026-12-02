@@ -17,7 +17,7 @@ public class OptionsWindow : OptionsWindowBase
 
         // Drives tab (r4): every fixed/removable drive with a tick; drag to reorder
         var dp = new StackPanel { Margin = new Thickness(12) };
-        dp.Children.Add(Hint("Check the drives to show. Drag the handle onto another row to change the order - saved immediately. A drive can never appear twice."));
+        dp.Children.Add(Hint("Check the drives to show. Drag an item onto another to change the order - saved immediately. A drive can never appear twice."));
 
         var shownKeys = new HashSet<string>(cfg.Data.Slots
             .Select(NormKey)
@@ -41,7 +41,7 @@ public class OptionsWindow : OptionsWindowBase
             }
             catch { /* ejecting media etc. */ }
             string label = $"{key}  {(vol.Length > 0 ? vol + " " : "")}({d.DriveType}{size})";
-            entries.Add(new TickEntry(key, label, shownKeys.Contains(key)));
+            entries.Add(new TickEntry(key, label, shownKeys.Contains(NormKey(key))));
         }
         _tick.SetItems(entries);
         _tick.OnChanged = SaveSelection;

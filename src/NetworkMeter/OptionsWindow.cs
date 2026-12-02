@@ -14,26 +14,16 @@ public class OptionsWindow : OptionsWindowBase
     {
         _cfg = cfg;
 
-        // Interfaces tab (#N4 + r4): tick list, drag reorder, All/None + sort
+        // Interfaces tab (#N4 + r5): tick list only — drag the item text to reorder
         var ip = new StackPanel { Margin = new Thickness(12) };
-        ip.Children.Add(Hint("Check the interfaces to show. Drag the handle onto another row to change the order - saved immediately."));
-
-        var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
-        btnRow.Children.Add(MakeButton("Select all", () => _tick.SetAll(true)));
-        btnRow.Children.Add(MakeButton("Select none", () => _tick.SetAll(false)));
-        ip.Children.Add(btnRow);
-
-        var sortRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
-        sortRow.Children.Add(new TextBlock { Text = "Sort:", Foreground = MenuStyle.Fg, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
-        sortRow.Children.Add(MakeButton("Name", () => _tick.SortBy(r => r.Label, StringComparer.OrdinalIgnoreCase)));
-        sortRow.Children.Add(MakeButton("Link speed", () => _tick.SortBy(r => -LinkSpeedOf(r.Key))));
-        ip.Children.Add(sortRow);
+        ip.Children.Add(Hint("Check the interfaces to show. Drag an item onto another to change the order - saved immediately."));
 
         var entries = new List<TickEntry>();
         foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
         {
             if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
-            bool selected = cfg.Data.Interfaces.Count == 0 || cfg.Data.Interfaces.Contains(ni.Id);
+            // null = never configured → default all checked; a saved list = explicit choice (r5a)
+            bool selected = cfg.Data.Interfaces == null || cfg.Data.Interfaces.Contains(ni.Id);
             string speed = ni.Speed <= 0 ? "no link" : Fmt.LinkSpeed(ni.Speed);
             entries.Add(new TickEntry(ni.Id, $"{ni.Name}  ({ni.OperationalStatus}, {speed})", selected, ni.Name));
         }
@@ -120,6 +110,6 @@ public class OptionsWindow : OptionsWindowBase
     {
         _cfg.Data.Interfaces = _tick.Entries.Where(r => r.Checked).Select(r => r.Key).ToList();
         _cfg.Data.InterfaceNames = _tick.Entries.Where(r => r.Checked).Select(r => r.Extra ?? r.Label).ToList();
-        _cfg.Save();                       // saved immediately (#8)
+        _cfg.Save();                       // saved immediately (#8) — empty list = user deselected all (r5a)
     }
 }

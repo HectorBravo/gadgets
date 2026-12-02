@@ -113,8 +113,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         _scale.ScaleX = _scale.ScaleY = ScaleValue(s.Scale);
 
         MouseLeftButtonDown += OnMouseDown;
-        PreviewMouseRightButtonDown += OnRightDown;       // menu opens on right-DOWN (no WPF menu delay)
-        ContextMenuOpening += OnContextMenuOpening;       // keyboard Menu key fallback
+        ContextMenuOpening += OnContextMenuOpening;       // keyboard Menu key (mouse path = WndProc hook)
         LocationChanged += (_, _) => Snap.Publish(_snapName, new WindowInteropHelper(this).Handle);
         Closing += (_, _) => { SaveGeometry(); Application.Current.Shutdown(); };
 
@@ -223,22 +222,29 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
             Win32Drag.SWP_NOSIZE | Win32Drag.SWP_NOZORDER | Win32Drag.SWP_NOACTIVATE);
     }
 
-    // ── right-click common menu (opens on right-DOWN, light styling) ───────────
-    private bool _menuShownByDown;
+    // ── right-click common menu: opens straight from WM_RBUTTONDOWN — the WPF routed
+    //    event may not fire until the mouse MOVES after the click (r5d) ─────────────
+    private ContextMenu? _openMenu;
 
-    private void OnRightDown(object sender, MouseButtonEventArgs e)
+    protected override void OnSourceInitialized(EventArgs e)
     {
-        _menuShownByDown = true;
-        OpenMenu();
-        e.Handled = true;
+        base.OnSourceInitialized(e);
+        (PresentationSource.FromVisual(this) as HwndSource)?.AddHook(MenuHook);
+    }
+
+    private IntPtr MenuHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WM_RBUTTONDOWN = 0x0204;
+        if (msg == WM_RBUTTONDOWN && _openMenu?.IsOpen != true)
+            Dispatcher.BeginInvoke(new Action(OpenMenu));
+        return IntPtr.Zero;
     }
 
     private void OnContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
-        // the right-button path already opened the menu (and suppressed this event's default);
+        // the right-button hook already opened the menu (it also captured the mouse);
         // this handler only covers the keyboard Menu key
-        if (_menuShownByDown) { _menuShownByDown = false; }
-        else OpenMenu();
+        if (_openMenu?.IsOpen != true) OpenMenu();
         e.Handled = true;
     }
 
@@ -246,7 +252,40 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
     {
         var menu = BuildMenu();
         menu.PlacementTarget = this;
-        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+
+        // exact cursor position (device px → screen DIP): PlacementMode.MousePoint would
+        // use the last WPF-known mouse point, which can be stale on a stationary click
+        Win32Drag.GetCursorPos(out var pt);
+        var dip = PointFromScreen(new Point(pt.X, pt.Y));
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.AbsolutePoint;
+        menu.HorizontalOffset = Left + dip.X;
+        menu.VerticalOffset = Top + dip.Y;
+
+        _openMenu = menu;
+        menu.Opened += (_, _) =>
+        {
+            // keep the menu INSIDE the nearest monitor (submenus near the right edge used
+            // to flip to the left and vanish — r2#12): shift the whole popup if needed
+            if (_openMenu == null) return;
+            var src = PresentationSource.FromVisual(_openMenu) as HwndSource;
+            if (src?.CompositionTarget == null) return;
+            var rect = new System.Windows.Int32Rect(
+                (int)_openMenu.HorizontalOffset, (int)_openMenu.VerticalOffset,
+                (int)_openMenu.ActualWidth, (int)_openMenu.ActualHeight);
+            var sw = System.Windows.SystemParameters.VirtualScreenLeft;
+            var sh = System.Windows.SystemParameters.VirtualScreenTop;
+            var fixX = 0.0; var fixY = 0.0;
+            if (rect.X + rect.Width > sw + System.Windows.SystemParameters.VirtualScreenWidth)
+                fixX = sw + System.Windows.SystemParameters.VirtualScreenWidth - (rect.X + rect.Width) - 4;
+            if (rect.Y + rect.Height > sh + System.Windows.SystemParameters.VirtualScreenHeight)
+                fixY = sh + System.Windows.SystemParameters.VirtualScreenHeight - (rect.Y + rect.Height) - 4;
+            if (fixX != 0 || fixY != 0)
+            {
+                _openMenu.HorizontalOffset += fixX;
+                _openMenu.VerticalOffset += fixY;
+            }
+        };
+        menu.Closed += (_, _) => { if (_openMenu == menu) _openMenu = null; };
         menu.IsOpen = true;                           // shown on this very event — no delay
     }
 

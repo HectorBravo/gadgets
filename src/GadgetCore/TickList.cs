@@ -69,37 +69,34 @@ public class TickList : StackPanel
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition());
 
-        // drag handle (the checkbox must never start a drag — only the ≡ grip does)
-        var grip = new TextBlock
-        {
-            Text = "\u2261",
-            Foreground = Theme.Muted,
-            FontSize = 14,
-            Width = 18,
-            TextAlignment = TextAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            Cursor = Cursors.SizeNS,
-            ToolTip = "Drag onto another row to reorder",
-        };
-        Grid.SetColumn(grip, 0); row.Children.Add(grip);
-
+        // the tick (box only — no text on the checkbox itself)
         var cb = new CheckBox
         {
-            Content = e.Label,
             Foreground = MenuStyle.Fg,
             IsChecked = e.Checked,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(4, 0, 0, 0),
+            Margin = new Thickness(2, 0, 6, 0),
         };
         e.Box = cb;
         cb.Checked += (_, _) => { e.Checked = true; OnChanged?.Invoke(); };
         cb.Unchecked += (_, _) => { e.Checked = false; OnChanged?.Invoke(); };
-        Grid.SetColumn(cb, 1); row.Children.Add(cb);
+        Grid.SetColumn(cb, 0); row.Children.Add(cb);
+
+        // the item text: dragging IT reorders the row (r5c); hovering shows the alt label
+        var lbl = new TextBlock
+        {
+            Text = e.Label,
+            Foreground = MenuStyle.Fg,
+            FontSize = 12.5,
+            VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = e.Label + "\nDrag to reorder",
+        };
+        Grid.SetColumn(lbl, 1); row.Children.Add(lbl);
 
         Point down = default;
         bool armed = false;
-        grip.PreviewMouseLeftButtonDown += (_, ev) => { down = ev.GetPosition(null); armed = true; };
-        grip.MouseMove += (_, ev) =>
+        lbl.PreviewMouseLeftButtonDown += (_, ev) => { down = ev.GetPosition(null); armed = true; };
+        lbl.MouseMove += (_, ev) =>
         {
             if (!armed || ev.LeftButton != MouseButtonState.Pressed) return;
             var p = ev.GetPosition(null);
@@ -109,7 +106,7 @@ public class TickList : StackPanel
             _drag = e;
             DragDrop.DoDragDrop(row, new DataObject(typeof(TickEntry), e), DragDropEffects.Move);
         };
-        grip.MouseLeftButtonUp += (_, _) => armed = false;
+        lbl.MouseLeftButtonUp += (_, _) => armed = false;
 
         row.DragOver += (_, ev) =>
         {

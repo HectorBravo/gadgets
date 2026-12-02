@@ -19,6 +19,13 @@ public class LineGraph : FrameworkElement
     private double _minY, _maxY;
     private bool _hasData;
 
+    // hover legend (r5b): shows every series' value at the hovered time while the pointer
+    // is over the graph (hidden during drags)
+    private readonly System.Windows.Controls.ToolTip _tip = new()
+    {
+        Placement = System.Windows.Controls.Primitives.PlacementMode.Mouse,
+    };
+
     /// <summary>Fixed axis (overrides auto-scale) when set.</summary>
     public double? FixedMax { get; set; }
 
@@ -27,8 +34,50 @@ public class LineGraph : FrameworkElement
 
     public LineGraph()
     {
-        IsHitTestVisible = false;   // let drags pass through to the window
+        IsHitTestVisible = true;    // hover legend; button events still bubble to the window (drag works)
         SnapsToDevicePixels = true;
+    }
+
+    protected override void OnMouseMove(System.Windows.Input.MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (e.LeftButton == System.Windows.Input.MouseButtonState.Pressed) { _tip.IsOpen = false; return; }   // dragging
+
+        var s = _series;
+        int n = 0;
+        foreach (var x in s) if (x.Samples.Count > n) n = x.Samples.Count;
+        if (n < 2 || ActualWidth < 4) { _tip.IsOpen = false; return; }
+
+        int cap = Capacity > 0 ? Math.Max(Capacity, n) : n;
+        if (cap < 2) cap = 2;
+        double x0 = e.GetPosition(this).X;
+        double offset = ActualWidth * (cap - n) / (cap - 1.0);
+        if (offset < 0) offset = 0;
+        int i = (int)Math.Round((x0 - offset) * (cap - 1) / ActualWidth);
+        if (i < 0) i = 0;
+        if (i >= n) i = n - 1;
+
+        var sb = new System.Text.StringBuilder();
+        var fmt = LegendFormat;
+        foreach (var ser in s)
+        {
+            int k = Math.Min(i, ser.Samples.Count - 1);
+            if (k < 0) continue;
+            if (sb.Length > 0) sb.AppendLine();
+            string v = fmt != null ? fmt(ser.Samples[k]) : ser.Samples[k].ToString("0.##");
+            sb.Append(ser.Name).Append(": ").Append(v);
+        }
+        if (sb.Length == 0) { _tip.IsOpen = false; return; }
+
+        _tip.Content = sb.ToString();
+        _tip.PlacementTarget = this;
+        _tip.IsOpen = true;
+    }
+
+    protected override void OnMouseLeave(System.Windows.Input.MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        _tip.IsOpen = false;
     }
 
     public void SetSeries(List<Series> series)

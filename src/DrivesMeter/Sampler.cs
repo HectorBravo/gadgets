@@ -126,11 +126,17 @@ public sealed class Sampler
         return result;
     }
 
-    /// <summary>Read/write bytes/s for a drive: volume IOCTL → physical IOCTL → perf counters.</summary>
+    /// <summary>
+    /// Read/write bytes/s for a drive. Physical-disk IOCTL first (r5c): it matches Task
+    /// Manager and survives volumes whose perf data is restricted — \\.\PhysicalDriveN opens
+    /// fine without elevation here. Volume IOCTL is the fallback, then OS perf counters.
+    /// NOTE: NTFS keeps cached writes in RAM and flushes them lazily — a bursty 1.9 GB/s
+    /// Explorer copy can legitimately show low counter values; counters = actual disk traffic.
+    /// </summary>
     private (double read, double write) Counters(string driveColon, DateTime now)
     {
-        var (ok, r, w) = VolumeCounters(driveColon);
-        if (!ok) (ok, r, w) = PhysicalCounters(driveColon);
+        var (ok, r, w) = PhysicalCounters(driveColon);
+        if (!ok) (ok, r, w) = VolumeCounters(driveColon);
 
         if (ok)
         {
