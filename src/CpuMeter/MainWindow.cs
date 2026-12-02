@@ -66,12 +66,20 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
         // ── processor model line (r6d), then per-processor lines: core/thread counts and
         //    their effective clock (+ memory speed) ──
+        // the model name is variable-length (dual Xeons are long) → a Viewbox shrinks the
+        // text to fit the fixed gadget width on ONE line, never growing past Body size (r7 cpu-a)
         _cpuName.Foreground = Theme.White;
         _cpuName.FontSize = Theme.Body;
         _cpuName.FontWeight = FontWeights.Bold;
-        _cpuName.TextTrimming = TextTrimming.CharacterEllipsis;
-        _cpuName.Margin = new Thickness(0, 1, 0, 0);
-        root.Children.Add(_cpuName);
+        _cpuName.TextWrapping = TextWrapping.NoWrap;
+        var nameBox = new Viewbox
+        {
+            Child = _cpuName,
+            Stretch = Stretch.Uniform,
+            StretchDirection = StretchDirection.DownOnly,
+            Margin = new Thickness(0, 1, 0, 0),
+        };
+        root.Children.Add(nameBox);
         _procRows.Margin = new Thickness(0, 1, 0, 0);
         root.Children.Add(_procRows);
         _speedLine.FontSize = Theme.Body;

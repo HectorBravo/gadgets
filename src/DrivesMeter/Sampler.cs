@@ -127,16 +127,17 @@ public sealed class Sampler
     }
 
     /// <summary>
-    /// Read/write bytes/s for a drive. Physical-disk IOCTL first (r5c): it matches Task
-    /// Manager and survives volumes whose perf data is restricted — \\.\PhysicalDriveN opens
-    /// fine without elevation here. Volume IOCTL is the fallback, then OS perf counters.
-    /// NOTE: NTFS keeps cached writes in RAM and flushes them lazily — a bursty 1.9 GB/s
-    /// Explorer copy can legitimately show low counter values; counters = actual disk traffic.
+    /// Read/write bytes/s for a drive. Volume IOCTL FIRST (r7 drives-c): it is the only
+    /// counter that separates partitions sharing one physical disk (C/D/E on the same SSD
+    /// otherwise report identical physical numbers) and it matches per-volume traffic once
+    /// the BYTE fields are read at the right offsets. Physical-disk is the fallback, then
+    /// OS perf counters. NOTE: Explorer's copy speed is largely the RAM cache; these are
+    /// the volume's actual byte counters (Task Manager's disk numbers track these).
     /// </summary>
     private (double read, double write) Counters(string driveColon, DateTime now)
     {
-        var (ok, r, w) = PhysicalCounters(driveColon);
-        if (!ok) (ok, r, w) = VolumeCounters(driveColon);
+        var (ok, r, w) = VolumeCounters(driveColon);
+        if (!ok) (ok, r, w) = PhysicalCounters(driveColon);
 
         if (ok)
         {
@@ -162,9 +163,10 @@ public sealed class Sampler
     /// <summary>
     /// IOCTL_DISK_PERFORMANCE on \\.\C: — the reliable per-volume counter.
     /// NB: the kernel demands an EXACT-size buffer (88 bytes since Win10 1607 — old headers
-    /// say 80); any other size fails with ERROR_INVALID_PARAMETER(87). We allocate 128 and
-    /// parse ReadTransfer/WriteTransfer — the BYTE counters — at offsets 56/64 of
-    /// DISK_PERFORMANCE (16/24 are ServiceTime/ReadTime, NOT bytes — r6a fix).
+    /// say 80); any other size fails with ERROR_INVALID_PARAMETER(87). DISK_PERFORMANCE
+    /// puts the BYTE totals at offsets 16 (ReadTransferCount) and 24 (WriteTransferCount) —
+    /// r6a's 56/64 were ReadTime/WriteTime (durations), which is why the rates looked ~100×
+    /// wrong; the byte fields are back at 16/24 (r7 drives-b fix).
     /// </summary>
     private static (bool ok, ulong read, ulong write) VolumeCounters(string driveColon)
     {
@@ -177,11 +179,11 @@ public sealed class Sampler
             try
             {
                 if (!DeviceIoControl(h, IOCTL_DISK_PERFORMANCE, IntPtr.Zero, 0, buf, 128, out uint ret, IntPtr.Zero)
-                    || ret < 72)
+                    || ret < 32)
                     return (false, 0, 0);
                 byte[] bytes = new byte[ret];
                 Marshal.Copy(buf, bytes, 0, (int)ret);
-                return (true, BitConverter.ToUInt64(bytes, 56), BitConverter.ToUInt64(bytes, 64));
+                return (true, BitConverter.ToUInt64(bytes, 16), BitConverter.ToUInt64(bytes, 24));
             }
             finally { Marshal.FreeHGlobal(buf); }
         }
@@ -189,7 +191,8 @@ public sealed class Sampler
     }
 
     /// <summary>IOCTL_DISK_PERFORMANCE on \\.\PhysicalDriveN (matches Task Manager's disk
-    /// activity). Byte counters at 56/64 — see VolumeCounters (r6a fix).</summary>
+    /// activity). Byte counters at 16/24 — see VolumeCounters (r7 drives-b fix). Used as the
+    /// fallback for volumes whose per-volume perf is blocked.</summary>
     private (bool ok, ulong read, ulong write) PhysicalCounters(string driveColon)
     {
         int disk = PhysicalDiskFor(driveColon[0]);
@@ -204,11 +207,11 @@ public sealed class Sampler
             try
             {
                 if (!DeviceIoControl(h, IOCTL_DISK_PERFORMANCE, IntPtr.Zero, 0, buf, 128, out uint ret, IntPtr.Zero)
-                    || ret < 72)
+                    || ret < 32)
                     return (false, 0, 0);
                 byte[] bytes = new byte[ret];
                 Marshal.Copy(buf, bytes, 0, (int)ret);
-                return (true, BitConverter.ToUInt64(bytes, 56), BitConverter.ToUInt64(bytes, 64));
+                return (true, BitConverter.ToUInt64(bytes, 16), BitConverter.ToUInt64(bytes, 24));
             }
             finally { Marshal.FreeHGlobal(buf); }
         }
