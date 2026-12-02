@@ -163,7 +163,8 @@ public sealed class Sampler
     /// IOCTL_DISK_PERFORMANCE on \\.\C: — the reliable per-volume counter.
     /// NB: the kernel demands an EXACT-size buffer (88 bytes since Win10 1607 — old headers
     /// say 80); any other size fails with ERROR_INVALID_PARAMETER(87). We allocate 128 and
-    /// parse ReadBytes/WriteBytes (offsets 16/24, stable across versions) from raw bytes.
+    /// parse ReadTransfer/WriteTransfer — the BYTE counters — at offsets 56/64 of
+    /// DISK_PERFORMANCE (16/24 are ServiceTime/ReadTime, NOT bytes — r6a fix).
     /// </summary>
     private static (bool ok, ulong read, ulong write) VolumeCounters(string driveColon)
     {
@@ -176,18 +177,19 @@ public sealed class Sampler
             try
             {
                 if (!DeviceIoControl(h, IOCTL_DISK_PERFORMANCE, IntPtr.Zero, 0, buf, 128, out uint ret, IntPtr.Zero)
-                    || ret < 32)
+                    || ret < 72)
                     return (false, 0, 0);
                 byte[] bytes = new byte[ret];
                 Marshal.Copy(buf, bytes, 0, (int)ret);
-                return (true, BitConverter.ToUInt64(bytes, 16), BitConverter.ToUInt64(bytes, 24));
+                return (true, BitConverter.ToUInt64(bytes, 56), BitConverter.ToUInt64(bytes, 64));
             }
             finally { Marshal.FreeHGlobal(buf); }
         }
         finally { CloseHandle(h); }
     }
 
-    /// <summary>IOCTL_DISK_PERFORMANCE on \\.\PhysicalDriveN (needs elevation; kept as a path).</summary>
+    /// <summary>IOCTL_DISK_PERFORMANCE on \\.\PhysicalDriveN (matches Task Manager's disk
+    /// activity). Byte counters at 56/64 — see VolumeCounters (r6a fix).</summary>
     private (bool ok, ulong read, ulong write) PhysicalCounters(string driveColon)
     {
         int disk = PhysicalDiskFor(driveColon[0]);
@@ -202,11 +204,11 @@ public sealed class Sampler
             try
             {
                 if (!DeviceIoControl(h, IOCTL_DISK_PERFORMANCE, IntPtr.Zero, 0, buf, 128, out uint ret, IntPtr.Zero)
-                    || ret < 32)
+                    || ret < 72)
                     return (false, 0, 0);
                 byte[] bytes = new byte[ret];
                 Marshal.Copy(buf, bytes, 0, (int)ret);
-                return (true, BitConverter.ToUInt64(bytes, 16), BitConverter.ToUInt64(bytes, 24));
+                return (true, BitConverter.ToUInt64(bytes, 56), BitConverter.ToUInt64(bytes, 64));
             }
             finally { Marshal.FreeHGlobal(buf); }
         }

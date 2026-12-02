@@ -1,15 +1,21 @@
-﻿using System.Net.NetworkInformation;
+using System.Net;
+using System.Net.NetworkInformation;
 using HectorBravo.Gadgets.Core;
 
 namespace HectorBravo.Gadgets.NetworkMeter;
 
 public record IfSample(
     string Id, string Name, long SpeedBps,
-    double RxRate, double TxRate);
+    double RxRate, double TxRate,
+    bool Up,                              // link state (r6f: "Down" must appear live)
+    string? Description,                  // adapter driver name, 2nd line (r6c)
+    string? Ipv4, bool Private,           // internal address + network scope (r6e)
+    string? WifiSsid);                    // connected Wi-Fi SSID (r6d; rate = SpeedBps)
 
 /// <summary>
 /// Network sampler: per-interface rx/tx bytes/s (from the OS interface statistics — no
-/// packet capture), plus a self-heal counter so a stalled enumeration (#19) recovers.
+/// packet capture), plus link state, adapter description, IPv4/scope and Wi-Fi SSID.
+/// A self-heal counter lets the UI recover from a stalled enumeration (#19).
 /// </summary>
 public sealed class Sampler
 {
@@ -24,6 +30,11 @@ public sealed class Sampler
 
     /// <summary>Per-interface rx/tx history rings (graph per interface).</summary>
     private readonly Dictionary<string, (Ring rx, Ring tx)> _ifHist = new();
+
+    // Wi-Fi SSID: queried every ~5 s (cheap API; the poll is also the "switched
+    // networks" update path — the SSID changes with the connection, r6d)
+    private string? _ssid;
+    private DateTime _ssidAt = DateTime.MinValue;
 
     public (Ring rx, Ring tx) HistFor(string id)
     {
@@ -41,6 +52,9 @@ public sealed class Sampler
         var now = DateTime.Now;
         double sumRx = 0, sumTx = 0;
 
+        AdapterInfo.RefreshDescriptionsAsync();
+
+        bool anyWifi = false;
         try
         {
             foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
@@ -62,14 +76,34 @@ public sealed class Sampler
                 }
                 _prev[ni.Id] = (rx, tx, now);
 
-                sumRx += rxRate;
-                sumTx += txRate;
+                bool up = ni.OperationalStatus == OperationalStatus.Up;    // live link state (r6f)
+                if (up) { sumRx += rxRate; sumTx += txRate; }              // down links carry nothing
+
+                // internal IPv4 + scope (r6e): first unicast that is not loopback
+                string? ip = null; bool priv = false;
+                try
+                {
+                    foreach (var ua in ni.GetIPProperties().UnicastAddresses)
+                    {
+                        if (ua.Address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) continue;
+                        if (IPAddress.IsLoopback(ua.Address)) continue;
+                        ip = ua.Address.ToString();
+                        priv = AdapterInfo.IsPrivateAddress(ua.Address);
+                        break;
+                    }
+                }
+                catch { }
+
+                if (ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211) anyWifi = true;
 
                 var h = HistFor(ni.Id);
                 h.rx.Add(rxRate);
                 h.tx.Add(txRate);
 
-                list.Add(new IfSample(ni.Id, ni.Name, ni.Speed, rxRate, txRate));
+                list.Add(new IfSample(
+                    ni.Id, ni.Name, up ? ni.Speed : 0, rxRate, txRate, up,
+                    AdapterInfo.DescriptionFor(ni.Name), ip, priv,
+                    ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 ? _ssid : null));
             }
 
             // drop histories of interfaces no longer selected (bounded memory — #21)
@@ -82,15 +116,15 @@ public sealed class Sampler
             _prev.Clear();
         }
 
+        if (anyWifi && now - _ssidAt > TimeSpan.FromSeconds(5))
+        {
+            _ssidAt = now;
+            _ssid = AdapterInfo.ConnectedSsid();
+        }
+
         RxHist.Add(sumRx);
         TxHist.Add(sumTx);
         Tick++;
         return list;
     }
 }
-
-
-
-
-
-

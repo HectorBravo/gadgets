@@ -56,23 +56,22 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         _driveRows.Margin = new Thickness(0, 4, 0, 2);
         root.Children.Add(_driveRows);
 
-        // ── aggregate reads/writes values (#D3 + r5d): an "Aggregated" header line and
-        //    compact ▲/▼ values underneath — same style as every drive block ──
-        _aggrRow.RowDefinitions.Add(new RowDefinition());
+        // ── aggregate reads/writes values (#D3 + r5d + r6b): an "Aggregated" header and
+        //    ▲ read + ▼ write on ONE line, values right-aligned within their halves (r6c) ──
         _aggrRow.RowDefinitions.Add(new RowDefinition());
         _aggrRow.RowDefinitions.Add(new RowDefinition());
         var aggrHdr = new TextBlock { Text = "Aggregated", Foreground = Theme.White, FontSize = Theme.Body, FontWeight = FontWeights.Bold };
         Grid.SetRow(aggrHdr, 0); _aggrRow.Children.Add(aggrHdr);
-        var aggrLeft = new TextBlock { FontSize = Theme.Body };
-        aggrLeft.Inlines.Add(new Run("\u25B2 ") { Foreground = Theme.Green });   // read → green (#D7)
-        Grid.SetRow(aggrLeft, 1); _aggrRow.Children.Add(aggrLeft);
-        var aggrRight = new TextBlock { FontSize = Theme.Body };
-        aggrRight.Inlines.Add(new Run("\u25BC ") { Foreground = Theme.Yellow }); // write → yellow (#D7)
-        Grid.SetRow(aggrRight, 2); _aggrRow.Children.Add(aggrRight);
-        _aggrReadVal.Foreground = Theme.Green;
-        _aggrWriteVal.Foreground = Theme.Yellow;
-        aggrLeft.Inlines.Add(_aggrReadVal);
-        aggrRight.Inlines.Add(_aggrWriteVal);
+        var aggrVals = new Grid();
+        aggrVals.ColumnDefinitions.Add(new ColumnDefinition());
+        aggrVals.ColumnDefinitions.Add(new ColumnDefinition());
+        _aggrReadVal.Foreground = Theme.Green;     // read → green (#D7)
+        _aggrWriteVal.Foreground = Theme.Yellow;   // write → yellow (#D7)
+        var aggrLeft = MakeRateCell("\u25B2", _aggrReadVal);
+        Grid.SetColumn(aggrLeft, 0); aggrVals.Children.Add(aggrLeft);
+        var aggrRight = MakeRateCell("\u25BC", _aggrWriteVal);
+        Grid.SetColumn(aggrRight, 1); aggrVals.Children.Add(aggrRight);
+        Grid.SetRow(aggrVals, 1); _aggrRow.Children.Add(aggrVals);
         _aggrRow.Margin = new Thickness(0, 2, 0, 1);
         root.Children.Add(_aggrRow);
 
@@ -168,6 +167,18 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         }
     }
 
+    /// <summary>One rate cell: arrow icon at the left, the value right-aligned inside the
+    /// cell so rates line up across rows (r6c).</summary>
+    internal static FrameworkElement MakeRateCell(string icon, TextBlock value)
+    {
+        var dp = new DockPanel { LastChildFill = true };
+        value.FontSize = Theme.Body;
+        DockPanel.SetDock(value, Dock.Right);
+        dp.Children.Add(value);
+        dp.Children.Add(new TextBlock { Text = icon, FontSize = Theme.Body, Margin = new Thickness(0, 0, 4, 0) });
+        return dp;
+    }
+
     /// <summary>
     /// One drive block (original layout): header (letter + %), "Used: x  Free: y" on ONE
     /// line, "Total: z" with the usage bar filling the rest of that line (ending under the
@@ -182,7 +193,8 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         private readonly TextBlock _usedFreeLine = new();   // "Used: x  Free: y" on one line
         private readonly TextBlock _totalLine = new();      // "Total: z" (left of the bar)
         private readonly UsageBar _bar = new() { Height = 9 };
-        private readonly TextBlock _rwLine = new();         // ▲ reads ▼ writes on its own line (#D7)
+        private readonly TextBlock _readVal = new();        // ▲ rate right-aligned in its half (r6c)
+        private readonly TextBlock _writeVal = new();       // ▼ rate right-aligned in its half (r6c)
         private readonly LineGraph _graph;
 
         public DriveBlock(string letter)
@@ -221,10 +233,17 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             Grid.SetColumn(_bar, 1); totalRow.Children.Add(_bar);
             Root.Children.Add(totalRow);
 
-            // read/write line (green ▲ reads / yellow ▼ writes) (#D7)
-            _rwLine.FontSize = Theme.Body;
-            _rwLine.Margin = new Thickness(0, 1, 0, 0);
-            Root.Children.Add(_rwLine);
+            // read/write line (green ▲ reads / yellow ▼ writes — #D7), rates right-aligned (r6c)
+            var rwGrid = new Grid { Margin = new Thickness(0, 1, 0, 0) };
+            rwGrid.ColumnDefinitions.Add(new ColumnDefinition());
+            rwGrid.ColumnDefinitions.Add(new ColumnDefinition());
+            _readVal.Foreground = Theme.Green;
+            _writeVal.Foreground = Theme.Yellow;
+            var readCell = MakeRateCell("\u25B2", _readVal);
+            Grid.SetColumn(readCell, 0); rwGrid.Children.Add(readCell);
+            var writeCell = MakeRateCell("\u25BC", _writeVal);
+            Grid.SetColumn(writeCell, 1); rwGrid.Children.Add(writeCell);
+            Root.Children.Add(rwGrid);
 
             // per-drive graph (#D2)
             _graph = new LineGraph
@@ -268,12 +287,9 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             _bar.Fraction = frac;
             _bar.Color = Theme.Hex("#158000");
 
-            // read/write line (#D4 correct values, #D5 unit setting, #D7 colors)
-            _rwLine.Inlines.Clear();
-            _rwLine.Inlines.Add(new Run("\u25B2 ") { Foreground = Theme.Green });
-            _rwLine.Inlines.Add(new Run(Fmt.RateU(d.ReadBps, cfg.ReadWriteUnit)) { Foreground = Theme.Green });
-            _rwLine.Inlines.Add(new Run("   \u25BC ") { Foreground = Theme.Yellow });
-            _rwLine.Inlines.Add(new Run(Fmt.RateU(d.WriteBps, cfg.ReadWriteUnit)) { Foreground = Theme.Yellow });
+            // read/write values (#D4 correct values, #D5 unit setting, #D7 colors, r6c aligned)
+            _readVal.Text = Fmt.RateU(d.ReadBps, cfg.ReadWriteUnit);
+            _writeVal.Text = Fmt.RateU(d.WriteBps, cfg.ReadWriteUnit);
 
             // per-drive graph (reads green / writes yellow — same colors as the text) (#D7),
             // trimmed to the configured history (#g r4/#18) and sized by the height option (#a r5)

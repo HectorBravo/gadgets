@@ -88,10 +88,12 @@ public class MainWindow : GadgetWindow<NetSettings>
             ToolTip = "Re-check the external IP",
         };
         refreshBtn.MouseLeftButtonUp += (_, ev) => { _extIp.Refresh(); ev.Handled = true; };
+        refreshBtn.Tag = "clickable";
         Grid.SetColumn(refreshBtn, 0); extGrid.Children.Add(refreshBtn);
 
         _extIpLine.FontSize = Theme.Body;
         _extIpLine.Margin = new Thickness(0, 2, 0, 1);
+        _extIpLine.Tag = "clickable";         // presses reach the Hyperlink, not the drag handler (r6g)
         Grid.SetColumn(_extIpLine, 1); extGrid.Children.Add(_extIpLine);
         root.Children.Add(extGrid);
 
@@ -163,10 +165,12 @@ public class MainWindow : GadgetWindow<NetSettings>
             _extIp.Refresh();                       // fire-and-forget; Display shows "…" until ready
             _extGrid.Visibility = Visibility.Visible;
             _extIpLine.Inlines.Clear();
-            _extIpLine.Inlines.Add(new Run("Ext IP: ") { Foreground = Theme.White });
+            _extIpLine.Inlines.Add(new Run("External IP: ") { Foreground = Theme.White });
             var ipRun = new Run(_extIp.Display);
             var link = new Hyperlink(ipRun)
             {
+                NavigateUri = new System.Uri("https://myip.com"),   // REQUIRED: without it
+                // RequestNavigate never fires and the link renders disabled (r6g root cause)
                 Foreground = Theme.Blue,
                 TextDecorations = null,
                 ToolTip = "Open myip.com",
@@ -247,13 +251,22 @@ public class MainWindow : GadgetWindow<NetSettings>
         return r;
     }
 
-    /// <summary>One interface: name line, link speed line, up/down rates + its own traffic graph.</summary>
+    /// <summary>One interface: name + adapter description, link/▲/▼ on one line with the
+    /// link left and the rates right-aligned, Wi-Fi line when wireless, IPv4 + scope line,
+    /// and its own traffic graph (same scale/height as the aggregate).</summary>
     private sealed class IfBlock
     {
         public StackPanel Root { get; } = new() { Margin = new Thickness(0, 2, 0, 3) };
 
-        private readonly TextBlock _nameLine = new();
-        private readonly TextBlock _ratesLine = new();   // link + ▲/▼ on ONE line (e r5)
+        private readonly TextBlock _nameLine = new();       // connection name (bold)
+        private readonly TextBlock _descLine = new();       // adapter description (muted, r6c)
+        private readonly TextBlock _linkVal = new();        // "1Gbps" / "Down" (left, r6b/f)
+        private readonly TextBlock _upVal = new();          // ▲ rate right-aligned (r6b)
+        private readonly TextBlock _downVal = new();        // ▼ rate right-aligned (r6b)
+        private readonly TextBlock _wifiLine = new();       // Wi-Fi: SSID · link Mbit/s (r6d)
+        private readonly TextBlock _ipAddr = new();         // IPv4 left-aligned (r6e)
+        private readonly TextBlock _ipScope = new();        // Private/Public right-aligned (r6e)
+        private readonly Grid _ipGrid = new();
         private readonly LineGraph _graph = new()
         {
             Height = 40,
@@ -261,21 +274,63 @@ public class MainWindow : GadgetWindow<NetSettings>
             LegendFormat = v => Fmt.Rate(v),
         };
 
+        /// <summary>Arrow at the left of the cell, value right-aligned inside it.</summary>
+        private static FrameworkElement RateCell(string icon, TextBlock value, Brush brush)
+        {
+            var dp = new DockPanel { LastChildFill = true, Margin = new Thickness(8, 0, 0, 0) };
+            value.FontSize = Theme.Body;
+            value.Foreground = brush;
+            DockPanel.SetDock(value, Dock.Right);
+            dp.Children.Add(value);
+            dp.Children.Add(new TextBlock { Text = icon, FontSize = Theme.Body, Foreground = brush, Margin = new Thickness(0, 0, 4, 0) });
+            return dp;
+        }
+
         public void Update(IfSample s, RateUnit unit, double[] txSeries, double[] rxSeries, int capSeconds, double graphHeight, double? sharedMax)
         {
-            // interface name (label white — #20)
-            _nameLine.Inlines.Clear();
-            _nameLine.Inlines.Add(new Run(s.Name) { Foreground = Theme.White, FontWeight = FontWeights.Bold });
+            // connection name (bold white) + adapter description below (muted, non bold) (#20, r6c)
+            _nameLine.Text = s.Name;
+            _descLine.Visibility = string.IsNullOrEmpty(s.Description) ? Visibility.Collapsed : Visibility.Visible;
+            _descLine.Text = s.Description ?? "";
 
-            // one line: link speed (light blue) + up (green) + down (yellow) (#N1/#N3, e r5)
-            _ratesLine.Inlines.Clear();
-            string speed = s.SpeedBps <= 0 ? "—" : Fmt.LinkSpeed(s.SpeedBps);
-            _ratesLine.Inlines.Add(new Run("Link: ") { Foreground = Theme.White });
-            _ratesLine.Inlines.Add(new Run(speed) { Foreground = Theme.Blue });
-            _ratesLine.Inlines.Add(new Run("  \u25B2 ") { Foreground = Theme.Green });
-            _ratesLine.Inlines.Add(new Run(Fmt.RateU(s.TxRate, unit)) { Foreground = Theme.Green });
-            _ratesLine.Inlines.Add(new Run("  \u25BC ") { Foreground = Theme.Yellow });
-            _ratesLine.Inlines.Add(new Run(Fmt.RateU(s.RxRate, unit)) { Foreground = Theme.Yellow });
+            // link value left-aligned; "Down" in red the moment the cable goes away (r6f)
+            _linkVal.Inlines.Clear();
+            _linkVal.Inlines.Add(new Run("Link: ") { Foreground = Theme.White });
+            if (!s.Up)
+                _linkVal.Inlines.Add(new Run("Down") { Foreground = Theme.Red, FontWeight = FontWeights.Bold });
+            else
+                _linkVal.Inlines.Add(new Run(s.SpeedBps <= 0 ? "\u2014" : Fmt.LinkSpeed(s.SpeedBps)) { Foreground = Theme.Blue });
+
+            // ▲ up (green) / ▼ down (yellow) right-aligned (#N3, r6b)
+            _upVal.Text = Fmt.RateU(s.TxRate, unit);
+            _downVal.Text = Fmt.RateU(s.RxRate, unit);
+
+            // Wi-Fi line (r6d): SSID + negotiated link speed (adapter Speed is the Wi-Fi
+            // rate; the frequency field is pending user confirmation — round-6 notes)
+            if (!string.IsNullOrEmpty(s.WifiSsid))
+            {
+                _wifiLine.Visibility = Visibility.Visible;
+                _wifiLine.Inlines.Clear();
+                _wifiLine.Inlines.Add(new Run("Wi-Fi: ") { Foreground = Theme.White });
+                _wifiLine.Inlines.Add(new Run(s.WifiSsid!) { Foreground = Theme.Blue });
+                if (s.SpeedBps > 0)
+                {
+                    _wifiLine.Inlines.Add(new Run(" \u00B7 ") { Foreground = Theme.White });
+                    _wifiLine.Inlines.Add(new Run($"{s.SpeedBps / 1_000_000.0:0} Mbit/s") { Foreground = Theme.Blue });
+                }
+            }
+            else _wifiLine.Visibility = Visibility.Collapsed;
+
+            // IPv4 left-aligned + Private/Public right-aligned (r6e)
+            if (!string.IsNullOrEmpty(s.Ipv4))
+            {
+                _ipGrid.Visibility = Visibility.Visible;
+                _ipAddr.Inlines.Clear();
+                _ipAddr.Inlines.Add(new Run(s.Ipv4) { Foreground = Theme.Blue });
+                _ipScope.Text = s.Private ? "Private" : "Public";
+                _ipScope.Foreground = s.Private ? Theme.Green : Theme.Yellow;
+            }
+            else _ipGrid.Visibility = Visibility.Collapsed;
 
             // per-interface graph: same scale AND same height as the aggregate graph (#b r4)
             _graph.Capacity = Math.Max(2, capSeconds);
@@ -293,9 +348,36 @@ public class MainWindow : GadgetWindow<NetSettings>
             _nameLine.FontSize = Theme.Body;
             Root.Children.Add(_nameLine);
 
-            _ratesLine.FontSize = Theme.Body;
-            _ratesLine.Margin = new Thickness(0, 1, 0, 0);
-            Root.Children.Add(_ratesLine);
+            _descLine.FontSize = 11;
+            _descLine.Foreground = Theme.Muted;
+            _descLine.TextTrimming = TextTrimming.CharacterEllipsis;
+            Root.Children.Add(_descLine);
+
+            // one line: link LEFT; ▲/▼ rates right-aligned inside their halves (r6b)
+            var line = new Grid { Margin = new Thickness(0, 1, 0, 0) };
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.ColumnDefinitions.Add(new ColumnDefinition());
+            line.ColumnDefinitions.Add(new ColumnDefinition());
+            _linkVal.FontSize = Theme.Body;
+            Grid.SetColumn(_linkVal, 0); line.Children.Add(_linkVal);
+            var upCell = RateCell("\u25B2", _upVal, Theme.Green);
+            Grid.SetColumn(upCell, 1); line.Children.Add(upCell);
+            var downCell = RateCell("\u25BC", _downVal, Theme.Yellow);
+            Grid.SetColumn(downCell, 2); line.Children.Add(downCell);
+            Root.Children.Add(line);
+
+            _wifiLine.FontSize = Theme.Body;
+            _wifiLine.Margin = new Thickness(0, 1, 0, 0);
+            Root.Children.Add(_wifiLine);
+
+            _ipGrid.ColumnDefinitions.Add(new ColumnDefinition());
+            _ipGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _ipAddr.FontSize = Theme.Body;
+            Grid.SetColumn(_ipAddr, 0); _ipGrid.Children.Add(_ipAddr);
+            _ipScope.FontSize = Theme.Body;
+            Grid.SetColumn(_ipScope, 1); _ipGrid.Children.Add(_ipScope);
+            _ipGrid.Margin = new Thickness(0, 1, 0, 0);
+            Root.Children.Add(_ipGrid);
 
             Root.Children.Add(_graph);
         }

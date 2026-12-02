@@ -19,17 +19,43 @@ public class OptionsWindow : OptionsWindowBase
         ip.Children.Add(Hint("Check the interfaces to show. Drag an item onto another to change the order - saved immediately."));
 
         var entries = new List<TickEntry>();
+        AdapterInfo.RefreshDescriptionsAsync();
         foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
         {
             if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
             // null = never configured → default all checked; a saved list = explicit choice (r5a)
             bool selected = cfg.Data.Interfaces == null || cfg.Data.Interfaces.Contains(ni.Id);
-            string speed = ni.Speed <= 0 ? "no link" : Fmt.LinkSpeed(ni.Speed);
-            entries.Add(new TickEntry(ni.Id, $"{ni.Name}  ({ni.OperationalStatus}, {speed})", selected, ni.Name));
+            string speed = ni.Speed <= 0 ? "no link" : Fmt.LinkSpeedLong(ni.Speed);
+            // second line with the adapter description (r6c), e.g. "Realtek Gaming 2.5GbE…"
+            string? desc = AdapterInfo.DescriptionFor(ni.Name);
+            entries.Add(new TickEntry(ni.Id, $"{ni.Name}  ({ni.OperationalStatus}, {speed})", selected, ni.Name, desc));
         }
         _tick.SetItems(entries);
         _tick.OnChanged = SaveSelection;
         ip.Children.Add(_tick);
+
+        // adapter descriptions arrive asynchronously (WMI) — rebuild the list once when
+        // they do, preserving the user's current checks/order, so the 2nd lines appear
+        var rebuild = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = System.TimeSpan.FromMilliseconds(1500),
+        };
+        rebuild.Tick += (_, _) =>
+        {
+            if (AdapterInfo.Pending) return;                    // WMI still running — wait
+            rebuild.Stop();
+            if (entries.Exists(e2 => string.IsNullOrEmpty(e2.Label2) &&
+                                     AdapterInfo.DescriptionFor(e2.Extra ?? "") != null))
+            {
+                var cur = _tick.Entries;
+                var again = new List<TickEntry>();
+                foreach (var e2 in cur)
+                    again.Add(new TickEntry(e2.Key, e2.Label, e2.Checked, e2.Extra,
+                                            AdapterInfo.DescriptionFor(e2.Extra ?? "")));
+                _tick.SetItems(again);
+            }
+        };
+        this.Loaded += (_, _) => rebuild.Start();
 
         AddTab("Interfaces", ip);
 

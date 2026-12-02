@@ -10,12 +10,13 @@ public sealed class TickEntry
 {
     public string Key { get; }
     public string Label { get; }
+    public string? Label2 { get; }                 // optional muted second line (r6c)
     public string? Extra { get; }
     public bool Checked { get; set; }
     internal CheckBox Box { get; set; } = null!;
 
-    public TickEntry(string key, string label, bool isChecked, string? extra = null)
-    { Key = key; Label = label; Checked = isChecked; Extra = extra; }
+    public TickEntry(string key, string label, bool isChecked, string? extra = null, string? label2 = null)
+    { Key = key; Label = label; Checked = isChecked; Extra = extra; Label2 = label2; }
 }
 
 /// <summary>
@@ -26,7 +27,12 @@ public sealed class TickEntry
 public class TickList : StackPanel
 {
     private readonly List<TickEntry> _entries = new();
-    private TickEntry? _drag;
+
+    // manual reorder state (r6c): OLE DoDragDrop does not work on layered windows,
+    // so dragging the row text uses mouse capture + midpoint hit-testing instead
+    private TickEntry? _dragEntry;
+    private Grid? _dragRow;
+    private bool _dragMoved;
 
     /// <summary>Called when the user checks/unchecks or reorders a row.</summary>
     public Action? OnChanged;
@@ -65,7 +71,7 @@ public class TickList : StackPanel
 
     private void AddRow(TickEntry e)
     {
-        var row = new Grid { Background = Brushes.Transparent, AllowDrop = true, Margin = new Thickness(0, 1, 0, 1) };
+        var row = new Grid { Background = Brushes.Transparent, Margin = new Thickness(0, 1, 0, 1) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition());
 
@@ -82,48 +88,74 @@ public class TickList : StackPanel
         cb.Unchecked += (_, _) => { e.Checked = false; OnChanged?.Invoke(); };
         Grid.SetColumn(cb, 0); row.Children.Add(cb);
 
-        // the item text: dragging IT reorders the row (r5c); hovering shows the alt label
+        // the item text (plus optional second line, e.g. the adapter description — r6c);
+        // dragging THE TEXT reorders the row; hovering shows the alt label
+        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         var lbl = new TextBlock
         {
             Text = e.Label,
             Foreground = MenuStyle.Fg,
             FontSize = 12.5,
-            VerticalAlignment = VerticalAlignment.Center,
             ToolTip = e.Label + "\nDrag to reorder",
         };
-        Grid.SetColumn(lbl, 1); row.Children.Add(lbl);
+        texts.Children.Add(lbl);
+        if (!string.IsNullOrEmpty(e.Label2))
+            texts.Children.Add(new TextBlock
+            {
+                Text = "(" + e.Label2 + ")",
+                Foreground = new SolidColorBrush(Color.FromRgb(0x60, 0x66, 0x70)),
+                FontSize = 11,
+            });
+        Grid.SetColumn(texts, 1); row.Children.Add(texts);
 
-        Point down = default;
-        bool armed = false;
-        lbl.PreviewMouseLeftButtonDown += (_, ev) => { down = ev.GetPosition(null); armed = true; };
-        lbl.MouseMove += (_, ev) =>
+        texts.PreviewMouseLeftButtonDown += (_, ev) =>
         {
-            if (!armed || ev.LeftButton != MouseButtonState.Pressed) return;
-            var p = ev.GetPosition(null);
-            if (Math.Abs(p.X - down.X) < SystemParameters.MinimumHorizontalDragDistance &&
-                Math.Abs(p.Y - down.Y) < SystemParameters.MinimumVerticalDragDistance) return;
-            armed = false;
-            _drag = e;
-            DragDrop.DoDragDrop(row, new DataObject(typeof(TickEntry), e), DragDropEffects.Move);
-        };
-        lbl.MouseLeftButtonUp += (_, _) => armed = false;
-
-        row.DragOver += (_, ev) =>
-        {
-            ev.Effects = _drag is not null ? DragDropEffects.Move : DragDropEffects.None;
+            _dragEntry = e; _dragRow = row; _dragMoved = false;
+            row.CaptureMouse();
             ev.Handled = true;
         };
-        row.Drop += (_, ev) =>
+        row.MouseMove += (_, ev) =>
         {
-            var dragged = _drag;
-            _drag = null;
-            if (dragged is null || ReferenceEquals(dragged, e) || !_entries.Contains(dragged)) return;
-            int from = _entries.IndexOf(dragged), to = _entries.IndexOf(e);
-            _entries.RemoveAt(from);
-            _entries.Insert(to, dragged);
-            Rebuild();
-            OnChanged?.Invoke();
+            if (_dragEntry != e || _dragRow == null || ev.LeftButton != MouseButtonState.Pressed) return;
+            _dragMoved = true;
+            var p = ev.GetPosition(this);
+
+            // where should the dragged row sit? before the first row whose midpoint is below the pointer
+            int from = Children.IndexOf(_dragRow);
+            if (from < 0) return;
+            int to = Children.Count - 1;
+            bool placed = false;
+            for (int i = 0; i < Children.Count; i++)
+            {
+                if (i == from) continue;
+                var ch = (Grid)Children[i];
+                double mid = ch.TranslatePoint(new Point(0, ch.ActualHeight / 2), this).Y;
+                if (p.Y < mid) { to = i; placed = true; break; }
+            }
+            if (!placed && p.Y >= _dragRow.TranslatePoint(new Point(0, _dragRow.ActualHeight), this).Y)
+                to = Children.Count - 1;
+
+            if (to != from)
+            {
+                Children.RemoveAt(from); Children.Insert(to, _dragRow);
+                _entries.RemoveAt(from); _entries.Insert(to, e);
+            }
+        };
+        row.MouseLeftButtonUp += (_, ev) =>
+        {
+            if (_dragEntry != e) return;
+            row.ReleaseMouseCapture();
+            bool moved = _dragMoved;
+            _dragEntry = null; _dragRow = null; _dragMoved = false;
+            if (moved) OnChanged?.Invoke();
             ev.Handled = true;
+        };
+        row.LostMouseCapture += (_, _) =>
+        {
+            if (_dragEntry != e) return;
+            bool moved = _dragMoved;
+            _dragEntry = null; _dragRow = null; _dragMoved = false;
+            if (moved) OnChanged?.Invoke();
         };
 
         Children.Add(row);

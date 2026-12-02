@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Markup;
 using System.Windows.Media;
 
@@ -43,6 +44,9 @@ public static class MenuStyle
         var rd = new ResourceDictionary();
         rd[typeof(ContextMenu)] = ContextMenuStyle();
         rd[typeof(MenuItem)] = MenuItemStyle();
+        // implicit Popup style: kill the fade/slide animation — on a WS_EX_LAYERED gadget
+        // window the animated context popup stays invisible until the next mouse pass (r6a)
+        rd[typeof(Popup)] = Style(typeof(Popup), (Popup.PopupAnimationProperty, PopupAnimation.None));
         rd[typeof(Separator)] = SeparatorStyle();
         rd[typeof(Window)] = Style(typeof(Window), (Window.BackgroundProperty, Frozen("#f6f8fa")));
         rd[typeof(TabControl)] = Style(typeof(TabControl), (TabControl.BackgroundProperty, Bg));

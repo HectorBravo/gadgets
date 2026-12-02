@@ -6,10 +6,8 @@ namespace HectorBravo.Gadgets.CpuMeter;
 /// <summary>What a logical processor is: normal/P core, efficient core, or a thread (SMT sibling).</summary>
 public enum CoreKind { NormalCore, EfficientCore, Thread }
 
-/// <summary>One core row: live %, effective MHz, class, and temperature (°C; NaN = not
-/// available — per-core temps need a kernel driver, so this carries the socket's ACPI
-/// thermal-zone temp when the OS exposes one — r5b).</summary>
-public record CoreStat(double Pct, uint ClockMhz, CoreKind Kind, double TempC = double.NaN);
+/// <summary>One core row: live % usage, effective clock (MHz) and its class.</summary>
+public record CoreStat(double Pct, uint ClockMhz, CoreKind Kind);
 
 /// <summary>Per-processor (socket) summary for the header lines (r5f).</summary>
 public record ProcInfo(string Name, int PCores, int ECores, int Threads, uint EffMhz);
@@ -81,6 +79,9 @@ public sealed class Sampler
     private DateTime _clockAt = DateTime.MinValue;
     private List<CoreEntry> _ordered = new();
 
+    // logical processor → socket (from the NUMA-node relation; 0 for all when absent — r6b)
+    private readonly Dictionary<int, int> _socketMap = new();
+
     public readonly record struct CoreEntry(int Logical, CoreKind Kind);
 
     /// <summary>Display order of cores: each P-core then its threads, P groups first, then E groups.</summary>
@@ -121,23 +122,16 @@ public sealed class Sampler
 
         EnsureTopology();
         RefreshClocks(now);
-        RefreshTemps(now);
+        RefreshNamesAsync();
 
         var cores = new CoreStat[_ordered.Count];
         for (int i = 0; i < _ordered.Count; i++)
         {
             int li = _ordered[i].Logical;
-            double tempC = double.NaN;
-            {
-                int gi = li / 64;                                  // zone i ↔ processor group i (best effort)
-                var zones = _zoneTemps;
-                if (gi < zones.Length) tempC = zones[gi];
-            }
             cores[i] = new CoreStat(
                 li < pcts.Length ? pcts[li] : 0,
                 li < _clockNow.Length ? _clockNow[li] : 0,
-                _ordered[i].Kind,
-                tempC);
+                _ordered[i].Kind);
         }
 
         // ── RAM + commit (GlobalMemoryStatusEx; commit = used/limit of the whole charge) ──
@@ -163,17 +157,18 @@ public sealed class Sampler
     }
 
     /// <summary>
-    /// Per-socket summary (r5f): logical processors are grouped by processor GROUP
-    /// (global index = group × 64 + group-local), which on every Windows topology
-    /// separates the sockets; counts P/E/threads and averages the effective clock.
+    /// Per-processor summary (r5f/r6b): logical processors are attributed to their socket
+    /// via the NUMA-node relation (one node per socket on the usual BIOS settings, which
+    /// is exactly what separates a dual Xeon — processor GROUPS do not). Counts P/E/
+    /// threads and averages the effective clock per socket.
     /// </summary>
     private List<ProcInfo> BuildProcInfo()
     {
-        var byGroup = new SortedDictionary<int, (int p, int e, int t, ulong mhzSum, int mhzN)>();
+        var bySocket = new SortedDictionary<int, (int p, int e, int t, ulong mhzSum, int mhzN)>();
         foreach (var en in _ordered)
         {
-            int g = en.Logical / 64;
-            var cur = byGroup.TryGetValue(g, out var v) ? v : (p: 0, e: 0, t: 0, mhzSum: 0UL, mhzN: 0);
+            int s = _socketMap.TryGetValue(en.Logical, out int v) ? v : 0;
+            var cur = bySocket.TryGetValue(s, out var sv) ? sv : (p: 0, e: 0, t: 0, mhzSum: 0UL, mhzN: 0);
             switch (en.Kind)
             {
                 case CoreKind.NormalCore: cur.p++; break;
@@ -182,12 +177,12 @@ public sealed class Sampler
             }
             uint clk = en.Logical < _clockNow.Length ? _clockNow[en.Logical] : 0;
             if (clk > 0) { cur.mhzSum += clk; cur.mhzN++; }
-            byGroup[g] = cur;
+            bySocket[s] = cur;
         }
 
-        var list = new List<ProcInfo>(byGroup.Count);
+        var list = new List<ProcInfo>(bySocket.Count);
         int idx = 0;
-        foreach (var (g, v) in byGroup)
+        foreach (var (s, v) in bySocket)
         {
             uint mhz = v.mhzN > 0 ? (uint)Math.Round((double)v.mhzSum / v.mhzN) : 0;
             list.Add(new ProcInfo($"CPU{idx}", v.p, v.e, v.t, mhz));
@@ -230,6 +225,56 @@ public sealed class Sampler
     // The 24H2 layout is verified empirically on this machine (P cores {0,1}…{14,15}
     // class 1, E cores {16}…{19} class 0). Display order: every P-core immediately
     // followed by its SMT siblings, all P groups first, then the E groups.
+
+    /// <summary>
+    /// logical processor → socket via GetLogicalProcessorInformationEx(RelationNumaNode)
+    /// (r6b). Entry payload (@8): NodeNumber u32, GroupCount u32, then GROUP_AFFINITY
+    /// array {u64 Mask, u16 Group, pad} — identical offsets in the classic and 24H2
+    /// layouts. One NUMA node per socket is the norm (dual Xeon → nodes 0/1).
+    /// </summary>
+    private void BuildSocketMap()
+    {
+        try
+        {
+            const int RelationNumaNode = 1;
+            int size = 0;
+            GetLogicalProcessorInformationEx(RelationNumaNode, IntPtr.Zero, ref size);
+            if (size <= 0) return;
+            IntPtr buf = Marshal.AllocHGlobal(size);
+            try
+            {
+                if (!GetLogicalProcessorInformationEx(RelationNumaNode, buf, ref size)) return;
+                int pos = 0;
+                while (pos + 8 <= size)
+                {
+                    IntPtr e = buf + pos;
+                    uint elen = (uint)Marshal.ReadInt32(e, 4);
+                    if (elen < 16 || pos + elen > size) break;
+
+                    if (elen >= 32)
+                    {
+                        int node = Marshal.ReadInt32(e, 8);
+                        int gc = Marshal.ReadInt32(e, 12);
+                        for (int j = 0; j < gc && 16 + j * 16 + 8 <= elen; j++)
+                        {
+                            int grp = (ushort)Marshal.ReadInt16(e, 16 + j * 16 + 8);
+                            ulong mask = unchecked((ulong)Marshal.ReadInt64(e, 16 + j * 16));
+                            for (int b = 0; b < 64; b++)
+                                if ((mask & (1UL << b)) != 0)
+                                {
+                                    int gi = grp * 64 + b;
+                                    if (gi < _nCpu) _socketMap[gi] = node;
+                                }
+                        }
+                    }
+                    pos += (int)elen;
+                }
+            }
+            finally { Marshal.FreeHGlobal(buf); }
+        }
+        catch { _socketMap.Clear(); }
+    }
+
     private void EnsureTopology()
     {
         if (_kinds.Length == _nCpu && _ordered.Count == _nCpu) return;
@@ -237,6 +282,8 @@ public sealed class Sampler
         _kinds = new CoreKind[_nCpu];
         _baseClock = new uint[_nCpu];
         for (int i = 0; i < _nCpu; i++) { _kinds[i] = CoreKind.NormalCore; _baseClock[i] = 0; }
+
+        BuildSocketMap();
 
         const int RelationProcessorCore = 0;
         var groups = new List<(List<int> cpus, int eff)>();   // eff: -1 = unknown
@@ -432,43 +479,38 @@ public sealed class Sampler
     /// <summary>HKLM\...\HardwareDescription\Processor ~MHz (base clock, always available).</summary>
     private static uint ReadBaseClockMhz() => ReadClockMhzKey("~MHz");
 
-    // ── per-socket temperature via ACPI thermal zones (WMI) — best effort (r5b) ──
-    // True per-CORE temperatures do not exist in Windows without a kernel driver; the
-    // closest standard source is MSAcpi_ThermalZoneTemperature (root\WMI), which most
-    // machines only answer for administrators. When unavailable → NaN → UI shows "—".
-    private DateTime _tempAt = DateTime.MinValue;
-    private double[] _zoneTemps = Array.Empty<double>();
-    private int _tempPending;
+    // ── processor model name(s) via WMI — fetched once in the background (r6d) ──
+    private string _procNames = "";
+    private int _namesPending;
 
-    private void RefreshTemps(DateTime now)
+    /// <summary>e.g. "Intel(R) Core(TM) i7-12700K" or "Intel(R) Xeon(R) Gold … ×2".</summary>
+    public string ProcessorNames => _procNames;
+
+    private void RefreshNamesAsync()
     {
-        if (now - _tempAt < TimeSpan.FromSeconds(10)) return;
-        if (System.Threading.Interlocked.Exchange(ref _tempPending, 1) == 1) return;
+        if (_procNames.Length > 0) return;
+        if (System.Threading.Interlocked.Exchange(ref _namesPending, 1) == 1) return;
 
         Task.Run(() =>
         {
-            var list = new List<double>();
+            var names = new List<string>();
             try
             {
-                using var q = new ManagementObjectSearcher(@"root\WMI",
-                    "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature");
+                using var q = new ManagementObjectSearcher("SELECT Name FROM Win32_Processor");
                 foreach (ManagementObject o in q.Get())
-                {
-                    double c = double.NaN;
-                    try
-                    {
-                        double t = Convert.ToDouble(o["CurrentTemperature"]);   // tenths of Kelvin
-                        if (t > 0) { c = t / 10.0 - 273.15; if (c < -20 || c > 130) c = double.NaN; }
-                    }
-                    catch { }
-                    list.Add(c);
-                }
+                    try { names.Add(Convert.ToString(o["Name"])?.Trim() ?? ""); } catch { }
             }
-            catch { /* AccessDenied / no ACPI zone — stay hidden */ }
+            catch { /* stay nameless */ }
 
-            _zoneTemps = list.ToArray();
-            _tempAt = DateTime.Now;
-            Volatile.Write(ref _tempPending, 0);
+            names.RemoveAll(n => n.Length == 0);
+            if (names.Count > 0)
+            {
+                var distinct = names.Distinct().ToList();
+                _procNames = distinct.Count == 1
+                    ? (names.Count > 1 ? $"{distinct[0]}  ×{names.Count}" : distinct[0])
+                    : string.Join("  +  ", distinct);
+            }
+            Volatile.Write(ref _namesPending, 0);
         });
     }
 
