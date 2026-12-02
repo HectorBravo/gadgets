@@ -58,7 +58,13 @@ public class LineGraph : FrameworkElement
             }
         }
         if (min == double.MaxValue) { min = 0; max = 1; }
-        if (FixedMax is double fm) max = Math.Max(fm, max);
+        if (FixedMax is double fm)
+        {
+            // a fixed ceiling means a SHARED scale (aggregate ↔ per-interface graphs):
+            // the floor drops to 0 so identical values sit at identical heights everywhere
+            max = Math.Max(fm, max);
+            min = Math.Min(0, min);
+        }
         if (max - min < 1e-9) max = min + 1;
         _minY = min; _maxY = max;
         _hasData = true;

@@ -113,7 +113,8 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         _scale.ScaleX = _scale.ScaleY = ScaleValue(s.Scale);
 
         MouseLeftButtonDown += OnMouseDown;
-        ContextMenuOpening += OnContextMenuOpening;       // instant, light menu at the cursor
+        PreviewMouseRightButtonDown += OnRightDown;       // menu opens on right-DOWN (no WPF menu delay)
+        ContextMenuOpening += OnContextMenuOpening;       // keyboard Menu key fallback
         LocationChanged += (_, _) => Snap.Publish(_snapName, new WindowInteropHelper(this).Handle);
         Closing += (_, _) => { SaveGeometry(); Application.Current.Shutdown(); };
 
@@ -222,14 +223,31 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
             Win32Drag.SWP_NOSIZE | Win32Drag.SWP_NOZORDER | Win32Drag.SWP_NOACTIVATE);
     }
 
-    // ── right-click common menu (opens instantly, light styling) ──────────────
+    // ── right-click common menu (opens on right-DOWN, light styling) ───────────
+    private bool _menuShownByDown;
+
+    private void OnRightDown(object sender, MouseButtonEventArgs e)
+    {
+        _menuShownByDown = true;
+        OpenMenu();
+        e.Handled = true;
+    }
+
     private void OnContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        // the right-button path already opened the menu (and suppressed this event's default);
+        // this handler only covers the keyboard Menu key
+        if (_menuShownByDown) { _menuShownByDown = false; }
+        else OpenMenu();
+        e.Handled = true;
+    }
+
+    private void OpenMenu()
     {
         var menu = BuildMenu();
         menu.PlacementTarget = this;
         menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
         menu.IsOpen = true;                           // shown on this very event — no delay
-        e.Handled = true;                             // suppress the default (deferred) open
     }
 
     private ContextMenu BuildMenu()
@@ -284,6 +302,22 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
                 s.Opacity = captured;
                 Opacity = captured;                   // panel is opaque → true 100% at 1.0
                 Cfg.Save();
+
+                // re-arm snapping after the opacity change (#4c): republish our rect and
+                // settle against neighbours once the new layered window is composited.
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    var hwnd = new WindowInteropHelper(this).Handle;
+                    var px = PhysicalLeftTop(out _, out _);
+                    var (sx, sy) = Snap.Apply(hwnd, px.x, px.y, _snapName);
+                    if (sx != px.x || sy != px.y)
+                    {
+                        var (dx, dy) = DeviceToDip(sx - px.x, sy - px.y);
+                        Left += dx; Top += dy;
+                    }
+                    Snap.Publish(_snapName, hwnd);
+                    SaveGeometry();
+                }), DispatcherPriority.Background);
             };
             opac.Items.Add(mi);
         }

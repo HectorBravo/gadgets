@@ -40,7 +40,7 @@ public class MainWindow : GadgetWindow<ClockSettings>
         // big time row: HH:MM + smaller :SS (or AM/PM in 12h mode) — all light blue
         var iconRow = new StackPanel { Orientation = Orientation.Horizontal };
         iconRow.Children.Add(new Image { Source = Icons.Clock, Width = 16, Height = 16, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Top });
-        Icon = Icons.Clock;
+        Icon = Icons.Raster(Icons.Clock);       // rasterized: the taskbar HICON conversion needs a BitmapSource
 
         var timeRow = new StackPanel { Orientation = Orientation.Horizontal };
         _time.Foreground = Theme.Blue;

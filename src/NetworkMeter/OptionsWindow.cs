@@ -8,58 +8,42 @@ namespace HectorBravo.Gadgets.NetworkMeter;
 public class OptionsWindow : OptionsWindowBase
 {
     private readonly ConfigStore<NetSettings> _cfg;
+    private readonly TickList _tick = new();
 
-    // interface list UI state: index → checkbox, in display order (#N4)
-    private readonly List<(string id, string name, CheckBox cb)> _rows = new();
-    private StackPanel _listHost = new();
-
-    public OptionsWindow(ConfigStore<NetSettings> cfg) : base("Network Meter — Options")
+    public OptionsWindow(ConfigStore<NetSettings> cfg) : base("Network Meter \u2014 Options")
     {
         _cfg = cfg;
 
-        // ── Interfaces tab (#N4): All / None buttons + individual checkboxes + sort ──
+        // Interfaces tab (#N4 + r4): tick list, drag reorder, All/None + sort
         var ip = new StackPanel { Margin = new Thickness(12) };
+        ip.Children.Add(Hint("Check the interfaces to show. Drag the handle onto another row to change the order - saved immediately."));
 
         var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
-        btnRow.Children.Add(MakeButton("Select all", () => { foreach (var r in _rows) r.cb.IsChecked = true; SaveSelection(); }));
-        btnRow.Children.Add(MakeButton("Select none", () => { foreach (var r in _rows) r.cb.IsChecked = false; SaveSelection(); }));
+        btnRow.Children.Add(MakeButton("Select all", () => _tick.SetAll(true)));
+        btnRow.Children.Add(MakeButton("Select none", () => _tick.SetAll(false)));
         ip.Children.Add(btnRow);
 
-        // sort controls
         var sortRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
         sortRow.Children.Add(new TextBlock { Text = "Sort:", Foreground = MenuStyle.Fg, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
-        foreach (var (key, label) in new[] { ("name", "Name"), ("speed", "Link speed") })
-        {
-            string captured = key;
-            sortRow.Children.Add(MakeButton(label, () => SortRows(captured)));
-        }
+        sortRow.Children.Add(MakeButton("Name", () => _tick.SortBy(r => r.Label, StringComparer.OrdinalIgnoreCase)));
+        sortRow.Children.Add(MakeButton("Link speed", () => _tick.SortBy(r => -LinkSpeedOf(r.Key))));
         ip.Children.Add(sortRow);
 
-        _listHost = new StackPanel();
-        ip.Children.Add(_listHost);
-
+        var entries = new List<TickEntry>();
         foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
         {
             if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
-
             bool selected = cfg.Data.Interfaces.Count == 0 || cfg.Data.Interfaces.Contains(ni.Id);
-            string id = ni.Id;
-            var cb = new CheckBox
-            {
-                Content = $"{ni.Name}  ({ni.OperationalStatus})",
-                Foreground = MenuStyle.Fg,
-                IsChecked = selected,
-                Margin = new Thickness(0, 2, 0, 2),
-            };
-            cb.Checked += (_, _) => SaveSelection();
-            cb.Unchecked += (_, _) => SaveSelection();
-            _rows.Add((id, ni.Name, cb));
-            _listHost.Children.Add(cb);
+            string speed = ni.Speed <= 0 ? "no link" : Fmt.LinkSpeed(ni.Speed);
+            entries.Add(new TickEntry(ni.Id, $"{ni.Name}  ({ni.OperationalStatus}, {speed})", selected, ni.Name));
         }
+        _tick.SetItems(entries);
+        _tick.OnChanged = SaveSelection;
+        ip.Children.Add(_tick);
 
         AddTab("Interfaces", ip);
 
-        // ── Graphs tab ──
+        // Graphs tab
         var gp = new StackPanel { Margin = new Thickness(12) };
         gp.Children.Add(new LabeledSlider("Graph height (px):", 30, 240, 5, cfg.Data.GraphHeight, v =>
         {
@@ -73,7 +57,7 @@ public class OptionsWindow : OptionsWindowBase
         }, " s"));
         AddTab("Graphs", gp);
 
-        // ── Units tab (#N2) ──
+        // Units tab (#N2)
         var up = new StackPanel { Margin = new Thickness(12) };
         up.Children.Add(Hint("Unit for upload and download (both use the same setting). Auto always shows 4 digits with one dot, e.g. 4.345 MB/s."));
         foreach (var (u, label) in new[]
@@ -97,7 +81,7 @@ public class OptionsWindow : OptionsWindowBase
         }
         AddTab("Units", up);
 
-        // ── Misc tab ──
+        // Misc tab
         var mp = new StackPanel { Margin = new Thickness(12) };
         mp.Children.Add(Check("Show external IP line", cfg.Data.ShowExtIP, v => { cfg.Data.ShowExtIP = v; cfg.Save(); }));
         AddTab("Misc", mp);
@@ -120,22 +104,6 @@ public class OptionsWindow : OptionsWindowBase
         return b;
     }
 
-    /// <summary>Reorder the checkbox rows (display order) — persisted as the saved order (#N4).</summary>
-    private void SortRows(string by)
-    {
-        var sorted = by == "speed"
-            ? _rows.OrderBy(r => LinkSpeedOf(r.id)).ThenBy(r => r.name, StringComparer.OrdinalIgnoreCase).ToList()
-            : _rows.OrderBy(r => r.name, StringComparer.OrdinalIgnoreCase).ToList();
-
-        _rows.Clear();
-        _rows.AddRange(sorted);
-
-        // re-add in the new order (children are shared instances — Add moves existing children)
-        foreach (var r in _rows) _listHost.Children.Add(r.cb);
-
-        SaveSelection();
-    }
-
     private static long LinkSpeedOf(string id)
     {
         try
@@ -147,16 +115,11 @@ public class OptionsWindow : OptionsWindowBase
         catch { return 0; }
     }
 
-    /// <summary>Persist the checked interfaces in display order (indices + names for re-mapping).</summary>
+    /// <summary>Persist the checked interfaces in display order (ids + names for re-mapping).</summary>
     private void SaveSelection()
     {
-        _cfg.Data.Interfaces = _rows.Where(r => r.cb.IsChecked == true).Select(r => r.id).ToList();
-        _cfg.Data.InterfaceNames = _rows.Where(r => r.cb.IsChecked == true).Select(r => r.name).ToList();
+        _cfg.Data.Interfaces = _tick.Entries.Where(r => r.Checked).Select(r => r.Key).ToList();
+        _cfg.Data.InterfaceNames = _tick.Entries.Where(r => r.Checked).Select(r => r.Extra ?? r.Label).ToList();
         _cfg.Save();                       // saved immediately (#8)
     }
 }
-
-
-
-
-

@@ -52,6 +52,9 @@ public static class Theme
     public static readonly FontFamily Ui = new("Segoe UI");
     public static readonly FontFamily Mono = new("Consolas, Courier New, monospace");
 
+    /// <summary>Standard size for gadget body labels and values (#f round 4 — bigger, closer to the originals).</summary>
+    public const double Body = 13;
+
     private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
     private static Pen FrozenPen(Color c) { var p = new Pen(new SolidColorBrush(c), 1); p.Freeze(); return p; }
 }

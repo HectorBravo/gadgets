@@ -16,5 +16,8 @@ public class DrivesSettings : BaseSettings
 
     /// <summary>Unit for both reads and writes (#D5).</summary>
     public RateUnit ReadWriteUnit { get; set; } = RateUnit.Auto;
+
+    /// <summary>Graph history length in seconds (#g round 4 — default 2 min, max 10).</summary>
+    public double HistorySeconds { get; set; } = 120;
 }
 

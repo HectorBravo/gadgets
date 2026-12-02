@@ -40,9 +40,9 @@ public class MainWindow : GadgetWindow<CpuSettings>
         header.ColumnDefinitions.Add(new ColumnDefinition());
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var icon = new Image { Source = Icons.Cpu, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };   // crisp vector icon (taskbar + header)
+        var icon = new Image { Source = Icons.Cpu, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };   // crisp vector icon (header)
         Grid.SetColumn(icon, 0); header.Children.Add(icon);
-        Icon = Icons.Cpu;
+        Icon = Icons.Raster(Icons.Cpu);               // rasterized: the taskbar HICON conversion needs a BitmapSource
 
         var title = new TextBlock
         {
@@ -64,7 +64,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
         // ── Clock: xxxxMHz ──
         _clock.Foreground = Theme.Blue;          // value → light blue (#20)
-        _clock.FontSize = 12;
+        _clock.FontSize = Theme.Body;
         _clock.Margin = new Thickness(0, 1, 0, 4);
         root.Children.Add(_clock);
 
@@ -135,8 +135,8 @@ public class MainWindow : GadgetWindow<CpuSettings>
                 _ => Theme.White,
             };
             row.idx.Inlines.Clear();
-            row.idx.Inlines.Add(new Run(kindChar.ToString()) { Foreground = kindBrush, FontWeight = FontWeights.Bold });
-            row.idx.Inlines.Add(new Run($"{i + 1}") { Foreground = Theme.White });
+            row.idx.Inlines.Add(new Run(kindChar + " ") { Foreground = kindBrush, FontWeight = FontWeights.Bold });
+            row.idx.Inlines.Add(new Run($"{i + 1}") { Foreground = kindBrush });   // the number shares the kind color (#a r4)
 
             row.bar.Fraction = c.Pct / 100.0;
             row.mhz.Text = c.ClockMhz > 0 ? $"{c.ClockMhz}" : "—";       // effective clock, right of the bar (#P2)
@@ -165,12 +165,12 @@ public class MainWindow : GadgetWindow<CpuSettings>
         for (int i = 0; i < count; i++)
         {
             var rowGrid = new Grid { Margin = new Thickness(0, 0.5, 0, 0.5) };
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });   // P12 / H12 / E12
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });   // P 12 / H 12 / E 12
             rowGrid.ColumnDefinitions.Add(new ColumnDefinition());                                 // bar (wider now)
             rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });       // MHz (right beside %)
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });    // pct
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });    // pct
 
-            var idx = new TextBlock { Foreground = Theme.White, FontSize = 10.5, FontFamily = Theme.Mono };
+            var idx = new TextBlock { Foreground = Theme.White, FontSize = 12, FontFamily = Theme.Mono };
             Grid.SetColumn(idx, 0); rowGrid.Children.Add(idx);
 
             var bar = new UsageBar
@@ -181,10 +181,10 @@ public class MainWindow : GadgetWindow<CpuSettings>
             };
             Grid.SetColumn(bar, 1); rowGrid.Children.Add(bar);
 
-            var mhz = new TextBlock { FontSize = 10.5, Foreground = Theme.White, Margin = new Thickness(0, 0, 4, 0) };
+            var mhz = new TextBlock { FontSize = 12, Foreground = Theme.White, Margin = new Thickness(0, 0, 4, 0) };
             Grid.SetColumn(mhz, 2); rowGrid.Children.Add(mhz);
 
-            var pct = new TextBlock { FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Right };
+            var pct = new TextBlock { FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right };
             Grid.SetColumn(pct, 3); rowGrid.Children.Add(pct);
 
             _coresHost.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -202,13 +202,13 @@ public class MainWindow : GadgetWindow<CpuSettings>
         if (!_memBuilt)
         {
             _memRows.Children.Clear();
-            _ramLine = new TextBlock { FontSize = 11 };
+            _ramLine = new TextBlock { FontSize = Theme.Body };
             _memRows.Children.Add(_ramLine);
             if (Cfg.Data.ShowSwap)
             {
-                _commitLine = new TextBlock { FontSize = 11, Margin = new Thickness(0, 2, 0, 0) };
+                _commitLine = new TextBlock { FontSize = Theme.Body, Margin = new Thickness(0, 2, 0, 0) };
                 _memRows.Children.Add(_commitLine);
-                _swapLine = new TextBlock { FontSize = 11, Margin = new Thickness(0, 2, 0, 0) };
+                _swapLine = new TextBlock { FontSize = Theme.Body, Margin = new Thickness(0, 2, 0, 0) };
                 _memRows.Children.Add(_swapLine);
             }
             else { _commitLine = null; _swapLine = null; }
