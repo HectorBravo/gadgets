@@ -47,7 +47,7 @@ public class OptionsWindow : OptionsWindowBase
                 {
                     _cfg.Data.Slots[idx] = v;
                     _cfg.Save();                   // saved immediately (#8)
-                    InvalidateBlocks();
+                    
                 }
             })));
         }
@@ -56,7 +56,7 @@ public class OptionsWindow : OptionsWindowBase
         // ── Graphs tab ──
         var gp = new StackPanel { Margin = new Thickness(12) };
         gp.Children.Add(Check("Show aggregate graph (all drives)", cfg.Data.ShowGraph, v => { cfg.Data.ShowGraph = v; cfg.Save(); }));
-        gp.Children.Add(Check("Show per-drive graphs", cfg.Data.ShowPerDriveGraph, v => { cfg.Data.ShowPerDriveGraph = v; cfg.Save(); InvalidateBlocks(); }));
+        gp.Children.Add(Check("Show per-drive graphs", cfg.Data.ShowPerDriveGraph, v => { cfg.Data.ShowPerDriveGraph = v; cfg.Save(); }));
         gp.Children.Add(new LabeledSlider("Graph height (px):", 30, 240, 5, cfg.Data.GraphHeight, v =>
         {
             cfg.Data.GraphHeight = Math.Round(v);
@@ -90,9 +90,6 @@ public class OptionsWindow : OptionsWindowBase
 
         FinalizeSize();
     }
-
-    /// <summary>Force the gadget to rebuild its drive blocks on the next tick.</summary>
-    private static void InvalidateBlocks() => (Application.Current?.MainWindow as MainWindow)?.InvalidateBlocks();
 }
 
 

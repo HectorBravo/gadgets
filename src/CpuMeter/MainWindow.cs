@@ -40,8 +40,9 @@ public class MainWindow : GadgetWindow<CpuSettings>
         header.ColumnDefinitions.Add(new ColumnDefinition());
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var icon = new TextBlock { Text = "🖥", FontSize = 16, VerticalAlignment = VerticalAlignment.Center };
+        var icon = new Image { Source = Icons.Cpu, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };   // crisp vector icon (taskbar + header)
         Grid.SetColumn(icon, 0); header.Children.Add(icon);
+        Icon = Icons.Cpu;
 
         var title = new TextBlock
         {
@@ -112,15 +113,33 @@ public class MainWindow : GadgetWindow<CpuSettings>
         // RAM/swap rows are rebuilt only when their visibility toggles (cheap otherwise)
         RebuildMemRows(s);
 
-        // per-core rows: [n] bar  mhz   pct% — created once, updated in place (#21)
+        // per-core rows: [P12] bar  mhz  pct% — created once, updated in place (#21)
         if (_rows.Count != s.Cores.Count) RebuildCoreRows(s.Cores.Count);
         for (int i = 0; i < s.Cores.Count; i++)
         {
             var c = s.Cores[i];
             var row = _rows[i];
-            row.idx.Text = $"{i + 1}";                                   // numbering starts at 1 (#P1)
+
+            // index chip: kind letter + row number (P white, E green, H light blue) — ordering
+            // is P-core, its threads, next P-core… then E-cores (original gadget order) (#P3)
+            char kindChar = c.Kind switch
+            {
+                CoreKind.EfficientCore => 'E',
+                CoreKind.Thread => 'H',
+                _ => 'P',
+            };
+            Brush kindBrush = c.Kind switch
+            {
+                CoreKind.EfficientCore => Theme.Green,
+                CoreKind.Thread => Theme.Blue,
+                _ => Theme.White,
+            };
+            row.idx.Inlines.Clear();
+            row.idx.Inlines.Add(new Run(kindChar.ToString()) { Foreground = kindBrush, FontWeight = FontWeights.Bold });
+            row.idx.Inlines.Add(new Run($"{i + 1}") { Foreground = Theme.White });
+
             row.bar.Fraction = c.Pct / 100.0;
-            row.mhz.Text = c.ClockMhz > 0 ? $"{c.ClockMhz}" : "—";       // effective clock, no "Core n" text (#P2)
+            row.mhz.Text = c.ClockMhz > 0 ? $"{c.ClockMhz}" : "—";       // effective clock, right of the bar (#P2)
             row.pct.Text = $"{c.Pct:0}%";
             row.pct.Foreground = Theme.Usage(c.Pct / 100);               // percent keeps the ramp
         }
@@ -146,34 +165,23 @@ public class MainWindow : GadgetWindow<CpuSettings>
         for (int i = 0; i < count; i++)
         {
             var rowGrid = new Grid { Margin = new Thickness(0, 0.5, 0, 0.5) };
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });   // n
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition());                                 // bar
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });    // MHz
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });    // pct
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });   // P12 / H12 / E12
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition());                                 // bar (wider now)
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });       // MHz (right beside %)
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });    // pct
 
-            var idx = new TextBlock { Foreground = Theme.White, FontSize = 10.5, FontFamily = Theme.Mono };   // label → white (#20)
+            var idx = new TextBlock { Foreground = Theme.White, FontSize = 10.5, FontFamily = Theme.Mono };
             Grid.SetColumn(idx, 0); rowGrid.Children.Add(idx);
 
             var bar = new UsageBar
             {
-                Height = 12,
-                Margin = new Thickness(2, 2, 4, 2),
+                Height = 8,                                        // thinner than before
+                Margin = new Thickness(2, 3, 6, 3),
                 Color = Theme.CoreColors[i % Theme.CoreColors.Length],
             };
             Grid.SetColumn(bar, 1); rowGrid.Children.Add(bar);
 
-            // kind color for the clock-speed label (#P3): cores white, E-cores green, threads light blue
-            var kind = _sampler.KindFor(i);
-            var mhz = new TextBlock
-            {
-                FontSize = 10.5,
-                Foreground = kind switch
-                {
-                    CoreKind.EfficientCore => Theme.Green,
-                    CoreKind.Thread => Theme.Blue,
-                    _ => Theme.White,
-                },
-            };
+            var mhz = new TextBlock { FontSize = 10.5, Foreground = Theme.White, Margin = new Thickness(0, 0, 4, 0) };
             Grid.SetColumn(mhz, 2); rowGrid.Children.Add(mhz);
 
             var pct = new TextBlock { FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Right };
@@ -187,7 +195,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
     }
 
     private bool _memBuilt;
-    private TextBlock? _ramLine, _swapLine;
+    private TextBlock? _ramLine, _commitLine, _swapLine;
 
     private void RebuildMemRows(Snapshot s)
     {
@@ -198,16 +206,19 @@ public class MainWindow : GadgetWindow<CpuSettings>
             _memRows.Children.Add(_ramLine);
             if (Cfg.Data.ShowSwap)
             {
+                _commitLine = new TextBlock { FontSize = 11, Margin = new Thickness(0, 2, 0, 0) };
+                _memRows.Children.Add(_commitLine);
                 _swapLine = new TextBlock { FontSize = 11, Margin = new Thickness(0, 2, 0, 0) };
                 _memRows.Children.Add(_swapLine);
             }
-            else _swapLine = null;
+            else { _commitLine = null; _swapLine = null; }
             _memBuilt = true;
         }
 
-        // labels white (#20), values light blue — percent text keeps the ramp where shown
+        // labels white (#20), values light blue; percent text keeps the ramp where shown
         SetMemLine(_ramLine!, "RAM", s.RamUsed, s.RamTotal);
-        if (_swapLine != null && Cfg.Data.ShowSwap) SetMemLine(_swapLine, "Swap", s.SwapUsed, s.SwapTotal);
+        if (_commitLine != null) SetMemLine(_commitLine, "Commit", s.CommitUsed, s.CommitTotal);
+        if (_swapLine != null) SetMemLine(_swapLine, "Swap", s.SwapUsed, s.SwapTotal);
     }
 
     private static void SetMemLine(TextBlock line, string label, ulong used, ulong total)

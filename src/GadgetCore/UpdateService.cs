@@ -115,8 +115,12 @@ public sealed class UpdateService
             }
 
             if (bestPublished == null || bestUrl == null) return null;
-            // only offer updates published after this exe was built
-            if (bestPublished.Value <= BuildStamp.ToUniversalTime()) return null;
+
+            // Offer when our local build stamp DIFFERS from the latest release for this gadget
+            // (newer OR older — per nvidia_app strategy). A small tolerance absorbs the
+            // build→publish gap for the very release this exe came from.
+            DateTime build = BuildStamp.ToUniversalTime();
+            if (Math.Abs((bestPublished.Value - build).TotalMinutes) < 30) return null;
 
             return new UpdateInfo(bestPublished.Value, bestUrl, bestTag!);
         }

@@ -38,6 +38,10 @@ public class MainWindow : GadgetWindow<ClockSettings>
         ContentHost.Children.Add(root);
 
         // big time row: HH:MM + smaller :SS (or AM/PM in 12h mode) — all light blue
+        var iconRow = new StackPanel { Orientation = Orientation.Horizontal };
+        iconRow.Children.Add(new Image { Source = Icons.Clock, Width = 16, Height = 16, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Top });
+        Icon = Icons.Clock;
+
         var timeRow = new StackPanel { Orientation = Orientation.Horizontal };
         _time.Foreground = Theme.Blue;
         _time.FontSize = 40;
@@ -50,7 +54,8 @@ public class MainWindow : GadgetWindow<ClockSettings>
         _suffix.Margin = new Thickness(2, 0, 0, 6);
         timeRow.Children.Add(_suffix);
 
-        root.Children.Add(timeRow);
+        iconRow.Children.Add(timeRow);
+        root.Children.Add(iconRow);
 
         _date.Foreground = Theme.Yellow;
         _date.FontSize = 13;

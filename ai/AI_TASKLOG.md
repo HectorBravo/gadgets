@@ -3,12 +3,65 @@
 ## Summary
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
+| 02-12-2026 07:37:18 | [T6: Review round 3 — update-check, P/E/H cores, icons, taskbar, graph/layout fixes](#task-t6-review-round-3--update-check-peh-cores-icons-taskbar-graphlayout-fixes) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 0/10 | 0m | none |
 |---------|------|--------|------|----------|------------|----------|
 
 > ✅ **5 completed task(s)** — [View completed tasks](#completed-tasks)
 
 ---
 
+## Task T6: Review round 3 — update-check change, P/E/H cores, icons, taskbar, graph/layout fixes
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 02-12-2026 07:37:18
+- **Last Updated**: 02-12-2026 07:37:18
+- **Time Spent**: 0m
+- **Branch**: [`feat/ai-review-round-3`](https://github.com/HectorBravo/gadgets/tree/feat/ai-review-round-3)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**: (fill as work proceeds)
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- [ ] (02-12-2026 07:37:18) #7 slider design (re-ask): ticks on the track + min/max/intermediate numbers under the bar + current value under the thumb — OK?
+
+**Confirmed (user provided):**
+
+- (02-12-2026 07:37:18) Colors decision → correct as implemented.
+- (02-12-2026 07:37:18) 236-DIP fixed width decision → correct.
+- (02-12-2026 07:37:18) Update check → must offer update when local build time DIFFERS from the gadget's latest GitHub release (newer or older), per nvidia_app strategy.
+- (02-12-2026 07:37:18) Drive-label color decision → correct.
+- (02-12-2026 07:37:18) Interface picker decision → good.
+- (02-12-2026 07:37:18) CPU core classes → WRONG: label each row's index with P / E / H (P core, E core, hyperthread) in Theme colors, and order rows: P-core, its thread, next P-core… then E-cores (original gadget order).
+
+### Subtasks / Plan
+
+- [ ] S1 — UpdateService: "different than latest release" check (±30 min tolerance)
+- [ ] S2 — MenuStyle: submenus open only on hover (template via XAML, IsSubmenuOpen binding) — fixes auto-open/overlap
+- [ ] S3 — GadgetWindow: ShowInTaskbar=true (system menu/Close/Move from taskbar) + test-position env hook
+- [ ] S4 — Icons: crisp descriptive CPU/drive/network/clock icons (header Image + Window.Icon/taskbar)
+- [ ] S5 — CpuMeter: P/E/H classification + original ordering; Commit line; true Swap (GetSystemInfo); thinner taller bars; mhz right next to %; wider bar; InvalidateVisual on fraction change (bar-disappeared bug)
+- [ ] S6 — NetworkMeter: per-interface graph; totals indicator row (▲/▼ aggregate)
+- [ ] S7 — DrivesMeter: graphs showing data (verify volume IOCTL); layout Used+Free / Total+bar on one line
+- [ ] S8 — Build all 4 + screenshot verification (launch new builds, capture PNGs, iterate until matching the spec)
+- [ ] S9 — Menus screenshot check (submenus not open at right-click)
+- [ ] S10 — Docs + commit/push + releases (self-contained, all four) + merge to main + delete branch + final log
+
+### Full Context Notes for AI Agents
+
+**Round-3 requirements (from user, 02-12):**
+- Decisions: 1,2,4,6 approved; 3 → update check = timestamps DIFFERENT (not newer-only); 5 → P/E/H prefix on core index + order P,thread,P,thread…,E after.
+- New: descriptive icons (CPU/drive/network) header top-left + taskbar; Network totals indicator row.
+- Bugs: a) submenus open+overlap at right-click (MenuStyle template trigger opens PART_Popup on Role=SubmenuHeader — must bind IsSubmenuOpen); b) taskbar buttons (currently ShowInTaskbar=false); CPU: Swap row shows committed bytes (keep as Commit on next line; real swap = GetSystemInfo ulTotalPageFile-ullAvailPageFile), core bars disappeared + make thinner, mhz right of bar next to pct (mhz before pct), wider bars; Network: no per-interface graphs (add); Drives: graphs show no data (check VolumeCounters IOCTL), 4-line layout wrong → Used+Free one line, Total+bar second line.
+**Screenshot verification MANDATORY** (user asked explicitly). Launch built exes with env GADGET_TEST_XY="x,y" (GadgetWindow reads it), capture via PowerShell CopyFromScreen + GetWindowRect, inspect PNGs. Kill only launched PIDs.
+**Toolchain:** .NET 8 (8.0.428), gh CLI. Build: dotnet build src\<Proj>\<Proj>.csproj -c Release. Releases: .\release-csharp.ps1 -SelfContained -NotesFile <file> → tags <gadget>/<stamp>-sc. UpdateService tag prefix match + asset[0].
+**Sampler topology:** GetLogicalProcessorInformationEx(RelationAll) → RelationProcessorCore groups {group,count,processors[],effClass after array}. effClass>=128 → P, <128 → E (Intel ADL: P=166/167, E=0..3); no eff → SMT>1 → P only. Order: P-groups (each: core then siblings), then E-groups. Verify on this machine with a console harness (this box: Xeon? check counts).
+**Drives:** DriveInfo.Name = "C:"; VolumeCounters CreateFileW(\\.\C:,0,...) → IOCTL 0x00070020 — verify with harness that bytes/s > 0 under activity; graphs got no data per user.
+
+---
 ## Task T5: Windows Restart Manager registration for all 4 gadgets (auto-relaunch after reboot)
 
 - **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>

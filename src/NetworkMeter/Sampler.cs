@@ -22,6 +22,19 @@ public sealed class Sampler
     public Ring RxHist { get; } = new(600);
     public Ring TxHist { get; } = new(600);
 
+    /// <summary>Per-interface rx/tx history rings (graph per interface).</summary>
+    private readonly Dictionary<string, (Ring rx, Ring tx)> _ifHist = new();
+
+    public (Ring rx, Ring tx) HistFor(string id)
+    {
+        if (!_ifHist.TryGetValue(id, out var h))
+        {
+            h = (new Ring(600), new Ring(600));
+            _ifHist[id] = h;
+        }
+        return h;
+    }
+
     public List<IfSample> Sample(IReadOnlyList<string> selectedIds)
     {
         var list = new List<IfSample>();
@@ -52,8 +65,16 @@ public sealed class Sampler
                 sumRx += rxRate;
                 sumTx += txRate;
 
+                var h = HistFor(ni.Id);
+                h.rx.Add(rxRate);
+                h.tx.Add(txRate);
+
                 list.Add(new IfSample(ni.Id, ni.Name, ni.Speed, rxRate, txRate));
             }
+
+            // drop histories of interfaces no longer selected (bounded memory — #21)
+            foreach (var key in _ifHist.Keys.Where(k => !selectedIds.Contains(k)).ToList())
+                _ifHist.Remove(key);
         }
         catch
         {
