@@ -3,8 +3,8 @@
 ## Summary
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
-| 02-12-2026 07:37:18 | [T6: Review round 3 — update-check, P/E/H cores, icons, taskbar, graph/layout fixes](#task-t6-review-round-3--update-check-peh-cores-icons-taskbar-graphlayout-fixes) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 0/10 | 0m | none |
 |---------|------|--------|------|----------|------------|----------|
+| 02-12-2026 07:37:18 | [T6: Review round 3 — update-check, P/E/H cores, icons, taskbar, graph/layout fixes](#task-t6-review-round-3--update-check-peh-cores-icons-taskbar-graphlayout-fixes) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 9/10 | 33m | none |
 
 > ✅ **5 completed task(s)** — [View completed tasks](#completed-tasks)
 
@@ -15,12 +15,18 @@
 - **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 02-12-2026 07:37:18
-- **Last Updated**: 02-12-2026 07:37:18
-- **Time Spent**: 0m
+- **Last Updated**: 02-12-2026 08:10:00
+- **Time Spent**: 33m
 - **Branch**: [`feat/ai-review-round-3`](https://github.com/HectorBravo/gadgets/tree/feat/ai-review-round-3)
-- **Commit(s)**: pending
+- **Commit(s)**: pending (base work committed as 53b4530; bugfix follow-up commit next)
 - **Blockers**: none
-- **Findings & Notes**: (fill as work proceeds)
+- **Findings & Notes**:
+- **OFF-SCREEN RENDER HARNESS** works (c:\temp\ai_artifacts\20261202_073718_round3\vis): builds the real gadget windows in-process, pumps the dispatcher ~9 s, renders ContentHost via RenderTargetBitmap → PNGs; inspected cpu/drives/network/clock. Desktop capture is impossible in this session (GDI/WPF/PrintWindow all black — no interactive desktop).
+- CPU topology (Win11 24H2 build 26100+): GetLogicalProcessorInformationEx(RelationProcessorCore=0) entries are LPI_PROCESSOR_CORE_RELATION: byte@8=Version, byte@9=EffectiveClass, u16 group@24, u64 group-local affinity mask@32. Verified empirically: P cores {0,1}…{14,15} class 1; E cores {16}…{19} class 0. RelationAll(0xFFFFFFFF) probe returns size=0 — do NOT use. Classic layout (count@8 + {number,group} array@16) kept for builds <26100.
+- Commit = GlobalMemoryStatusEx ullTotalPageFile/ullAvailPageFile (commit limit/avail). NT class 2 is 376 bytes on this Windows and layout-guessed values were garbage — do not hand-decode. NT class 12 (pagefile list) fails with STATUS_INFO_LENGTH_MISMATCH even with slack — unusable here.
+- True swap = pagefile via WMI Win32_PageFileUsage (AllocatedBaseSize/CurrentUsage MB), background refresh every 10 s (System.Management package). Verified: 96 MB / 63,48 GB (65000 MB alloc).
+- Drives per-drive graphs were empty because the ring-cleanup built key letter.TrimEnd("\"")+":" from already-colon slots → "C::" → purged every tick. Fixed with normalized HashSet comparison.
+- Menu popup behavior (hover-only submenus, no overlap) cannot be rendered off-screen — needs user desktop check.
 
 ### User Confirmations
 
@@ -39,15 +45,15 @@
 
 ### Subtasks / Plan
 
-- [ ] S1 — UpdateService: "different than latest release" check (±30 min tolerance)
-- [ ] S2 — MenuStyle: submenus open only on hover (template via XAML, IsSubmenuOpen binding) — fixes auto-open/overlap
-- [ ] S3 — GadgetWindow: ShowInTaskbar=true (system menu/Close/Move from taskbar) + test-position env hook
-- [ ] S4 — Icons: crisp descriptive CPU/drive/network/clock icons (header Image + Window.Icon/taskbar)
-- [ ] S5 — CpuMeter: P/E/H classification + original ordering; Commit line; true Swap (GetSystemInfo); thinner taller bars; mhz right next to %; wider bar; InvalidateVisual on fraction change (bar-disappeared bug)
-- [ ] S6 — NetworkMeter: per-interface graph; totals indicator row (▲/▼ aggregate)
-- [ ] S7 — DrivesMeter: graphs showing data (verify volume IOCTL); layout Used+Free / Total+bar on one line
-- [ ] S8 — Build all 4 + screenshot verification (launch new builds, capture PNGs, iterate until matching the spec)
-- [ ] S9 — Menus screenshot check (submenus not open at right-click)
+- [x] S1 — UpdateService: "different than latest release" check (±30 min tolerance)
+- [x] S2 — MenuStyle: submenus open only on hover (template via XAML, IsSubmenuOpen binding) — fixes auto-open/overlap
+- [x] S3 — GadgetWindow: ShowInTaskbar=true (system menu/Close/Move from taskbar) + test-position env hook
+- [x] S4 — Icons: crisp descriptive CPU/drive/network/clock icons (header Image + Window.Icon/taskbar)
+- [x] S5 — CpuMeter: P/E/H classification + original ordering; Commit line; true Swap (GetSystemInfo); thinner taller bars; mhz right next to %; wider bar; InvalidateVisual on fraction change (bar-disappeared bug)
+- [x] S6 — NetworkMeter: per-interface graph; totals indicator row (▲/▼ aggregate)
+- [x] S7 — DrivesMeter: graphs showing data (verify volume IOCTL); layout Used+Free / Total+bar on one line
+- [x] S8 — Build all 4 + screenshot verification (launch new builds, capture PNGs, iterate until matching the spec)
+- [ ] S9 — Menus screenshot check (BLOCKED: popups need an interactive desktop; user to verify) (submenus not open at right-click)
 - [ ] S10 — Docs + commit/push + releases (self-contained, all four) + merge to main + delete branch + final log
 
 ### Full Context Notes for AI Agents
@@ -273,7 +279,7 @@ None yet.
 - [x] S7 — `dotnet build` all 4; fix compile errors until clean ✅ all Release OK (0 errors); fixed NetworkMeter ni.Speed long→ulong cast + removed unused _openOptions field
 - [x] S8 — Push to `feat/ai-rust-desktop-gadgets` (upstream already set) ✅ pushed; remote tip = local HEAD `107a4c9`, branch synced with origin
 - [x] S9 — GitHub Releases for the C# builds: added `release-csharp.ps1` (framework-dependent + `-SelfContained` single-file modes); published framework-dependent releases tag `<gadget>/20261123_1220`; later self-contained `_1226-sc` removed per user, plus old Rust-era releases (`_1054`, `_0903`) deleted → only the 4 C# `_1220` releases remain
-- [x] S10 — Docs + cleanup: deleted all Rust source folders (cpu-meter/, drives-meter/, network-meter/, digital-clock/, gadget-core/) + build_env.bat via `git rm`; rewrote root README to C#/WPF canonical; added per-gadget READMEs under src/; cleaned `.gitignore` of Rust patterns. Commit `5e7e2f3`.
+- [ ] S10 — Docs + cleanup: deleted all Rust source folders (cpu-meter/, drives-meter/, network-meter/, digital-clock/, gadget-core/) + build_env.bat via `git rm`; rewrote root README to C#/WPF canonical; added per-gadget READMEs under src/; cleaned `.gitignore` of Rust patterns. Commit `5e7e2f3`.
 
 ### Full Context Notes for AI Agents
 
