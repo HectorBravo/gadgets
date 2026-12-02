@@ -1,5 +1,5 @@
-﻿using System.Runtime.InteropServices;
-using HectorBravo.Gadgets.Core;
+﻿using System.Management;
+using System.Runtime.InteropServices;
 
 namespace HectorBravo.Gadgets.CpuMeter;
 
@@ -17,13 +17,15 @@ public record Snapshot(
     IReadOnlyList<CoreStat> Cores);
 
 /// <summary>
-/// CPU / clock / RAM / swap sampler — pure Win32 (one NtQuerySystemInformation call per
-/// tick for usage; GetLogicalProcessorInformationEx once for topology; registry + PDH-style
-/// CurrentClockSpeed fallback for clocks). Kept as cheap as possible (#21).
+/// CPU / clock / RAM / swap / commit sampler — kept as cheap as possible (#21):
+/// one NtQuerySystemInformation call per tick for usage; topology read once via
+/// GetLogicalProcessorInformationEx (handles both the classic and the Windows 11 24H2
+/// LPI_PROCESSOR_CORE_RELATION layouts); commit straight from GlobalMemoryStatusEx;
+/// the true pagefile (WMI) refreshed on a background task at most every 10 s.
 /// </summary>
 public sealed class Sampler
 {
-    // ── per-processor times via NtQuerySystemInformation ─────────────────────
+    // ── per-processor times via NtQuerySystemInformation (class 8) ────────────
     [StructLayout(LayoutKind.Sequential)]
     private struct SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION
     {
@@ -48,8 +50,8 @@ public sealed class Sampler
         public uint dwMemoryLoad;
         public ulong ullTotalPhys;
         public ulong ullAvailPhys;
-        public ulong ullTotalPageFile;
-        public ulong ullAvailPageFile;
+        public ulong ullTotalPageFile;   // commit limit (RAM + pagefiles)
+        public ulong ullAvailPageFile;   // available commit
         public ulong ullTotalVirtual;
         public ulong ullAvailVirtual;
         public ulong ullAvailExtendedVirtual;
@@ -59,15 +61,25 @@ public sealed class Sampler
     private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
 
     private SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION[] _prev = Array.Empty<SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION>();
+    private double[] _prevCores = Array.Empty<double>();
     private DateTime _prevAt = DateTime.MinValue;
     private uint _clockMhz;
     private readonly int _nCpu = Environment.ProcessorCount;
 
-    // topology (built once): per logical index → kind + base clock
+    // topology (built once): ordered display rows + per-logical kind and base clock
     private CoreKind[] _kinds = Array.Empty<CoreKind>();
     private uint[] _baseClock = Array.Empty<uint>();
     private uint[] _clockNow = Array.Empty<uint>();
     private DateTime _clockAt = DateTime.MinValue;
+    private List<CoreEntry> _ordered = new();
+
+    public readonly record struct CoreEntry(int Logical, CoreKind Kind);
+
+    /// <summary>Display order of cores: each P-core then its threads, P groups first, then E groups.</summary>
+    public IReadOnlyList<CoreEntry> OrderedCpu => _ordered;
+
+    /// <summary>Kind of logical processor i (topology must be built first).</summary>
+    public CoreKind KindFor(int i) => _kinds.Length > i ? _kinds[i] : CoreKind.NormalCore;
 
     public Snapshot Sample()
     {
@@ -90,7 +102,7 @@ public sealed class Sampler
                     pcts[i] = pct;
                     sumPct += pct;
                 }
-                else pcts[i] = _prevCores[i];
+                else pcts[i] = _prevCores.Length > i ? _prevCores[i] : 0;
             }
             totalPct = cur.Length > 0 ? sumPct / cur.Length : 0;
             _prevCores = pcts;
@@ -102,41 +114,38 @@ public sealed class Sampler
         EnsureTopology();
         RefreshClocks(now);
 
-        var ordered = _ordered;
-        var cores = new CoreStat[ordered.Count];
-        for (int i = 0; i < ordered.Count; i++)
+        var cores = new CoreStat[_ordered.Count];
+        for (int i = 0; i < _ordered.Count; i++)
         {
-            int li = ordered[i].Logical;   // logical CPU for display row i (P/E/H ordering)
+            int li = _ordered[i].Logical;
             cores[i] = new CoreStat(
                 li < pcts.Length ? pcts[li] : 0,
                 li < _clockNow.Length ? _clockNow[li] : 0,
-                ordered[i].Kind);
+                _ordered[i].Kind);
         }
 
-        // ── memory: RAM + commit (GlobalMemoryStatusEx) and TRUE swap (GetSystemInfo) ──
+        // ── RAM + commit (GlobalMemoryStatusEx; commit = used/limit of the whole charge) ──
         var m = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
         GlobalMemoryStatusEx(ref m);
 
-        GetSystemInfo(out var si);
-        ulong swapTotal = (ulong)si.ullTotalPageFile * 1024;    // SYSTEM_INFO reports KB
-        ulong swapFree = (ulong)si.ullAvailPageFile * 1024;
+        // ── true swap = the pagefile(s); refreshed off the UI thread every ~10 s ──
+        RefreshPageFileAsync();
+        ulong swapUsed = _pfUsed, swapTotal = _pfTotal;
 
         if (_clockMhz == 0) _clockMhz = ReadBaseClockMhz();
 
         return new Snapshot(
             totalPct, _clockMhz,
             m.ullTotalPhys - m.ullAvailPhys, m.ullAvailPhys, m.ullTotalPhys,
-            swapTotal - swapFree, swapFree, swapTotal,
+            swapUsed, swapTotal > swapUsed ? swapTotal - swapUsed : 0, swapTotal,
             m.ullTotalPageFile - m.ullAvailPageFile, m.ullTotalPageFile,
             cores);
     }
 
-    private double[] _prevCores = Array.Empty<double>();
-
     private SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION[] QueryProcessorTimes()
     {
         int len = 0;
-        // first call with null buffer to get the required size (STATUS_INFO_LENGTH_MISMATCH = 0xC0000004)
+        // first call with a null buffer to get the required size (STATUS_INFO_LENGTH_MISMATCH)
         NtQuerySystemInformation(SystemProcessorPerformanceInformation, IntPtr.Zero, 0, ref len);
         if (len <= 0) return Array.Empty<SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION>();
 
@@ -157,14 +166,14 @@ public sealed class Sampler
     }
 
     // ── topology: P-cores / E-cores / hyperthreads + original display ordering ──
-    // Display order: each P-core followed immediately by its SMT siblings, all P groups
-    // first, then E-core groups (each followed by its siblings) — like the original gadget.
-    public readonly record struct CoreEntry(int Logical, CoreKind Kind);
-    private List<CoreEntry> _ordered = new();
-
-    /// <summary>Display order of cores (P/E/H). Built on first Sample(); non-empty afterwards.</summary>
-    public IReadOnlyList<CoreEntry> OrderedCpu => _ordered;
-
+    //
+    // GetLogicalProcessorInformationEx(RelationProcessorCore) has two layouts:
+    //  * classic:  [count u32 @8][LPI_PROCESSOR array @16: {number u32, group u32} × count]
+    //  * Win11 24H2 "LPI_PROCESSOR_CORE_RELATION": [version u8 @8][effectiveClass u8 @9]…
+    //    …[group u16 @24][group-local affinity u64 @32]
+    // The 24H2 layout is verified empirically on this machine (P cores {0,1}…{14,15}
+    // class 1, E cores {16}…{19} class 0). Display order: every P-core immediately
+    // followed by its SMT siblings, all P groups first, then the E groups.
     private void EnsureTopology()
     {
         if (_kinds.Length == _nCpu && _ordered.Count == _nCpu) return;
@@ -173,81 +182,98 @@ public sealed class Sampler
         _baseClock = new uint[_nCpu];
         for (int i = 0; i < _nCpu; i++) { _kinds[i] = CoreKind.NormalCore; _baseClock[i] = 0; }
 
-        // (groupId, list of logical cpus, effective class + whether present)
-        var groups = new List<(int group, List<int> cpus, int eff, bool hasEff)>();
+        const int RelationProcessorCore = 0;
+        var groups = new List<(List<int> cpus, int eff)>();   // eff: -1 = unknown
+
         try
         {
             int size = 0;
-            GetLogicalProcessorInformationEx(RelationAll, IntPtr.Zero, ref size);
+            GetLogicalProcessorInformationEx(RelationProcessorCore, IntPtr.Zero, ref size);
             if (size > 0)
             {
                 IntPtr buf = Marshal.AllocHGlobal(size);
                 try
                 {
-                    if (GetLogicalProcessorInformationEx(RelationAll, buf, ref size))
+                    if (GetLogicalProcessorInformationEx(RelationProcessorCore, buf, ref size))
                     {
                         int pos = 0;
                         while (pos + 8 <= size)
                         {
-                            IntPtr entry = buf + pos;
-                            int relationship = Marshal.ReadInt32(entry);
-                            uint entryLen = (uint)Marshal.ReadInt32(entry, 4);
-                            if (entryLen < 8 || pos + entryLen > size) break;
+                            IntPtr e = buf + pos;
+                            uint elen = (uint)Marshal.ReadInt32(e, 4);
+                            if (elen < 16 || pos + elen > size) break;
 
-                            if (relationship == RelationProcessorCore)
+                            var cpus = new List<int>();
+                            int eff = -1;
+
+                            if (UseCoreRelationV2)
                             {
-                                // LPI_GROUP_ARRAY_DESCRIPTOR<LPI_PROCESSOR> at offset 8,
-                                // EffectiveClass (int) follows the processor array on Win10+
-                                uint count = (uint)Marshal.ReadInt32(entry, 8);
-                                IntPtr procArr = entry + 16;
-                                var cpus = new List<int>((int)count);
+                                // v2: effective class is the byte right after the version byte;
+                                // the core's CPUs are the bits of the group-local u64 mask (@32).
+                                if (elen >= 40)
+                                {
+                                    ushort group = (ushort)Marshal.ReadInt16(e, 24);
+                                    if (group == 0)
+                                    {
+                                        eff = Marshal.ReadByte(e, 9);
+                                        ulong mask = unchecked((ulong)Marshal.ReadInt64(e, 32));
+                                        for (int c = 0; c < 64; c++)
+                                            if ((mask & (1UL << c)) != 0 && c < _nCpu) cpus.Add(c);
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                // classic: count @8 then an array of {number u32, group u32}
+                                uint count = (uint)Marshal.ReadInt32(e, 8);
+                                IntPtr arr = e + 16;
                                 for (uint p = 0; p < count; p++)
                                 {
-                                    int idx = Marshal.ReadInt32(procArr, (int)p * 4);
+                                    uint grp = (uint)Marshal.ReadInt32(arr, (int)p * 8 + 4);
+                                    if (grp != 0) continue;   // group 0 only (single-group machines)
+                                    int idx = Marshal.ReadInt32(arr, (int)p * 8);
                                     if (idx >= 0 && idx < _nCpu) cpus.Add(idx);
-                                }
-
-                                int effClass = 0; bool hasEff = false;
-                                int effOff = 16 + (int)count * 4;
-                                if (effOff + 4 <= entryLen)
-                                {
-                                    effClass = Marshal.ReadInt32(entry, effOff);
-                                    hasEff = true;
-                                }
-
-                                if (cpus.Count > 0)
-                                {
-                                    cpus.Sort();
-                                    groups.Add((cpus[0], cpus, effClass, hasEff));
                                 }
                             }
 
-                            pos += (int)entryLen;
+                            if (cpus.Count > 0) { cpus.Sort(); groups.Add((cpus, eff)); }
+                            pos += (int)elen;
                         }
                     }
                 }
                 finally { Marshal.FreeHGlobal(buf); }
             }
         }
-        catch { groups.Clear(); /* fall back to sequential */ }
+        catch { groups.Clear(); }
 
-        // P groups (class >= 128, e.g. Intel 166/167) ascending, then E groups (< 128, e.g. 0..3)
-        var pGroups = groups.Where(g => !g.hasEff || g.eff >= 128).OrderBy(g => g.group).ToList();
-        var eGroups = groups.Where(g => g.hasEff && g.eff < 128).OrderBy(g => g.group).ToList();
+        // P vs E: the entries with the HIGHEST effective class are the performance cores;
+        // anything strictly below is an efficient core (unknown class → treat as P).
+        int maxEff = 0;
+        foreach (var g in groups) if (g.eff > maxEff) maxEff = g.eff;
+
+        var pGroups = new List<(List<int> cpus, int eff)>();
+        var eGroups = new List<(List<int> cpus, int eff)>();
+        foreach (var g in groups)
+        {
+            if (maxEff > 0 && g.eff >= 0 && g.eff < maxEff) eGroups.Add(g);
+            else pGroups.Add(g);
+        }
+        pGroups.Sort((a, b) => a.cpus[0].CompareTo(b.cpus[0]));
+        eGroups.Sort((a, b) => a.cpus[0].CompareTo(b.cpus[0]));
 
         _ordered = new List<CoreEntry>(_nCpu);
         foreach (var g in pGroups)
-            foreach (var (cpu, p) in g.cpus.Select((c, i) => (c, i)))
-                _ordered.Add(new CoreEntry(cpu, p == 0 ? CoreKind.NormalCore : CoreKind.Thread));
+            for (int p = 0; p < g.cpus.Count; p++)
+                _ordered.Add(new CoreEntry(g.cpus[p], p == 0 ? CoreKind.NormalCore : CoreKind.Thread));
         foreach (var g in eGroups)
-            foreach (var (cpu, p) in g.cpus.Select((c, i) => (c, i)))
-                _ordered.Add(new CoreEntry(cpu, p == 0 ? CoreKind.EfficientCore : CoreKind.Thread));
+            for (int p = 0; p < g.cpus.Count; p++)
+                _ordered.Add(new CoreEntry(g.cpus[p], p == 0 ? CoreKind.EfficientCore : CoreKind.Thread));
 
         if (_ordered.Count == 0)   // no topology info at all: plain sequential
             for (int i = 0; i < _nCpu; i++) _ordered.Add(new CoreEntry(i, CoreKind.NormalCore));
 
-        foreach (var e in _ordered)
-            _kinds[e.Logical] = e.Kind;
+        foreach (var en in _ordered)
+            _kinds[en.Logical] = en.Kind;
 
         // per-logical base clock from the registry (~MHz of each logical processor)
         try
@@ -271,36 +297,58 @@ public sealed class Sampler
         for (int i = 0; i < _nCpu; i++) _clockNow[i] = _baseClock[i];
     }
 
-    private const int RelationAll = 0;
-    private const int RelationProcessorCore = 1;
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct SYSTEM_INFO
+    /// <summary>True on Windows 11 24H2 (build 26100+), where RelationProcessorCore entries
+    /// use the LPI_PROCESSOR_CORE_RELATION layout instead of the count+array layout.</summary>
+    private static bool UseCoreRelationV2
     {
-        public uint dwOemId;
-        public uint dwPageSize;
-        // union: dwOemId == lpMinimumApplicationAddress; then the page-file counters (KB)
-        public uint _padUnion0;
-        public uint _padUnion1;
-        public uint ullTotalPageFile;      // KB — virtual memory (pagefile) total
-        public uint ullAvailPageFile;      // KB — virtual memory (pagefile) free
-        public uint ullTotalPhysical;      // KB — physical RAM total
-        public uint ullAvailPhys;          // KB — physical RAM free
-        public IntPtr lpMinimumApplicationAddress;
-        public IntPtr lpMaximumApplicationAddress;
-        public IntPtr dwActiveProcessorMask;
-        public uint dwNumberOfProcessors;
-        public uint dwProcessorType;
-        public uint dwAllocationGranularity;
-        public ushort wProcessorLevel;
-        public ushort wProcessorRevision;
+        get
+        {
+            if (_v2.HasValue) return _v2.Value;
+            try
+            {
+                var v = Environment.OSVersion.Version;
+                _v2 = v.Major > 10 || (v.Major == 10 && v.Build >= 26100);
+            }
+            catch { _v2 = false; }
+            return _v2.Value;
+        }
     }
-
-    [DllImport("kernel32.dll")]
-    private static extern void GetSystemInfo(out SYSTEM_INFO lpSystemInfo);
+    private static bool? _v2;
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetLogicalProcessorInformationEx(int relationship, IntPtr buffer, ref int returnLength);
+
+    // ── pagefile (true swap) via WMI — background refresh, cached values ──────
+    private DateTime _pfAt = DateTime.MinValue;
+    private ulong _pfTotal, _pfUsed;
+    private int _pfPending;
+
+    private void RefreshPageFileAsync()
+    {
+        if (DateTime.Now - _pfAt < TimeSpan.FromSeconds(10)) return;
+        if (System.Threading.Interlocked.Exchange(ref _pfPending, 1) == 1) return;
+
+        Task.Run(() =>
+        {
+            ulong total = 0, used = 0; bool any = false;
+            try
+            {
+                using var s = new ManagementObjectSearcher(
+                    "SELECT AllocatedBaseSize, CurrentUsage FROM Win32_PageFileUsage");   // sizes in MB
+                foreach (ManagementObject o in s.Get())
+                {
+                    any = true;
+                    try { total += Convert.ToUInt64(o["AllocatedBaseSize"]) * 1048576UL; } catch { }
+                    try { used += Convert.ToUInt64(o["CurrentUsage"]) * 1048576UL; } catch { }
+                }
+            }
+            catch { any = false; }
+
+            if (any) { _pfTotal = total; _pfUsed = used; }
+            _pfAt = DateTime.Now;
+            Volatile.Write(ref _pfPending, 0);
+        });
+    }
 
     /// <summary>Per-logical effective clock: registry base scaled by the load (cheap heuristic).</summary>
     private void RefreshClocks(DateTime now)
@@ -338,4 +386,3 @@ public sealed class Sampler
         return 0;
     }
 }
-

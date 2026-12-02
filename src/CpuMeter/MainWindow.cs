@@ -218,7 +218,17 @@ public class MainWindow : GadgetWindow<CpuSettings>
         // labels white (#20), values light blue; percent text keeps the ramp where shown
         SetMemLine(_ramLine!, "RAM", s.RamUsed, s.RamTotal);
         if (_commitLine != null) SetMemLine(_commitLine, "Commit", s.CommitUsed, s.CommitTotal);
-        if (_swapLine != null) SetMemLine(_swapLine, "Swap", s.SwapUsed, s.SwapTotal);
+        if (_swapLine != null)
+        {
+            if (s.SwapTotal == 0)
+            {
+                // pagefile info (WMI) arrives on the first background refresh
+                _swapLine.Inlines.Clear();
+                _swapLine.Inlines.Add(new Run("Swap: ") { Foreground = Theme.White });
+                _swapLine.Inlines.Add(new Run("detecting\u2026") { Foreground = Theme.Muted });
+            }
+            else SetMemLine(_swapLine, "Swap", s.SwapUsed, s.SwapTotal);
+        }
     }
 
     private static void SetMemLine(TextBlock line, string label, ulong used, ulong total)

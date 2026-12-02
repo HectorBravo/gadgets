@@ -88,21 +88,25 @@ public sealed class Sampler
                 var di = new DriveInfo(root);
                 if (!di.IsReady) continue;
 
+                // DriveInfo.Name is "C:\" — normalize to "C:" everywhere so the history
+                // rings, the samples and the cleanup key always agree.
+                string name = di.Name.TrimEnd('\\');
+
                 ulong total = (ulong)di.TotalSize;
                 ulong free = (ulong)di.TotalFreeSpace;
 
-                var (rBps, wBps) = Counters(di.Name.TrimEnd('\\'), now); // "C:"
+                var (rBps, wBps) = Counters(name, now); // "C:"
                 totalRead += rBps;
                 totalWrite += wBps;
 
                 string label = "";
                 try { label = di.VolumeLabel ?? ""; } catch { }
 
-                var h = HistFor(di.Name);
+                var h = HistFor(name);
                 h.read.Add(rBps);
                 h.write.Add(wBps);
 
-                result.Add(new DriveSample(di.Name, label, total, free, rBps, wBps));
+                result.Add(new DriveSample(name, label, total, free, rBps, wBps));
             }
             catch { /* drive gone / not ready */ }
         }
@@ -110,9 +114,13 @@ public sealed class Sampler
         AggrReadHist.Add(totalRead);
         AggrWriteHist.Add(totalWrite);
 
-        // drop histories of drives that are no longer selected (memory bounded — #18/#21)
-        foreach (var key in _hist.Keys.Where(k => !letters.Any(l =>
-                     string.Equals(k, l.TrimEnd('\\') + ":", StringComparison.OrdinalIgnoreCase))).ToList())
+        // drop histories of drives that are no longer selected (memory bounded — #18/#21).
+        // Normalize both sides ("C", "C:", "C:\" are all the same drive).
+        var wanted = new HashSet<string>(
+            letters.Select(l => (l ?? "").Trim().TrimEnd('\\').ToUpperInvariant()),
+            StringComparer.Ordinal);
+        foreach (var key in _hist.Keys.Where(k =>
+                     !wanted.Contains(k.TrimEnd('\\').ToUpperInvariant())).ToList())
             _hist.Remove(key);
 
         return result;
