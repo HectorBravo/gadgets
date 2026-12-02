@@ -28,7 +28,26 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
     private readonly Border _panel;
     private readonly Grid _layout;
     private readonly TextBlock _updateLine;
+    private TextBlock _checkBtn = null!;
     private readonly UpdateFlasher _flasher;
+
+    // footer-line state (r6d): build stamp ↔ flashing update notice ↔ transient status
+    private enum UpdateMode { Build, Update, Status }
+    private UpdateMode _mode = UpdateMode.Build;
+    private string? _statusMsg;
+    private DateTime _statusUntil;
+    private bool _checking;
+
+    /// <summary>Manual "check now" callback (wired by UpdateNotifier).</summary>
+    public Func<Task>? OnManualCheck { get; set; }
+
+    /// <summary>Shows a transient (8 s) muted message on the footer line (r6d).</summary>
+    public void SetUpdateStatus(string msg)
+    {
+        _statusMsg = msg;
+        _statusUntil = DateTime.Now.AddSeconds(8);
+        RefreshUpdateLineVisibility();
+    }
 
     /// <summary>Set by the gadget to open its Options window from the menu.</summary>
     public Action? OpenOptions { get; set; }
@@ -67,23 +86,50 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         _panel.Child = _layout;
         Content = _panel;
 
-        // bottom-of-gadget update line (flashing light blue) — hidden until an update exists
+        // ── footer line (r6d): ALWAYS visible. Normally shows the build stamp; hosts the
+        //    flashing update notice when one exists; ⟳ re-checks manually on demand ──
+        var footer = new Grid { Margin = new Thickness(6, 2, 6, 3) };
+        footer.ColumnDefinitions.Add(new ColumnDefinition());
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
         _updateLine = new TextBlock
         {
-            Foreground = Theme.Blue,
-            FontSize = 11,
-            FontWeight = FontWeights.Bold,
-            TextAlignment = TextAlignment.Center,
-            Margin = new Thickness(6, 2, 6, 4),
-            Visibility = Visibility.Collapsed,
-            Cursor = Cursors.Hand,
+            Foreground = Theme.Muted,
+            FontSize = 10,
+            VerticalAlignment = VerticalAlignment.Center,
+            Tag = "clickable",                       // presses here never start a drag
         };
         _updateLine.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
-            if (_updateLine.Visibility == Visibility.Visible) OnUpdateClick?.Invoke();
+            if (_mode == UpdateMode.Update) OnUpdateClick?.Invoke();
         };
-        _layout.Children.Add(_updateLine);
+        Grid.SetColumn(_updateLine, 0); footer.Children.Add(_updateLine);
+
+        _checkBtn = new TextBlock
+        {
+            Text = "\u27F3",
+            Foreground = Theme.Blue,
+            FontSize = 11,
+            VerticalAlignment = VerticalAlignment.Center,
+            Cursor = Cursors.Hand,
+            ToolTip = "Check for updates now",
+            Tag = "clickable",
+        };
+        _checkBtn.MouseLeftButtonUp += async (_, e) =>
+        {
+            e.Handled = true;
+            if (_checking || OnManualCheck == null) return;
+            _checking = true; _checkBtn.Text = "\u2026";
+            try { await OnManualCheck(); } catch { /* offline etc. */ }
+            finally { _checking = false; _checkBtn.Text = "\u27F3"; RefreshUpdateLineVisibility(); }
+        };
+        Grid.SetColumn(_checkBtn, 1); footer.Children.Add(_checkBtn);
+
+        _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });                 // gadget content
+        _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });                 // footer
+        Grid.SetRow(footer, 1);
+        _layout.Children.Add(footer);
 
         _flasher = new UpdateFlasher(_updateLine);
 
@@ -144,16 +190,36 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
     {
         string? txt = null;
         try { txt = UpdateLineProvider(); } catch { /* provider not ready */ }
-        if (string.IsNullOrEmpty(txt))
+
+        if (!string.IsNullOrEmpty(txt))
         {
-            _updateLine.Visibility = Visibility.Collapsed;
+            // update available → flashing light-blue, clickable (the current procedure)
+            _mode = UpdateMode.Update;
+            _updateLine.Text = txt;
+            _updateLine.Foreground = Theme.Blue;
+            _updateLine.FontWeight = FontWeights.Bold;
+            _updateLine.Cursor = Cursors.Hand;
+            _flasher.Start();
+        }
+        else if (_statusMsg != null && DateTime.Now < _statusUntil)
+        {
+            // transient result of a manual check
+            _mode = UpdateMode.Status;
+            _updateLine.Text = _statusMsg;
+            _updateLine.Foreground = Theme.Muted;
+            _updateLine.FontWeight = FontWeights.Normal;
+            _updateLine.Cursor = Cursors.Arrow;
             _flasher.Stop();
         }
         else
         {
-            if (_updateLine.Text != txt) _updateLine.Text = txt;
-            _updateLine.Visibility = Visibility.Visible;
-            _flasher.Start();
+            // idle: the build stamp
+            _mode = UpdateMode.Build;
+            _updateLine.Text = $"build {UpdateService.BuildStamp:yyyyMMdd HH:mm}";
+            _updateLine.Foreground = Theme.Muted;
+            _updateLine.FontWeight = FontWeights.Normal;
+            _updateLine.Cursor = Cursors.Arrow;
+            _flasher.Stop();
         }
     }
 
@@ -164,6 +230,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
     private void OnMouseDown(object sender, MouseButtonEventArgs e)
     {
         if (e.ButtonState != MouseButtonState.Pressed) return;
+        if (IsClickable(e.OriginalSource as DependencyObject)) return;   // links/buttons get the press, not the drag (r6)
 
         var hwnd = new WindowInteropHelper(this).Handle;
         Win32Drag.GetCursorPos(out var pt);
@@ -173,6 +240,19 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
 
         _dragActive = true;
         Mouse.Capture(this, CaptureMode.SubTree);
+    }
+
+    /// <summary>True when the press originated on an element tagged "clickable"
+    /// (Hyperlink runs included — they bubble as their parent TextBlock source).</summary>
+    private static bool IsClickable(DependencyObject? d)
+    {
+        while (d != null)
+        {
+            if (d is FrameworkElement fe && (fe.Tag as string) == "clickable") return true;
+            if (d is System.Windows.Documents.TextElement te) { d = te.Parent as DependencyObject; continue; }
+            try { d = VisualTreeHelper.GetParent(d); } catch { d = null; }
+        }
+        return false;
     }
 
     /// <summary>While captured, mouse-move reaches us even outside the window.</summary>
@@ -286,6 +366,13 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
             }
         };
         menu.Closed += (_, _) => { if (_openMenu == menu) _openMenu = null; };
+
+        // THE fix for "menu only appears after I jiggle the mouse": this window is
+        // WS_EX_LAYERED (AllowsTransparency) and WPF popups with an animation are not
+        // shown by the layered-window compositor until the next mouse pass (r6a).
+        // ContextMenu has no PopupAnimation property — the app-wide implicit Popup style
+        // in MenuStyle.Apply sets PopupAnimation=None on the template's PART_Popup.
+
         menu.IsOpen = true;                           // shown on this very event — no delay
     }
 

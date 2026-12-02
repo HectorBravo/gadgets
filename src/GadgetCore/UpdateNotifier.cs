@@ -30,6 +30,21 @@ public sealed class UpdateNotifier<T> where T : BaseSettings, new()
             try { await _svc.DownloadAndApplyAsync(info); } // shuts the app down on success
             catch { /* stays running; line remains for a retry */ }
         };
+        // ⟳ on the footer: immediate manual check — flash the notice if found, otherwise
+        // report "up to date" on the footer for a few seconds (r6d)
+        host.OnManualCheck = async () =>
+        {
+            var info = await _svc.CheckAsync();
+            if (info != null)
+            {
+                _info = info;
+                _host.InvalidateUpdateLine();
+            }
+            else
+            {
+                _host.SetUpdateStatus($"Up to date — GitHub has nothing newer ({DateTime.Now:HH:mm})");
+            }
+        };
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
         _timer.Tick += async (_, _) => await CheckNow();

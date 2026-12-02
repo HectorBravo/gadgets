@@ -12,7 +12,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="System.Management" Version="8.0.0" />
     <ProjectReference Include="..\GadgetCore\GadgetCore.csproj" />
   </ItemGroup>
 
 </Project>
+

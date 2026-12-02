@@ -87,28 +87,29 @@ public static class Snap
         AddPair(xs, mine.rcWork.Left, mine.rcWork.Right, w);
         AddPair(ys, mine.rcWork.Top, mine.rcWork.Bottom, h);
 
-        // other gadgets' rects ON THIS MONITOR (magnet on all four sides, with separation)
+        // other gadgets' rects ON THIS MONITOR (magnet on all four sides, with separation).
+        // nearby only (r6b): a magnet applies only when the rects overlap on the
+        // perpendicular axis — a far window must not grab the gadget across the screen
         foreach (var (l, t, ow, oh) in OtherRects(selfName))
         {
             if (!CenterIn(mine.rcMonitor, l + ow / 2, t + oh / 2)) continue;
             int oright = l + ow, obottom = t + oh;
-            AddPair(xs, l - w - Gap, oright + Gap, 0);      // our right ↔ their left / ours left ↔ their right
-            AddPair(ys, t - h - Gap, obottom + Gap, 0);
-            // edge alignment (left↔left, right↔right) without the gap on the same axis
-            xs.Add(l); xs.Add(oright - w);
-            ys.Add(t); ys.Add(obottom - h);
+            bool vOver = Math.Min(obottom, y + h) - Math.Max(t, y) > 16;   // side-to-side pairing
+            bool hOver = Math.Min(oright, x + w) - Math.Max(l, x) > 16;    // top/bottom pairing
+            if (vOver) { AddPair(xs, l - w - Gap, oright + Gap, 0); xs.Add(l); xs.Add(oright - w); }
+            if (hOver) { AddPair(ys, t - h - Gap, obottom + Gap, 0); ys.Add(t); ys.Add(obottom - h); }
         }
 
         // other top-level windows: snap their edges with the same Gap (best effort — see Windows());
-        // only those lying on this monitor, or spanning into it
+        // only those lying on this monitor, or spanning into it — and nearby only (r6b)
         foreach (var (l, t, ww, wh) in OtherWindows(hwnd, mine.rcMonitor))
         {
             int oright = l + ww, obottom = t + wh;
+            bool vOver = Math.Min(obottom, y + h) - Math.Max(t, y) > 16;
+            bool hOver = Math.Min(oright, x + w) - Math.Max(l, x) > 16;
             // only pair up when we would sit fully above/below or left/right — the classic "tile" feel
-            AddPair(xs, l - w - Gap, oright + Gap, 0);
-            AddPair(ys, t - h - Gap, obottom + Gap, 0);
-            xs.Add(l); xs.Add(oright - w);
-            ys.Add(t); ys.Add(obottom - h);
+            if (vOver) { AddPair(xs, l - w - Gap, oright + Gap, 0); xs.Add(l); xs.Add(oright - w); }
+            if (hOver) { AddPair(ys, t - h - Gap, obottom + Gap, 0); ys.Add(t); ys.Add(obottom - h); }
         }
 
         return (Nearest(x, xs), Nearest(y, ys));

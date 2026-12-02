@@ -19,6 +19,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
     // dynamic UI parts
     private readonly TextBlock _totalPct = new();
+    private readonly TextBlock _cpuName = new();              // processor model line (r6d)
     private readonly StackPanel _procRows = new();      // one line per processor: cores/threads (r5f)
     private readonly TextBlock _speedLine = new();      // effective clock per processor + memory speed
     private readonly StackPanel _memRows = new();
@@ -26,7 +27,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
     private readonly LineGraph _graph = new();
 
     // reused per-core row visuals (rebuilt only when the core count changes)
-    private List<(TextBlock idx, UsageBar bar, TextBlock mhz, TextBlock pct, TextBlock temp)> _rows = new();
+    private List<(TextBlock idx, UsageBar bar, TextBlock mhz, TextBlock pct)> _rows = new();
 
     public MainWindow() : base("CpuMeter", new ConfigStore<CpuSettings>("CpuMeter"))
     {
@@ -63,8 +64,14 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
         root.Children.Add(header);
 
-        // ── per-processor lines (r5f): one line with the core/thread counts of each
-        //    processor, then one line with their effective clock (+ memory speed) ──
+        // ── processor model line (r6d), then per-processor lines: core/thread counts and
+        //    their effective clock (+ memory speed) ──
+        _cpuName.Foreground = Theme.White;
+        _cpuName.FontSize = Theme.Body;
+        _cpuName.FontWeight = FontWeights.Bold;
+        _cpuName.TextTrimming = TextTrimming.CharacterEllipsis;
+        _cpuName.Margin = new Thickness(0, 1, 0, 0);
+        root.Children.Add(_cpuName);
         _procRows.Margin = new Thickness(0, 1, 0, 0);
         root.Children.Add(_procRows);
         _speedLine.FontSize = Theme.Body;
@@ -106,9 +113,14 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
     private bool _procRowsBuilt;
 
-    /// <summary>Header lines (r5f): per-processor core/thread counts, then effective clocks + MEM.</summary>
+    /// <summary>Header lines (r5f/r6d): processor model, per-processor core/thread counts,
+    /// then effective clocks + MEM.</summary>
     private void UpdateProcLines(Snapshot s)
     {
+        // processor model line (appears once WMI has answered — usually the 1st tick)
+        string names = _sampler.ProcessorNames;
+        if (names.Length > 0 && _cpuName.Text != names) _cpuName.Text = names;
+
         if (!_procRowsBuilt || _procRows.Children.Count != s.Procs.Count)
         {
             _procRows.Children.Clear();
@@ -192,8 +204,6 @@ public class MainWindow : GadgetWindow<CpuSettings>
             row.mhz.Text = c.ClockMhz > 0 ? $"{c.ClockMhz}" : "—";       // effective clock, right of the bar (#P2)
             row.pct.Text = $"{c.Pct:0}%";
             row.pct.Foreground = Theme.Usage(c.Pct / 100);               // percent keeps the ramp
-            row.temp.Text = double.IsNaN(c.TempC) ? "" : $"{c.TempC:0}°";  // °C right of the % (r5b; "" when no sensor)
-            row.temp.ToolTip = double.IsNaN(c.TempC) ? "No temperature sensor available" : "Socket temperature (ACPI thermal zone)";
         }
 
         // graph history (ring buffer trimmed to the configured capacity — #18)
@@ -222,7 +232,6 @@ public class MainWindow : GadgetWindow<CpuSettings>
             rowGrid.ColumnDefinitions.Add(new ColumnDefinition());                                 // bar (widest possible)
             rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });       // MHz (right beside %)
             rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });    // pct
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });    // °C (empty when no sensor — r5b)
 
             var idx = new TextBlock { Foreground = Theme.White, FontSize = 11, FontFamily = Theme.Mono, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(idx, 0); rowGrid.Children.Add(idx);
@@ -241,62 +250,73 @@ public class MainWindow : GadgetWindow<CpuSettings>
             var pct = new TextBlock { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(pct, 3); rowGrid.Children.Add(pct);
 
-            var temp = new TextBlock { FontSize = 11, Foreground = Theme.Blue, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(temp, 4); rowGrid.Children.Add(temp);
-
             _coresHost.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Grid.SetRow(rowGrid, i);
             _coresHost.Children.Add(rowGrid);
-            _rows.Add((idx, bar, mhz, pct, temp));
+            _rows.Add((idx, bar, mhz, pct));
         }
     }
 
     private bool _memBuilt;
-    private TextBlock? _ramLine, _commitLine, _swapLine;
+    private (TextBlock left, TextBlock pct)? _ram, _commit, _swap;
 
     private void RebuildMemRows(Snapshot s)
     {
         if (!_memBuilt)
         {
             _memRows.Children.Clear();
-            _ramLine = new TextBlock { FontSize = Theme.Body };
-            _memRows.Children.Add(_ramLine);
+            _ram = AddMemRow();
             if (Cfg.Data.ShowSwap)
             {
-                _commitLine = new TextBlock { FontSize = Theme.Body, Margin = new Thickness(0, 2, 0, 0) };
-                _memRows.Children.Add(_commitLine);
-                _swapLine = new TextBlock { FontSize = Theme.Body, Margin = new Thickness(0, 2, 0, 0) };
-                _memRows.Children.Add(_swapLine);
+                _commit = AddMemRow();
+                _swap = AddMemRow();
             }
-            else { _commitLine = null; _swapLine = null; }
+            else { _commit = null; _swap = null; }
             _memBuilt = true;
         }
 
-        // labels white (#20), values light blue; percent text keeps the ramp where shown
-        SetMemLine(_ramLine!, "RAM", s.RamUsed, s.RamTotal);
-        if (_commitLine != null) SetMemLine(_commitLine, "Commit", s.CommitUsed, s.CommitTotal);
-        if (_swapLine != null)
+        // labels white (#20), values light blue; percent keeps the ramp, right aligned (r6c)
+        SetMemLine(_ram!.Value, "RAM", s.RamUsed, s.RamTotal);
+        if (_commit != null) SetMemLine(_commit.Value, "Commit", s.CommitUsed, s.CommitTotal);
+        if (_swap != null)
         {
             if (s.SwapTotal == 0)
             {
                 // pagefile info (WMI) arrives on the first background refresh
-                _swapLine.Inlines.Clear();
-                _swapLine.Inlines.Add(new Run("Swap: ") { Foreground = Theme.White });
-                _swapLine.Inlines.Add(new Run("detecting\u2026") { Foreground = Theme.Muted });
+                _swap.Value.left.Inlines.Clear();
+                _swap.Value.left.Inlines.Add(new Run("Swap: ") { Foreground = Theme.White });
+                _swap.Value.left.Inlines.Add(new Run("detecting\u2026") { Foreground = Theme.Muted });
             }
-            else SetMemLine(_swapLine, "Swap", s.SwapUsed, s.SwapTotal);
+            else SetMemLine(_swap.Value, "Swap", s.SwapUsed, s.SwapTotal);
         }
     }
 
-    private static void SetMemLine(TextBlock line, string label, ulong used, ulong total)
+    private (TextBlock left, TextBlock pct) AddMemRow()
+    {
+        var g = new Grid { Margin = new Thickness(0, 2, 0, 0) };
+        g.ColumnDefinitions.Add(new ColumnDefinition());                           // values
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // percent
+
+        var left = new TextBlock { FontSize = Theme.Body };
+        Grid.SetColumn(left, 0); g.Children.Add(left);
+
+        var pct = new TextBlock { FontSize = Theme.Body, HorizontalAlignment = HorizontalAlignment.Right };
+        Grid.SetColumn(pct, 1); g.Children.Add(pct);
+
+        _memRows.Children.Add(g);
+        return (left, pct);
+    }
+
+    private static void SetMemLine((TextBlock left, TextBlock pct) row, string label, ulong used, ulong total)
     {
         double frac = total > 0 ? (double)used / total : 0;
-        line.Inlines.Clear();
-        line.Inlines.Add(new Run(label + ": ") { Foreground = Theme.White });
-        line.Inlines.Add(new Run(Fmt.Bytes(used)) { Foreground = Theme.Blue });
-        line.Inlines.Add(new Run(" / ") { Foreground = Theme.White });
-        line.Inlines.Add(new Run(Fmt.Bytes(total)) { Foreground = Theme.Blue });
-        line.Inlines.Add(new Run($"  ({frac * 100:0}%)") { Foreground = Theme.Usage(frac) });
+        row.left.Inlines.Clear();
+        row.left.Inlines.Add(new Run(label + ": ") { Foreground = Theme.White });
+        row.left.Inlines.Add(new Run(Fmt.Bytes(used)) { Foreground = Theme.Blue });
+        row.left.Inlines.Add(new Run(" / ") { Foreground = Theme.White });
+        row.left.Inlines.Add(new Run(Fmt.Bytes(total)) { Foreground = Theme.Blue });
+        row.pct.Text = $"{frac * 100:0}%";
+        row.pct.Foreground = Theme.Usage(frac);
     }
 }
 

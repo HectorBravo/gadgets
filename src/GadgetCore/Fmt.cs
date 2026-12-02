@@ -89,5 +89,16 @@ public static class Fmt
         if (v > 0) return $"{v / 1_000:0.##}K";
         return "0";
     }
+
+    /// <summary>Link speed with full units ("100Gbps") — options menus, where the compact
+    /// gadget form would be too terse (r6a).</summary>
+    public static string LinkSpeedLong(long bitsPerSec)
+    {
+        double v = Math.Max(0, bitsPerSec);
+        if (v >= 1_000_000_000) return $"{v / 1_000_000_000:0.##}Gbps";
+        if (v >= 1_000_000) return $"{v / 1_000_000:0.##}Mbps";
+        if (v > 0) return $"{v / 1_000:0.##}Kbps";
+        return "0bps";
+    }
 }
 
