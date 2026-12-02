@@ -4,26 +4,25 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
-| 02-12-2026 07:37:18 | [T6: Review round 3 — update-check, P/E/H cores, icons, taskbar, graph/layout fixes](#task-t6-review-round-3--update-check-peh-cores-icons-taskbar-graphlayout-fixes) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 9/10 | 33m | none |
 
-> ✅ **5 completed task(s)** — [View completed tasks](#completed-tasks)
+> ✅ **6 completed task(s)** — [View completed tasks](#completed-tasks)
 
 ---
 
 ## Task T6: Review round 3 — update-check change, P/E/H cores, icons, taskbar, graph/layout fixes
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 02-12-2026 07:37:18
-- **Last Updated**: 02-12-2026 08:10:00
-- **Time Spent**: 33m
+- **Last Updated**: 02-12-2026 08:14:00
+- **Time Spent**: 40m
 - **Branch**: [`feat/ai-review-round-3`](https://github.com/HectorBravo/gadgets/tree/feat/ai-review-round-3)
-- **Commit(s)**: pending (base work committed as 53b4530; bugfix follow-up commit next)
+- **Commit(s)**: [53b4530](https://github.com/HectorBravo/gadgets/commit/53b4530aba076bf49a6dea9150d28f6c987c99e1), [d993fe4](https://github.com/HectorBravo/gadgets/commit/d993fe4), [1a2402d](https://github.com/HectorBravo/gadgets/commit/1a2402de9f177de6b445c19c105db1edb8ca9a13), merge [03a268e](https://github.com/HectorBravo/gadgets/commit/03a268e)
 - **Blockers**: none
 - **Findings & Notes**:
 - **OFF-SCREEN RENDER HARNESS** works (c:\temp\ai_artifacts\20261202_073718_round3\vis): builds the real gadget windows in-process, pumps the dispatcher ~9 s, renders ContentHost via RenderTargetBitmap → PNGs; inspected cpu/drives/network/clock. Desktop capture is impossible in this session (GDI/WPF/PrintWindow all black — no interactive desktop).
 - CPU topology (Win11 24H2 build 26100+): GetLogicalProcessorInformationEx(RelationProcessorCore=0) entries are LPI_PROCESSOR_CORE_RELATION: byte@8=Version, byte@9=EffectiveClass, u16 group@24, u64 group-local affinity mask@32. Verified empirically: P cores {0,1}…{14,15} class 1; E cores {16}…{19} class 0. RelationAll(0xFFFFFFFF) probe returns size=0 — do NOT use. Classic layout (count@8 + {number,group} array@16) kept for builds <26100.
-- Commit = GlobalMemoryStatusEx ullTotalPageFile/ullAvailPageFile (commit limit/avail). NT class 2 is 376 bytes on this Windows and layout-guessed values were garbage — do not hand-decode. NT class 12 (pagefile list) fails with STATUS_INFO_LENGTH_MISMATCH even with slack — unusable here.
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - True swap = pagefile via WMI Win32_PageFileUsage (AllocatedBaseSize/CurrentUsage MB), background refresh every 10 s (System.Management package). Verified: 96 MB / 63,48 GB (65000 MB alloc).
 - Drives per-drive graphs were empty because the ring-cleanup built key letter.TrimEnd("\"")+":" from already-colon slots → "C::" → purged every tick. Fixed with normalized HashSet comparison.
 - Menu popup behavior (hover-only submenus, no overlap) cannot be rendered off-screen — needs user desktop check.
@@ -410,6 +409,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 02-12-2026 07:37:18 | [T6: Review round 3 — update-check, P/E/H cores, icons, taskbar, graph/layout fixes](#task-t6-review-round-3--update-check-peh-cores-icons-taskbar-graphlayout-fixes) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 9/10 (S9 = user desktop check) | 40m |
 | 24-11-2026 04:21:45 | [T3: Review round 2 — 21 global + 17 gadget-specific fixes](#task-t3-review-round-2--21-global--17-gadget-specific-fixes) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 14/14 | 6h 5m |
 | 02-12-2026 06:16:01 | [T5: Windows Restart Manager registration for all 4 gadgets (auto-relaunch after reboot)](#task-t5-windows-restart-manager-registration-for-all-4-gadgets-auto-relaunch-after-reboot)  <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>  5/5  18m |
 | 24-11-2026 21:33:00 | [T4: Fix DigitalClock sync-time crash + Chrome tab rescue](#task-t4-fix-digitalclock-sync-time-crash--chrome-tab-rescue) |  | 7/7 | 50m |
