@@ -4,7 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
-| 02-12-2026 06:16:01 | [T5: Windows Restart Manager registration for all 4 gadgets (auto-relaunch after reboot)](#task-t5-windows-restart-manager-registration-for-all-4-gadgets-auto-relaunch-after-reboot) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 3/5 | 10m | none |
+| 02-12-2026 06:16:01 | [T5: Windows Restart Manager registration for all 4 gadgets (auto-relaunch after reboot)](#task-t5-windows-restart-manager-registration-for-all-4-gadgets-auto-relaunch-after-reboot) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 5/5 | 18m | none |
 | 24-11-2026 04:21:45 | [T3: Review round 2 — 21 global + 17 gadget-specific fixes](#task-t3-review-round-2--21-global--17-gadget-specific-fixes) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 14/14 | 6h 5m | none |
 | 23-11-2026 01:21:00 | [T1: Rust desktop gadgets (cpu/drives/network/clock)](#task-t1-rust-desktop-gadgets-cpudrivesnetworkclock) | <span style="background-color:#da3633;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">blocked</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/14 | 7h 30m | superseded — Rust removed, see [T2](#task-t2-migrate-all-4-gadgets-rust--csharpwpf) (done) |
 
@@ -14,13 +14,13 @@
 
 ## Task T5: Windows Restart Manager registration for all 4 gadgets (auto-relaunch after reboot)
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 02-12-2026 06:16:01
-- **Last Updated**: 02-12-2026 06:16:01
-- **Time Spent**: 10m
+- **Last Updated**: 02-12-2026 06:17:58
+- **Time Spent**: 18m
 - **Branch**: [`feat/ai-gadget-application-restart`](https://github.com/HectorBravo/gadgets/tree/feat/ai-gadget-application-restart)
-- **Commit(s)**: pending
+- **Commit(s)**: [da94821](https://github.com/HectorBravo/gadgets/commit/da948214491f19a1fd013e3bec8494cc36b659ce) (code), [790b664](https://github.com/HectorBravo/gadgets/commit/790b6640e2d2cb96c424550a42790b53cc7a04b1) (merge → main)
 - **Blockers**: none
 - **Findings & Notes**:
   - Port of the `nvidia_app` T53 feature: makes each gadget "restartable" so Windows relaunches it after a reboot / Windows Update via `kernel32!RegisterApplicationRestart`.
@@ -34,19 +34,20 @@
 
 **Pending (awaiting user response):**
 
-- [ ] (02-12-2026 06:16:01) Merge `feat/ai-gadget-application-restart` into `main` now (no release), or leave the branch pushed for review? (Primary tree has pending T4 work.)
+None yet.
 
 **Confirmed (user provided):**
 
 - (02-12-2026 06:16:01) "Add the same feature to the gadgets in the repo D:\Repos\gadgets" → (implemented + built on an isolated worktree off main).
+- (02-12-2026 06:17:58) "Merge feat/ai-gadget-application-restart into main now (no release), or leave for review?" → "Merge into main now (no release), then sync the AI branch — like last time"
 
 ### Subtasks / Plan
 
 - [x] Subtask 1 — Explore repo; pick DRY design (shared `GadgetApplication` ctor).
 - [x] Subtask 2 — Add `src/GadgetCore/ApplicationRestart.cs`; call `ApplicationRestart.Register()` from `GadgetApplication` ctor.
 - [x] Subtask 3 — Build all 4 gadgets → 0/0.
-- [ ] Subtask 4 — Commit on the AI branch + `git push -u` (isolated worktree; primary tree's T4 WIP untouched).
-- [ ] Subtask 5 — (await user) merge to `main` + final log; **no** `release-csharp.ps1` run.
+- [x] Subtask 4 — Committed on the AI branch + `git push -u` (`b35b9b8` log, `da94821` code).
+- [x] Subtask 5 — Merged into `main` (`790b664`) + final log; **no** release run (per user).
 
 ### Full Context Notes for AI Agents
 
