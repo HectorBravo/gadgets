@@ -4,9 +4,81 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 03-12-2026 00:42:48 | [T8: Round 5 — per-monitor snap, hover legend, drag-by-text, instant menu, CPU temps/sockets, network one-liners](#task-t8-round-5--per-monitor-snap-hover-legend-drag-by-text-instant-menu-cpu-tempssockets-network-one-liners) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 15/15 | 20m | none |
 | 02-12-2026 23:25:51 | [T7: Round 4 — icons in taskbar+exe, wifi icon, fonts, snap edges, graphs, tick-lists](#task-t7-round-4--icons-in-taskbar-exe-wifi-icon-fonts-snap-edges-graphs-tick-lists) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 10m | none |
 
 > ✅ **6 completed task(s)** — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T8: Round 5 — per-monitor snap, hover legend, drag-by-text, instant menu, CPU temps/sockets, network one-liners
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> (code done + render-verified + smoke-tested; awaiting user desktop test before merge)
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 03-12-2026 00:42:48
+- **Last Updated**: 03-12-2026 01:03:00
+- **Time Spent**: 20m
+- **Branch**: [`feat/ai-round-5-feedback`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-5-feedback)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - General a: `Snap.cs` magnets restricted to the monitor the gadget overlaps most (`OwnMonitor`); spanning windows stay magnets (overlap > 1/8 monitor area).
+  - General b: `LineGraph` hover legend (tooltip with each series' value at hovered time; hidden while dragging).
+  - General c: `TickList` — the item TEXT drags (no handle); tooltip = label + "Drag to reorder".
+  - General d: right-click menu opens on right-button **down**.
+  - CPU a: P = light blue, H = white, E = green (number shares the color).
+  - CPU b: per-CORE temps need a kernel driver; best-effort `MSAcpi_ThermalZoneTemperature` (root\WMI, 10 s bg refresh) mapped zone→group; right of % (works non-elevated here: TZ00=28°); hidden when BIOS exposes none.
+  - CPU f/d: per-socket lines `CPU0: 8 P-cores, 4 E-cores, 8 threads` / `CPU0: 1733 MHz  MEM: 3600 MHz`; sockets = groups (`logical/64`); MEM from `Win32_PhysicalMemory.ConfiguredClockSpeed` (5-min cache).
+  - CPU e: compact rows (FontSize 11, no margins, cols 34/auto/auto/34/30).
+  - Drives: per-drive graph height = `cfg.GraphHeight`; options checked-lookup normalized (`C:\` vs `C::`); counters physical-IOCTL-first (matches Task Manager; NTFS write-cache note); "Aggregated" header + compact ▲/▼ (same in Network).
+  - Network: `Interfaces` → `List<string>?` (**null=auto, empty=explicit none**); All/None/Sort removed; saved order kept; one-line rates with compact `Fmt.LinkSpeed` (100G/2,5G/100M); ⟳ refresh + Hyperlink IP→myip.com; link speed re-read every 1 s.
+  - Build 0 errors ×5; render harness OK; smoke: 4/4 alive 6 s; published framework-dependent to `bin\`.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- [ ] (03-12-2026 01:03:00) CPU temps: socket ACPI temp on each core row acceptable (true per-core needs a driver)? Shown on your Xeons?
+- [ ] (03-12-2026 01:03:00) Drives rates physical-first; Explorer 1,9 GB/s bursts are RAM-cached so disk counters read lower — OK?
+- [ ] (03-12-2026 01:03:00) Network link units compact ("100G") — OK?
+- [ ] (03-12-2026 01:03:00) Merge to main + GitHub releases when you confirm testing.
+
+**Confirmed (user provided):** None yet.
+
+### Subtasks / Plan
+
+- [x] S1 — Snap: magnets limited to current monitor; spanning windows kept
+- [x] S2 — LineGraph hover legend
+- [x] S3 — TickList drag-by-text (drives + network options)
+- [x] S4 — Context menu instant (right-button-down)
+- [x] S5 — CPU P=blue / H=white / E=green (number too)
+- [x] S6 — CPU temperature column (ACPI zone best-effort)
+- [x] S7 — CPU per-socket header lines + MEM MHz
+- [x] S8 — CPU compact rows
+- [x] S9 — Drives per-drive graph height from options
+- [x] S10 — Drives options checked-state fix (NormKey)
+- [x] S11 — Drives counters physical-first
+- [x] S12 — "Aggregated" header + compact values (drives + network)
+- [x] S13 — Network none/auto semantics + no buttons + order kept
+- [x] S14 — Network one-line rates, compact link units, ⟳ + clickable Ext IP
+- [x] S15 — Build + render + smoke + framework-dependent publish to bin\
+
+### Full Context Notes for AI Agents
+
+> **Purpose**: resume context without other history.
+
+- Branch `feat/ai-round-5-feedback` (from round-4 tip `5755c1a`). NOTHING merged to main yet — user must confirm after testing.
+- `Snap.cs`: `Apply` → `OwnMonitor` most-area; `OtherWindows(self, monRect)` skips own PID/tool/cloaked/shell classes, uses DWM frame bounds; Threshold 18 px, Gap 6 px.
+- `LineGraph.cs`: `_tip` ToolTip (`Placement=Mouse`); sample index from x via `Capacity` fill-offset.
+- `TickList.cs`: row = CheckBox + TextBlock; drag armed after min distance; `DataObject(typeof(TickEntry), e)`.
+- `GadgetWindow.cs`: `OnMouseRightButtonDown`→open; clamp uses `Int32Rect.X/.Y` (NOT Left/Top).
+- `CpuMeter/Sampler.cs`: `CoreStat(Pct,ClockMhz,Kind,TempC=NaN)`; `ProcInfo(Name,PCores,ECores,Threads,EffMhz)`; `_zoneTemps` ↔ `logical/64`; ternary tuple needs named literals `(p: 0, e: 0, mhzSum: 0UL, mhzN: 0)`; `_ordered` = P-core, its threads, …, then E.
+- `CpuMeter/MainWindow.cs`: `_procRows` + `_speedLine`; row tuple `(idx,bar,mhz,pct,temp)`; temp col width 30.
+- `NetworkMeter/Settings.cs`: `List<string>? Interfaces` — null=auto, empty=none (pre-r5 empty lists revert to auto — user must re-pick "none").
+- `NetworkMeter/MainWindow.cs` root order: title, `_extGrid`(⟳+ExtIP), `_ifRows`, `aggrHdr`, `totalsRow`, `_graph`.
+- `DrivesMeter/Sampler.cs`: `Counters()` Physical→Volume→perf; `MainWindow` `_aggrRow` rows header/▲/▼; `OptionsWindow` `NormKey`.
+- Verification: vis harness `c:\temp\ai_artifacts\20261202_233234_round4-verify\vis`; outputs `c:\temp\ai_artifacts\20261203_005543_round5-verify\shots3\`.
+- Publish: `dotnet publish src\X\X.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o bin`.
 
 ---
 
