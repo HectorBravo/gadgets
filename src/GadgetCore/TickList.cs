@@ -137,8 +137,13 @@ public class TickList : StackPanel
 
             if (to != from)
             {
-                Children.RemoveAt(from); Children.Insert(to, _dragRow);
-                _entries.RemoveAt(from); _entries.Insert(to, e);
+                // single adjacent step toward the target — moving straight to 'to' teleports
+                // the row past its neighbour, which then re-triggers the midpoint test at the
+                // same pointer and swaps back → the "jiggling several times per second" (r7 drives-d).
+                // Exchanging only with the immediate neighbour is stable and smooth.
+                int step = to > from ? from + 1 : from - 1;
+                Children.RemoveAt(from); Children.Insert(step, _dragRow);
+                _entries.RemoveAt(from); _entries.Insert(step, e);
             }
         };
         row.MouseLeftButtonUp += (_, ev) =>

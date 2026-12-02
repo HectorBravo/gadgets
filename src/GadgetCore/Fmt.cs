@@ -78,15 +78,14 @@ public static class Fmt
         return $"{v:0.00}{units[u]}";
     }
 
-    /// <summary>Link speed from bits/s: "1Gbps", "100Mbps", "867Mbps".</summary>
+    /// <summary>Link speed from bits/s: "1Gbps", "100Mbps", "867Mbps" — full units in the
+    /// gadget too (r7 net-b; the compact "100G" form was reverted on request).</summary>
     public static string LinkSpeed(long bitsPerSec)
     {
         double v = Math.Max(0, bitsPerSec);
-        // compact (r5): "100G", "2,5G", "100M", "3M" — the interface line must fit the
-        // fixed gadget width together with the up/down rates on the same line
-        if (v >= 1_000_000_000) return $"{v / 1_000_000_000:0.##}G";
-        if (v >= 1_000_000) return $"{v / 1_000_000:0.##}M";
-        if (v > 0) return $"{v / 1_000:0.##}K";
+        if (v >= 1_000_000_000) return $"{v / 1_000_000_000:0.##}Gbps";
+        if (v >= 1_000_000) return $"{v / 1_000_000:0.##}Mbps";
+        if (v > 0) return $"{v / 1_000:0.##}Kbps";
         return "0";
     }
 

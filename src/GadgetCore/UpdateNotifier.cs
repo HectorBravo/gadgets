@@ -46,9 +46,14 @@ public sealed class UpdateNotifier<T> where T : BaseSettings, new()
             }
         };
 
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
+        // periodic auto-check every 30 min + one on startup (r7c)
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
         _timer.Tick += async (_, _) => await CheckNow();
         _timer.Start();
+
+        var startup = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        startup.Tick += async (_, _) => { startup.Stop(); await CheckNow(); };
+        startup.Start();
     }
 
     public async Task CheckNow()

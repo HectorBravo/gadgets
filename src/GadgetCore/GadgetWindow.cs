@@ -89,8 +89,8 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         // ── footer line (r6d): ALWAYS visible. Normally shows the build stamp; hosts the
         //    flashing update notice when one exists; ⟳ re-checks manually on demand ──
         var footer = new Grid { Margin = new Thickness(6, 2, 6, 3) };
-        footer.ColumnDefinitions.Add(new ColumnDefinition());
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });   // ⟳ on the LEFT (r7d)
+        footer.ColumnDefinitions.Add(new ColumnDefinition());                              // build/update text
 
         _updateLine = new TextBlock
         {
@@ -104,7 +104,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
             e.Handled = true;
             if (_mode == UpdateMode.Update) OnUpdateClick?.Invoke();
         };
-        Grid.SetColumn(_updateLine, 0); footer.Children.Add(_updateLine);
+        Grid.SetColumn(_updateLine, 1); footer.Children.Add(_updateLine);
 
         _checkBtn = new TextBlock
         {
@@ -112,6 +112,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
             Foreground = Theme.Blue,
             FontSize = 11,
             VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 6, 0),
             Cursor = Cursors.Hand,
             ToolTip = "Check for updates now",
             Tag = "clickable",
@@ -124,7 +125,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
             try { await OnManualCheck(); } catch { /* offline etc. */ }
             finally { _checking = false; _checkBtn.Text = "\u27F3"; RefreshUpdateLineVisibility(); }
         };
-        Grid.SetColumn(_checkBtn, 1); footer.Children.Add(_checkBtn);
+        Grid.SetColumn(_checkBtn, 0); footer.Children.Add(_checkBtn);
 
         _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });                 // gadget content
         _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });                 // footer
@@ -167,6 +168,13 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         var vt = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         vt.Tick += (_, _) => RefreshUpdateLineVisibility();
         vt.Start();
+
+        // republish our rect periodically so OTHER gadgets always see a fresh rect while we
+        // sit still — without this their .rect goes stale (>10 s) and magnetism only starts
+        // working again after this window moves (r7b)
+        var pt = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        pt.Tick += (_, _) => Snap.Publish(_snapName, new WindowInteropHelper(this).Handle);
+        pt.Start();
     }
 
     /// <summary>Content host inside the scaled panel (gadgets add their root here).</summary>
@@ -331,6 +339,10 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
     private void OpenMenu()
     {
         var menu = BuildMenu();
+        // the instant-show fix (r7a) lives in MenuStyle.ContextMenuTemplate: the PART_Popup
+        // of the ContextMenu template is created with PopupAnimation=None, so the default
+        // Slide fade that the WS_EX_LAYERED gadget window fails to composite until the next
+        // mouse pass is gone.
         menu.PlacementTarget = this;
 
         // exact cursor position (device px → screen DIP): PlacementMode.MousePoint would
