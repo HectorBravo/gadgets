@@ -35,9 +35,9 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition());
 
-        var icon = new Image { Source = Icons.Drive, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };   // crisp vector icon (taskbar + header)
+        var icon = new Image { Source = Icons.Drive, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };   // crisp vector icon (header)
         Grid.SetColumn(icon, 0); header.Children.Add(icon);
-        Icon = Icons.Drive;
+        Icon = Icons.Raster(Icons.Drive);             // rasterized: the taskbar HICON conversion needs a BitmapSource
 
         var title = new TextBlock
         {
@@ -56,15 +56,16 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         _driveRows.Margin = new Thickness(0, 4, 0, 2);
         root.Children.Add(_driveRows);
 
-        // ── aggregate reads/writes values row (#D3) ──
-        _aggrRow.ColumnDefinitions.Add(new ColumnDefinition());
-        _aggrRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var aggrLeft = new TextBlock { FontSize = 11 };
+        // ── aggregate reads/writes values row (#D3) — two lines so both labels fit
+        //    the gadget width with the bigger body font (r4) ──
+        _aggrRow.RowDefinitions.Add(new RowDefinition());
+        _aggrRow.RowDefinitions.Add(new RowDefinition());
+        var aggrLeft = new TextBlock { FontSize = Theme.Body };
         aggrLeft.Inlines.Add(new Run("\u25B2 Aggr Reads: ") { Foreground = Theme.Green });   // read → green (#D7)
-        Grid.SetColumn(aggrLeft, 0); _aggrRow.Children.Add(aggrLeft);
-        var aggrRight = new TextBlock { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right };
+        Grid.SetRow(aggrLeft, 0); _aggrRow.Children.Add(aggrLeft);
+        var aggrRight = new TextBlock { FontSize = Theme.Body };
         aggrRight.Inlines.Add(new Run("\u25BC Aggr Writes: ") { Foreground = Theme.Yellow }); // write → yellow (#D7)
-        Grid.SetColumn(aggrRight, 1); _aggrRow.Children.Add(aggrRight);
+        Grid.SetRow(aggrRight, 1); _aggrRow.Children.Add(aggrRight);
         _aggrReadVal.Foreground = Theme.Green;
         _aggrWriteVal.Foreground = Theme.Yellow;
         aggrLeft.Inlines.Add(_aggrReadVal);
@@ -74,7 +75,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
 
         // ── aggregated activity graph (reads + writes) ──
         _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
-        _graph.Capacity = Sampler.GraphLen;
+        _graph.Capacity = HistCap();
         _graph.LegendFormat = v => Fmt.Rate(v);
         root.Children.Add(_graph);
 
@@ -100,6 +101,17 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             list.Add(s);
         }
         return list;
+    }
+
+    /// <summary>History window (samples = seconds) honored by every graph: 30 s … 10 min (#g r4).</summary>
+    private int HistCap() => Math.Clamp((int)Cfg.Data.HistorySeconds, 30, Sampler.GraphLen);
+
+    private static double[] Trim(double[] a, int cap)
+    {
+        if (a.Length <= cap) return a;
+        var r = new double[cap];
+        Array.Copy(a, a.Length - cap, r, 0, cap);
+        return r;
     }
 
     private void Refresh()
@@ -134,15 +146,17 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         _aggrReadVal.Text = Fmt.RateU(ar, Cfg.Data.ReadWriteUnit);
         _aggrWriteVal.Text = Fmt.RateU(aw, Cfg.Data.ReadWriteUnit);
 
-        // aggregate graph: reads (green) + writes (yellow) — both plotted now (#D3/#D7)
+        // aggregate graph: reads (green) + writes (yellow) — trimmed to the history length (#g r4/#18)
         if (Cfg.Data.ShowGraph)
         {
             _graph.Visibility = Visibility.Visible;
+            int cap = HistCap();
+            _graph.Capacity = cap;
             _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
             _graph.SetSeries(new List<Series>
             {
-                new("reads", _sampler.AggrReadHist.Snapshot(), Theme.Hex("#bfffb2")),
-                new("writes", _sampler.AggrWriteHist.Snapshot(), Theme.Hex("#ffe14d")),
+                new("reads", Trim(_sampler.AggrReadHist.Snapshot(), cap), Theme.Hex("#bfffb2")),
+                new("writes", Trim(_sampler.AggrWriteHist.Snapshot(), cap), Theme.Hex("#ffe14d")),
             });
         }
         else
@@ -188,7 +202,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             Root.Children.Add(head);
 
             // Used + Free on one line (layout request)
-            _usedFreeLine.FontSize = 11;
+            _usedFreeLine.FontSize = Theme.Body;
             _usedFreeLine.Margin = new Thickness(0, 1, 0, 0);
             Root.Children.Add(_usedFreeLine);
 
@@ -196,6 +210,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             var totalRow = new Grid { Margin = new Thickness(0, 1, 0, 0) };
             totalRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             totalRow.ColumnDefinitions.Add(new ColumnDefinition());
+            _totalLine.FontSize = Theme.Body;
             _totalLine.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(_totalLine, 0); totalRow.Children.Add(_totalLine);
             _bar.Margin = new Thickness(6, 0, 0, 0);
@@ -204,7 +219,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             Root.Children.Add(totalRow);
 
             // read/write line (green ▲ reads / yellow ▼ writes) (#D7)
-            _rwLine.FontSize = 11;
+            _rwLine.FontSize = Theme.Body;
             _rwLine.Margin = new Thickness(0, 1, 0, 0);
             Root.Children.Add(_rwLine);
 
@@ -257,14 +272,19 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             _rwLine.Inlines.Add(new Run("   \u25BC ") { Foreground = Theme.Yellow });
             _rwLine.Inlines.Add(new Run(Fmt.RateU(d.WriteBps, cfg.ReadWriteUnit)) { Foreground = Theme.Yellow });
 
-            // per-drive graph (reads green / writes yellow — same colors as the text) (#D7)
+            // per-drive graph (reads green / writes yellow — same colors as the text) (#D7),
+            // trimmed to the configured history (#g r4/#18)
             _graph.Visibility = cfg.ShowPerDriveGraph ? Visibility.Visible : Visibility.Collapsed;
             if (cfg.ShowPerDriveGraph)
+            {
+                int cap = Math.Clamp((int)cfg.HistorySeconds, 30, Sampler.GraphLen);
+                _graph.Capacity = cap;
                 _graph.SetSeries(new List<Series>
                 {
-                    new("reads", hist.read.Snapshot(), Theme.Hex("#bfffb2")),
-                    new("writes", hist.write.Snapshot(), Theme.Hex("#ffe14d")),
+                    new("reads", Trim(hist.read.Snapshot(), cap), Theme.Hex("#bfffb2")),
+                    new("writes", Trim(hist.write.Snapshot(), cap), Theme.Hex("#ffe14d")),
                 });
+            }
         }
     }
 }

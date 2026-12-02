@@ -43,9 +43,9 @@ public class MainWindow : GadgetWindow<NetSettings>
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition());
 
-        var icon = new Image { Source = Icons.Network, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };   // crisp vector icon (taskbar + header)
+        var icon = new Image { Source = Icons.Network, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };   // wifi glyph (header)
         Grid.SetColumn(icon, 0); header.Children.Add(icon);
-        Icon = Icons.Network;
+        Icon = Icons.Raster(Icons.Network);           // rasterized: the taskbar HICON conversion needs a BitmapSource
 
         _title.Text = "Network Meter";
         _title.Foreground = Theme.TitleFg;       // white + bold (#13)
@@ -57,8 +57,9 @@ public class MainWindow : GadgetWindow<NetSettings>
 
         root.Children.Add(header);
 
-        // ── totals row — an "interface-like" indicator of aggregate up/down (#new) ──
-        var totalsRow = new TextBlock { FontSize = 11, Margin = new Thickness(0, 2, 0, 0) };
+        // ── totals row — aggregate up/down of all shown interfaces; printed just
+        //    ABOVE the aggregate graph (#c r4) — built here, inserted before _graph ──
+        var totalsRow = new TextBlock { FontSize = Theme.Body, Margin = new Thickness(0, 4, 0, 1) };
         totalsRow.Inlines.Add(new Run("\u25B2 ") { Foreground = Theme.Green });
         totalsRow.Inlines.Add(new Run("Total ") { Foreground = Theme.White });
         _totalUpVal.Foreground = Theme.Green;
@@ -67,16 +68,18 @@ public class MainWindow : GadgetWindow<NetSettings>
         totalsRow.Inlines.Add(new Run("Total ") { Foreground = Theme.White });
         _totalDownVal.Foreground = Theme.Yellow;
         totalsRow.Inlines.Add(_totalDownVal);
-        root.Children.Add(totalsRow);
 
         // ── external IP line — printed just before the first interface (#N5) ──
-        _extIpLine.FontSize = 11;
+        _extIpLine.FontSize = Theme.Body;
         _extIpLine.Margin = new Thickness(0, 2, 0, 1);
         root.Children.Add(_extIpLine);
 
         // ── per-interface blocks ──
         _ifRows.Margin = new Thickness(0, 2, 0, 2);
         root.Children.Add(_ifRows);
+
+        // totals right above the aggregate graph (#c r4)
+        root.Children.Add(totalsRow);
 
         // ── traffic graph (upload green / download yellow — #N3) ──
         _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
@@ -155,21 +158,42 @@ public class MainWindow : GadgetWindow<NetSettings>
             }
         }
 
+        // history window + shared y-scale (#b r4): one ceiling for the aggregate graph
+        // AND every per-interface graph, so equal values sit at equal heights everywhere
+        int cap = Math.Clamp((int)Cfg.Data.HistorySeconds, 30, 600);
+        double gmax = 0;
+        var perIf = new Dictionary<string, (double[] tx, double[] rx)>();
         foreach (var s in samples)
-            if (_blocks.TryGetValue(s.Id, out var b))
-                b.Update(s, Cfg.Data.SpeedUnit, _sampler.HistFor(s.Id), (int)Cfg.Data.HistorySeconds);
+        {
+            var (rxRing, txRing) = _sampler.HistFor(s.Id);
+            var tx = Trim(txRing.Snapshot(), cap);
+            var rx = Trim(rxRing.Snapshot(), cap);
+            foreach (var v in tx) if (v > gmax) gmax = v;
+            foreach (var v in rx) if (v > gmax) gmax = v;
+            perIf[s.Id] = (tx, rx);
+        }
+
+        double graphHeight = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
+        foreach (var s in samples)
+            if (_blocks.TryGetValue(s.Id, out var b) && perIf.TryGetValue(s.Id, out var h))
+                b.Update(s, Cfg.Data.SpeedUnit, h.tx, h.rx, cap, graphHeight, gmax > 0 ? gmax : null);
 
         // totals row: aggregate up/down over all shown interfaces (#new)
         _totalUpVal.Text = Fmt.RateU(Math.Max(0, _sampler.TxHist.Count > 0 ? _sampler.TxHist[_sampler.TxHist.Count - 1] : 0), Cfg.Data.SpeedUnit);
         _totalDownVal.Text = Fmt.RateU(Math.Max(0, _sampler.RxHist.Count > 0 ? _sampler.RxHist[_sampler.RxHist.Count - 1] : 0), Cfg.Data.SpeedUnit);
 
         // graph: upload green / download yellow (#N3), trimmed to the configured history (#18)
-        int cap = Math.Clamp((int)Cfg.Data.HistorySeconds, 30, _sampler.RxHist.Capacity);
-        _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
+        var aggTx = Trim(_sampler.TxHist.Snapshot(), cap);
+        var aggRx = Trim(_sampler.RxHist.Snapshot(), cap);
+        foreach (var v in aggTx) if (v > gmax) gmax = v;
+        foreach (var v in aggRx) if (v > gmax) gmax = v;
+        _graph.Capacity = cap;
+        _graph.FixedMax = gmax > 0 ? gmax : null;
+        _graph.Height = graphHeight;
         _graph.SetSeries(new List<Series>
         {
-            new("up", Trim(_sampler.TxHist.Snapshot(), cap), Theme.Hex("#bfffb2")),
-            new("down", Trim(_sampler.RxHist.Snapshot(), cap), Theme.Hex("#ffe14d")),
+            new("up", aggTx, Theme.Hex("#bfffb2")),
+            new("down", aggRx, Theme.Hex("#ffe14d")),
         });
     }
 
@@ -193,11 +217,10 @@ public class MainWindow : GadgetWindow<NetSettings>
         {
             Height = 40,
             Margin = new Thickness(0, 3, 0, 0),
-            Capacity = 600,
             LegendFormat = v => Fmt.Rate(v),
         };
 
-        public void Update(IfSample s, RateUnit unit, (HectorBravo.Gadgets.Core.Ring rx, HectorBravo.Gadgets.Core.Ring tx) hist, int capSeconds)
+        public void Update(IfSample s, RateUnit unit, double[] txSeries, double[] rxSeries, int capSeconds, double graphHeight, double? sharedMax)
         {
             // interface name (label white — #20)
             _nameLine.Inlines.Clear();
@@ -216,33 +239,27 @@ public class MainWindow : GadgetWindow<NetSettings>
             _ratesLine.Inlines.Add(new Run("   \u25BC ") { Foreground = Theme.Yellow });
             _ratesLine.Inlines.Add(new Run(Fmt.RateU(s.RxRate, unit)) { Foreground = Theme.Yellow });
 
-            // per-interface graph (up green / down yellow — same colors) — new request
-            int cap = Math.Clamp(capSeconds, 30, 600);
+            // per-interface graph: same scale AND same height as the aggregate graph (#b r4)
+            _graph.Capacity = Math.Max(2, capSeconds);
+            _graph.Height = graphHeight;
+            _graph.FixedMax = sharedMax is > 0 ? sharedMax : null;
             _graph.SetSeries(new List<Series>
             {
-                new("up", Trim(hist.tx.Snapshot(), cap), Theme.Hex("#bfffb2")),
-                new("down", Trim(hist.rx.Snapshot(), cap), Theme.Hex("#ffe14d")),
+                new("up", txSeries, Theme.Hex("#bfffb2")),
+                new("down", rxSeries, Theme.Hex("#ffe14d")),
             });
-        }
-
-        private static double[] Trim(double[] a, int cap)
-        {
-            if (a.Length <= cap) return a;
-            var r = new double[cap];
-            Array.Copy(a, a.Length - cap, r, 0, cap);
-            return r;
         }
 
         public IfBlock()
         {
-            _nameLine.FontSize = 12;
+            _nameLine.FontSize = Theme.Body;
             Root.Children.Add(_nameLine);
 
-            _speedLine.FontSize = 11;
+            _speedLine.FontSize = Theme.Body;
             _speedLine.Margin = new Thickness(0, 1, 0, 0);
             Root.Children.Add(_speedLine);
 
-            _ratesLine.FontSize = 11;
+            _ratesLine.FontSize = Theme.Body;
             _ratesLine.Margin = new Thickness(0, 1, 0, 0);
             Root.Children.Add(_ratesLine);
 

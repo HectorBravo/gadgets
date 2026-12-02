@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using System.IO;
+using System.Windows;
 using System.Windows.Controls;
 using HectorBravo.Gadgets.Core;
 
@@ -7,53 +8,48 @@ namespace HectorBravo.Gadgets.DrivesMeter;
 /// <summary>Options window for the Drives gadget (light theme, no scrollbars, saves immediately).</summary>
 public class OptionsWindow : OptionsWindowBase
 {
-    /// <summary>Separators accepted after a drive letter ("C", "C:", "C;", "C:\").</summary>
-    private static readonly char[] SplitSep = { ':', ';', (char)92 };
-
     private readonly ConfigStore<DrivesSettings> _cfg;
+    private readonly TickList _tick = new();
 
-    public OptionsWindow(ConfigStore<DrivesSettings> cfg) : base("Drives Meter — Options")
+    public OptionsWindow(ConfigStore<DrivesSettings> cfg) : base("Drives Meter \u2014 Options")
     {
         _cfg = cfg;
 
-        // ── Drives tab: Drive 1..N text boxes (#D1) ──
+        // Drives tab (r4): every fixed/removable drive with a tick; drag to reorder
         var dp = new StackPanel { Margin = new Thickness(12) };
-        dp.Children.Add(Hint("Type a drive letter (C, D, V… — no colon or semicolon needed). \"off\" ends the list."));
+        dp.Children.Add(Hint("Check the drives to show. Drag the handle onto another row to change the order - saved immediately. A drive can never appear twice."));
 
-        int slotCount = Math.Max(5, _cfg.Data.Slots.Count);
-        for (int i = 0; i < slotCount; i++)
+        var shownKeys = new HashSet<string>(cfg.Data.Slots
+            .Select(NormKey)
+            .Where(s => s.Length > 0 && s != "OFF"), StringComparer.OrdinalIgnoreCase);
+
+        var entries = new List<TickEntry>();
+        foreach (var d in DriveInfo.GetDrives()
+                     .Where(d => d.DriveType is DriveType.Fixed or DriveType.Removable)
+                     .OrderBy(d => d.Name, StringComparer.Ordinal))
         {
-            string cur = i < _cfg.Data.Slots.Count ? _cfg.Data.Slots[i] : "off";
-            int idx = i;
-            dp.Children.Add(Row($"Drive {i + 1}:", Field(cur, s =>
+            string key = d.Name.TrimEnd('\\');                 // "C:"
+            string vol = "";
+            string size = "";
+            try
             {
-                var v = (s ?? "").Trim();
-                if (v.Length == 0) v = "off";
-
-                // normalize: accept "c", "C", "c:", "C:\path" → canonical form; keep "off" as-is (#D1)
-                if (!string.Equals(v, "off", StringComparison.OrdinalIgnoreCase))
+                if (d.IsReady)
                 {
-                    var letters = v.Split(SplitSep, StringSplitOptions.RemoveEmptyEntries);
-                    if (letters.Length > 0)
-                    {
-                        string first = letters[0];
-                        v = char.ToUpper(first[0]) + ":";
-                    }
-                    else v = "off";
+                    vol = d.VolumeLabel;
+                    if (d.TotalSize > 0) size = ", " + Fmt.Bytes((ulong)d.TotalSize);
                 }
-
-                while (_cfg.Data.Slots.Count <= idx) _cfg.Data.Slots.Add("off");
-                if (!string.Equals(_cfg.Data.Slots[idx], v, StringComparison.OrdinalIgnoreCase))
-                {
-                    _cfg.Data.Slots[idx] = v;
-                    _cfg.Save();                   // saved immediately (#8)
-                    
-                }
-            })));
+            }
+            catch { /* ejecting media etc. */ }
+            string label = $"{key}  {(vol.Length > 0 ? vol + " " : "")}({d.DriveType}{size})";
+            entries.Add(new TickEntry(key, label, shownKeys.Contains(key)));
         }
+        _tick.SetItems(entries);
+        _tick.OnChanged = SaveSelection;
+        dp.Children.Add(_tick);
+
         AddTab("Drives", dp);
 
-        // ── Graphs tab ──
+        // Graphs tab
         var gp = new StackPanel { Margin = new Thickness(12) };
         gp.Children.Add(Check("Show aggregate graph (all drives)", cfg.Data.ShowGraph, v => { cfg.Data.ShowGraph = v; cfg.Save(); }));
         gp.Children.Add(Check("Show per-drive graphs", cfg.Data.ShowPerDriveGraph, v => { cfg.Data.ShowPerDriveGraph = v; cfg.Save(); }));
@@ -62,9 +58,14 @@ public class OptionsWindow : OptionsWindowBase
             cfg.Data.GraphHeight = Math.Round(v);
             cfg.Save();
         }, " px"));
+        gp.Children.Add(new LabeledSlider("History (s):", 30, 600, 10, cfg.Data.HistorySeconds, v =>
+        {
+            cfg.Data.HistorySeconds = Math.Round(v);
+            cfg.Save();
+        }, " s"));
         AddTab("Graphs", gp);
 
-        // ── Units tab (#D5) ──
+        // Units tab (#D5)
         var up = new StackPanel { Margin = new Thickness(12) };
         up.Children.Add(Hint("Unit for reads and writes (both use the same setting). Auto always shows 4 digits with one dot, e.g. 4.345 GB/s."));
         foreach (var (u, label) in new[]
@@ -90,8 +91,19 @@ public class OptionsWindow : OptionsWindowBase
 
         FinalizeSize();
     }
+
+    /// <summary>"c", "C", "C:", "C:\path" all normalize to "C" (legacy "off" passes through uppercased).</summary>
+    private static string NormKey(string? slot)
+    {
+        var s = (slot ?? "").Trim().TrimEnd('\\');
+        if (s.EndsWith(":", StringComparison.Ordinal)) s = s[..^1];
+        return s.ToUpperInvariant();
+    }
+
+    /// <summary>Store the checked drives in display order (canonical "C:" form) - saved immediately (#8).</summary>
+    private void SaveSelection()
+    {
+        _cfg.Data.Slots = _tick.Entries.Where(e => e.Checked).Select(e => e.Key).ToList();
+        _cfg.Save();
+    }
 }
-
-
-
-

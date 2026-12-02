@@ -55,7 +55,7 @@ public sealed class Sampler
 
     private readonly Dictionary<string, (ulong read, ulong write, DateTime at)> _prev = new();
 
-    public const int GraphLen = 160;
+    public const int GraphLen = 600;
 
     /// <summary>Per-drive history rings (read/write bytes/s), newest-last.</summary>
     private readonly Dictionary<string, (Ring read, Ring write)> _hist = new();
