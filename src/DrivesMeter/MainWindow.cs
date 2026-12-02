@@ -35,8 +35,9 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition());
 
-        var icon = new TextBlock { Text = "🗄", FontSize = 16, VerticalAlignment = VerticalAlignment.Center };
+        var icon = new Image { Source = Icons.Drive, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };   // crisp vector icon (taskbar + header)
         Grid.SetColumn(icon, 0); header.Children.Add(icon);
+        Icon = Icons.Drive;
 
         var title = new TextBlock
         {
@@ -150,19 +151,22 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         }
     }
 
-    /// <summary>One drive block: header, Free line + aligned bar, read/write line, optional graph.</summary>
+    /// <summary>
+    /// One drive block (original layout): header (letter + %), "Used: x  Free: y" on ONE
+    /// line, "Total: z" with the usage bar filling the rest of that line (ending under the
+    /// % badge), then the read/write line + optional graph.
+    /// </summary>
     private sealed class DriveBlock
     {
         public StackPanel Root { get; } = new() { Margin = new Thickness(0, 2, 0, 4) };
 
         private readonly TextBlock _name = new();
         private readonly TextBlock _pct = new();
-        private readonly TextBlock _usedLine = new();
-        private readonly TextBlock _totalLine = new();
-        private readonly TextBlock _freeLine = new();       // the bar aligns under this line (#D6)
-        private readonly UsageBar _bar = new() { Height = 8 };
+        private readonly TextBlock _usedFreeLine = new();   // "Used: x  Free: y" on one line
+        private readonly TextBlock _totalLine = new();      // "Total: z" (left of the bar)
+        private readonly UsageBar _bar = new() { Height = 9 };
         private readonly TextBlock _rwLine = new();         // ▲ reads ▼ writes on its own line (#D7)
-        private readonly LineGraph? _graph;
+        private readonly LineGraph _graph;
 
         public DriveBlock(string letter)
         {
@@ -183,29 +187,21 @@ public class MainWindow : GadgetWindow<DrivesSettings>
 
             Root.Children.Add(head);
 
-            // Used / Total lines (labels white, values light blue — #20)
-            _usedLine.FontSize = 11;
-            _usedLine.Margin = new Thickness(0, 1, 0, 0);
-            Root.Children.Add(_usedLine);
+            // Used + Free on one line (layout request)
+            _usedFreeLine.FontSize = 11;
+            _usedFreeLine.Margin = new Thickness(0, 1, 0, 0);
+            Root.Children.Add(_usedFreeLine);
 
-            _totalLine.FontSize = 11;
-            _totalLine.Margin = new Thickness(0, 1, 0, 0);
-            Root.Children.Add(_totalLine);
-
-            // Free line with the usage bar right under it (#D6) — the host spans exactly
-            // from where "Free:" starts to where the % badge ends (same columns as head).
-            var freeRow = new Grid();
-            freeRow.ColumnDefinitions.Add(new ColumnDefinition());                    // aligns with the name column
-            freeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // aligns with the % badge
-
-            var freeHost = new StackPanel { Margin = new Thickness(0, 1, 0, 0) };
-            _freeLine.FontSize = 11;
-            freeHost.Children.Add(_freeLine);
-            _bar.Margin = new Thickness(0, 3, 0, 0);
-            freeHost.Children.Add(_bar);
-            Grid.SetColumn(freeHost, 0); freeRow.Children.Add(freeHost);
-
-            Root.Children.Add(freeRow);
+            // Total + usage bar on one line — bar ends under the % badge (layout request)
+            var totalRow = new Grid { Margin = new Thickness(0, 1, 0, 0) };
+            totalRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            totalRow.ColumnDefinitions.Add(new ColumnDefinition());
+            _totalLine.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(_totalLine, 0); totalRow.Children.Add(_totalLine);
+            _bar.Margin = new Thickness(6, 0, 0, 0);
+            _bar.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(_bar, 1); totalRow.Children.Add(_bar);
+            Root.Children.Add(totalRow);
 
             // read/write line (green ▲ reads / yellow ▼ writes) (#D7)
             _rwLine.FontSize = 11;
@@ -239,9 +235,17 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             _pct.Text = $"{frac * 100:0}%";
             _pct.Foreground = Theme.Usage(frac);
 
-            SetValuedLine(_usedLine, "Used: ", Fmt.Bytes(used));
-            SetValuedLine(_totalLine, "Total: ", Fmt.Bytes(d.Total));
-            SetValuedLine(_freeLine, "Free: ", Fmt.Bytes(d.Free));
+            // Used + Free one line (labels white, values light blue — #20)
+            _usedFreeLine.Inlines.Clear();
+            _usedFreeLine.Inlines.Add(new Run("Used: ") { Foreground = Theme.White });
+            _usedFreeLine.Inlines.Add(new Run(Fmt.Bytes(used)) { Foreground = Theme.Blue });
+            _usedFreeLine.Inlines.Add(new Run("  Free: ") { Foreground = Theme.White });
+            _usedFreeLine.Inlines.Add(new Run(Fmt.Bytes(d.Free)) { Foreground = Theme.Blue });
+
+            // Total + bar
+            _totalLine.Inlines.Clear();
+            _totalLine.Inlines.Add(new Run("Total: ") { Foreground = Theme.White });
+            _totalLine.Inlines.Add(new Run(Fmt.Bytes(d.Total)) { Foreground = Theme.Blue });
 
             _bar.Fraction = frac;
             _bar.Color = Theme.Hex("#158000");
@@ -254,27 +258,13 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             _rwLine.Inlines.Add(new Run(Fmt.RateU(d.WriteBps, cfg.ReadWriteUnit)) { Foreground = Theme.Yellow });
 
             // per-drive graph (reads green / writes yellow — same colors as the text) (#D7)
-            if (_graph != null)
-            {
-                _graph.Visibility = cfg.ShowPerDriveGraph ? Visibility.Visible : Visibility.Collapsed;
-                if (cfg.ShowPerDriveGraph)
-                    _graph.SetSeries(new List<Series>
-                    {
-                        new("reads", hist.read.Snapshot(), Theme.Hex("#bfffb2")),
-                        new("writes", hist.write.Snapshot(), Theme.Hex("#ffe14d")),
-                    });
-            }
-        }
-
-        private static void SetValuedLine(TextBlock line, string label, string value)
-        {
-            line.Inlines.Clear();
-            line.Inlines.Add(new Run(label) { Foreground = Theme.White });   // label white (#20)
-            line.Inlines.Add(new Run(value) { Foreground = Theme.Blue });    // value light blue (#20)
+            _graph.Visibility = cfg.ShowPerDriveGraph ? Visibility.Visible : Visibility.Collapsed;
+            if (cfg.ShowPerDriveGraph)
+                _graph.SetSeries(new List<Series>
+                {
+                    new("reads", hist.read.Snapshot(), Theme.Hex("#bfffb2")),
+                    new("writes", hist.write.Snapshot(), Theme.Hex("#ffe14d")),
+                });
         }
     }
-
-    /// <summary>Force the gadget to rebuild its drive blocks on the next tick.</summary>
-    public void InvalidateBlocks() => _blockKey = "";
 }
-

@@ -15,6 +15,8 @@ public class MainWindow : GadgetWindow<NetSettings>
 
     private readonly TextBlock _title = new();
     private readonly TextBlock _extIpLine = new();
+    private readonly TextBlock _totalUpVal = new();
+    private readonly TextBlock _totalDownVal = new();
     private readonly StackPanel _ifRows = new();
     private readonly LineGraph _graph = new();
 
@@ -41,8 +43,9 @@ public class MainWindow : GadgetWindow<NetSettings>
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition());
 
-        var icon = new TextBlock { Text = "🌐", FontSize = 16, VerticalAlignment = VerticalAlignment.Center };
+        var icon = new Image { Source = Icons.Network, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };   // crisp vector icon (taskbar + header)
         Grid.SetColumn(icon, 0); header.Children.Add(icon);
+        Icon = Icons.Network;
 
         _title.Text = "Network Meter";
         _title.Foreground = Theme.TitleFg;       // white + bold (#13)
@@ -53,6 +56,18 @@ public class MainWindow : GadgetWindow<NetSettings>
         Grid.SetColumn(_title, 1); header.Children.Add(_title);
 
         root.Children.Add(header);
+
+        // ── totals row — an "interface-like" indicator of aggregate up/down (#new) ──
+        var totalsRow = new TextBlock { FontSize = 11, Margin = new Thickness(0, 2, 0, 0) };
+        totalsRow.Inlines.Add(new Run("\u25B2 ") { Foreground = Theme.Green });
+        totalsRow.Inlines.Add(new Run("Total ") { Foreground = Theme.White });
+        _totalUpVal.Foreground = Theme.Green;
+        totalsRow.Inlines.Add(_totalUpVal);
+        totalsRow.Inlines.Add(new Run("   \u25BC ") { Foreground = Theme.Yellow });
+        totalsRow.Inlines.Add(new Run("Total ") { Foreground = Theme.White });
+        _totalDownVal.Foreground = Theme.Yellow;
+        totalsRow.Inlines.Add(_totalDownVal);
+        root.Children.Add(totalsRow);
 
         // ── external IP line — printed just before the first interface (#N5) ──
         _extIpLine.FontSize = 11;
@@ -142,7 +157,11 @@ public class MainWindow : GadgetWindow<NetSettings>
 
         foreach (var s in samples)
             if (_blocks.TryGetValue(s.Id, out var b))
-                b.Update(s, Cfg.Data.SpeedUnit);
+                b.Update(s, Cfg.Data.SpeedUnit, _sampler.HistFor(s.Id), (int)Cfg.Data.HistorySeconds);
+
+        // totals row: aggregate up/down over all shown interfaces (#new)
+        _totalUpVal.Text = Fmt.RateU(Math.Max(0, _sampler.TxHist.Count > 0 ? _sampler.TxHist[_sampler.TxHist.Count - 1] : 0), Cfg.Data.SpeedUnit);
+        _totalDownVal.Text = Fmt.RateU(Math.Max(0, _sampler.RxHist.Count > 0 ? _sampler.RxHist[_sampler.RxHist.Count - 1] : 0), Cfg.Data.SpeedUnit);
 
         // graph: upload green / download yellow (#N3), trimmed to the configured history (#18)
         int cap = Math.Clamp((int)Cfg.Data.HistorySeconds, 30, _sampler.RxHist.Capacity);
@@ -162,7 +181,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         return r;
     }
 
-    /// <summary>One interface: name line, link speed on its own line (#N1), up/down rates.</summary>
+    /// <summary>One interface: name line, link speed line, up/down rates + its own traffic graph.</summary>
     private sealed class IfBlock
     {
         public StackPanel Root { get; } = new() { Margin = new Thickness(0, 2, 0, 3) };
@@ -170,8 +189,15 @@ public class MainWindow : GadgetWindow<NetSettings>
         private readonly TextBlock _nameLine = new();
         private readonly TextBlock _speedLine = new();
         private readonly TextBlock _ratesLine = new();
+        private readonly LineGraph _graph = new()
+        {
+            Height = 40,
+            Margin = new Thickness(0, 3, 0, 0),
+            Capacity = 600,
+            LegendFormat = v => Fmt.Rate(v),
+        };
 
-        public void Update(IfSample s, RateUnit unit)
+        public void Update(IfSample s, RateUnit unit, (HectorBravo.Gadgets.Core.Ring rx, HectorBravo.Gadgets.Core.Ring tx) hist, int capSeconds)
         {
             // interface name (label white — #20)
             _nameLine.Inlines.Clear();
@@ -189,6 +215,22 @@ public class MainWindow : GadgetWindow<NetSettings>
             _ratesLine.Inlines.Add(new Run(Fmt.RateU(s.TxRate, unit)) { Foreground = Theme.Green });
             _ratesLine.Inlines.Add(new Run("   \u25BC ") { Foreground = Theme.Yellow });
             _ratesLine.Inlines.Add(new Run(Fmt.RateU(s.RxRate, unit)) { Foreground = Theme.Yellow });
+
+            // per-interface graph (up green / down yellow — same colors) — new request
+            int cap = Math.Clamp(capSeconds, 30, 600);
+            _graph.SetSeries(new List<Series>
+            {
+                new("up", Trim(hist.tx.Snapshot(), cap), Theme.Hex("#bfffb2")),
+                new("down", Trim(hist.rx.Snapshot(), cap), Theme.Hex("#ffe14d")),
+            });
+        }
+
+        private static double[] Trim(double[] a, int cap)
+        {
+            if (a.Length <= cap) return a;
+            var r = new double[cap];
+            Array.Copy(a, a.Length - cap, r, 0, cap);
+            return r;
         }
 
         public IfBlock()
@@ -203,6 +245,8 @@ public class MainWindow : GadgetWindow<NetSettings>
             _ratesLine.FontSize = 11;
             _ratesLine.Margin = new Thickness(0, 1, 0, 0);
             Root.Children.Add(_ratesLine);
+
+            Root.Children.Add(_graph);
         }
     }
 }

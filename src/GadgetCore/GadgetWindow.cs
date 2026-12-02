@@ -48,7 +48,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;                 // gadgets are never user-resizable
         AllowsTransparency = true;                        // rounded corners + window opacity
-        ShowInTaskbar = false;
+        ShowInTaskbar = true;                             // taskbar button: switch / close (system menu)
         Background = Brushes.Transparent;
         SizeToContent = SizeToContent.WidthAndHeight;     // exactly the space content needs
         Topmost = s.AlwaysOnTop;
@@ -96,6 +96,18 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         else
         {
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+
+        // verification/testing hook: GADGET_TEST_XY="x,y" (DIP) overrides the startup position
+        var testXy = Environment.GetEnvironmentVariable("GADGET_TEST_XY");
+        if (!string.IsNullOrWhiteSpace(testXy))
+        {
+            var parts = testXy.Split(',', StringSplitOptions.TrimEntries);
+            if (parts.Length == 2 && double.TryParse(parts[0], out double tx) && double.TryParse(parts[1], out double ty))
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual;
+                Left = tx; Top = ty;
+            }
         }
 
         _scale.ScaleX = _scale.ScaleY = ScaleValue(s.Scale);
