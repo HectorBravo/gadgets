@@ -1,6 +1,6 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
+using System.Windows.Markup;
 using System.Windows.Media;
 
 namespace HectorBravo.Gadgets.Core;
@@ -112,141 +112,67 @@ public static class MenuStyle
         return s;
     }
 
-    private static System.Collections.ObjectModel.Collection<ColumnDefinition> Cols(params ColumnDefinition[] defs)
-    {
-        var c = new System.Collections.ObjectModel.Collection<ColumnDefinition>();
-        foreach (var d in defs) c.Add(d);
-        return c;
-    }
-
-    /// <summary>Fluent helper: configure a FrameworkElementFactory inline.</summary>
-    private static FrameworkElementFactory With(this FrameworkElementFactory f, Action<FrameworkElementFactory> setup)
-    {
-        setup(f);
-        return f;
-    }
-
     /// <summary>
-    /// Light MenuItem template valid for every Role (TopLevelHeader, SubmenuHeader,
-    /// SubmenuItem): white panel, black text, black tick mark, submenu arrow.
+    /// Light MenuItem template (parsed XAML — far more reliable than FrameworkElementFactory).
+    /// Key fix: the submenu Popup opens ONLY on IsSubmenuOpen (hover on the parent item).
+    /// The previous template opened PART_Popup via a Role trigger, which made the Scale and
+    /// Opacity submenus appear pre-opened and overlapping right after the right-click.
+    /// Role=SubmenuHeader only shows the ▶ arrow; checkable+checked items show a black ✓ tick.
     /// </summary>
     private static ControlTemplate MenuItemTemplate()
     {
-        var t = new ControlTemplate(typeof(MenuItem));
-
-        // highlight border around the item row
-        var bdr = new FrameworkElementFactory(typeof(Border));
-        bdr.Name = "bd";
-        bdr.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
-        bdr.SetValue(Border.BorderBrushProperty, Frozen("#cfe4fa"));
-        bdr.SetValue(Border.BorderThicknessProperty, new Thickness(0));
-        bdr.SetValue(Border.SnapsToDevicePixelsProperty, true);
-
-        var g = new FrameworkElementFactory(typeof(Grid));
-        // three columns: tick | header (star) | submenu arrow
-        g.AppendChild(new FrameworkElementFactory(typeof(ColumnDefinition))
-            .With(v => { v.SetValue(ColumnDefinition.WidthProperty, GridLength.Auto); v.SetValue(FrameworkElement.MinWidthProperty, 20.0); }));
-        g.AppendChild(new FrameworkElementFactory(typeof(ColumnDefinition))
-            .With(v => v.SetValue(ColumnDefinition.WidthProperty, new GridLength(1, GridUnitType.Star))));
-        g.AppendChild(new FrameworkElementFactory(typeof(ColumnDefinition))
-            .With(v => v.SetValue(ColumnDefinition.WidthProperty, GridLength.Auto)));
-
-        var check = new FrameworkElementFactory(typeof(TextBlock));
-        check.Name = "checkMark";
-        check.SetValue(Grid.ColumnProperty, 0);
-        check.SetValue(TextBlock.TextProperty, "\u2713");
-        check.SetValue(TextBlock.ForegroundProperty, Fg);
-        check.SetValue(TextBlock.FontWeightProperty, FontWeights.Bold);
-        check.SetValue(TextBlock.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-        check.SetValue(FrameworkElement.MarginProperty, new Thickness(4, 0, 2, 0));
-        check.SetValue(UIElement.VisibilityProperty, Visibility.Collapsed);
-
-        var hdr = new FrameworkElementFactory(typeof(ContentPresenter));
-        hdr.Name = "headerHost";
-        hdr.SetValue(Grid.ColumnProperty, 1);
-        hdr.SetValue(ContentPresenter.ContentSourceProperty, "Header");
-        hdr.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-        hdr.SetValue(TextBlock.ForegroundProperty, Fg);
-        hdr.SetValue(FrameworkElement.MarginProperty, new Thickness(4, 3, 10, 3));
-
-        var arrow = new FrameworkElementFactory(typeof(TextBlock));
-        arrow.Name = "subArrow";
-        arrow.SetValue(Grid.ColumnProperty, 2);
-        arrow.SetValue(TextBlock.TextProperty, "\u25ba");
-        arrow.SetValue(TextBlock.ForegroundProperty, Fg);
-        arrow.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-        arrow.SetValue(FrameworkElement.MarginProperty, new Thickness(6, 0, 4, 0));
-        arrow.SetValue(UIElement.VisibilityProperty, Visibility.Collapsed);
-
-        g.AppendChild(check);
-        g.AppendChild(hdr);
-        g.AppendChild(arrow);
-        bdr.AppendChild(g);
-
-        // submenu popup — same light styling as the parent menu
-        var pop = new FrameworkElementFactory(typeof(System.Windows.Controls.Primitives.Popup));
-        pop.Name = "PART_Popup";
-        pop.SetValue(System.Windows.Controls.Primitives.Popup.AllowsTransparencyProperty, false);
-        pop.SetValue(System.Windows.Controls.Primitives.Popup.PlacementProperty,
-                     System.Windows.Controls.Primitives.PlacementMode.Right);
-        pop.SetValue(System.Windows.Controls.Primitives.Popup.VerticalOffsetProperty, -3.0);
-        pop.SetValue(System.Windows.Controls.Primitives.Popup.IsOpenProperty, false);
-
-        var popBdr = new FrameworkElementFactory(typeof(Border));
-        popBdr.SetValue(Border.BackgroundProperty, Bg);
-        popBdr.SetValue(Border.BorderBrushProperty, Outline);
-        popBdr.SetValue(Border.BorderThicknessProperty, new Thickness(1));
-        popBdr.SetValue(TextBlock.ForegroundProperty, Fg);
-        var itemsHost = new FrameworkElementFactory(typeof(ItemsPresenter));
-        itemsHost.SetValue(FrameworkElement.MarginProperty, new Thickness(2));
-        popBdr.AppendChild(itemsHost);
-        pop.AppendChild(popBdr);
-
-        var root = new FrameworkElementFactory(typeof(DockPanel));
-        root.AppendChild(pop);
-        root.AppendChild(bdr);
-        t.VisualTree = root;
-
-        // hover / press / disabled
-        var hl = new Trigger { Property = MenuItem.IsHighlightedProperty, Value = true };
-        hl.Setters.Add(new Setter(Border.BackgroundProperty, Hover, "bd"));
-        t.Triggers.Add(hl);
-
-        var pr = new Trigger { Property = MenuItem.IsPressedProperty, Value = true };
-        pr.Setters.Add(new Setter(Border.BackgroundProperty, Pressed, "bd"));
-        t.Triggers.Add(pr);
-
-        var dis = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
-        dis.Setters.Add(new Setter(TextBlock.ForegroundProperty, Disabled));
-        t.Triggers.Add(dis);
-
-        // checked → show the black tick
-        var ck = new Trigger { Property = MenuItem.IsCheckedProperty, Value = true };
-        ck.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible, "checkMark"));
-        t.Triggers.Add(ck);
-
-        // Role: submenu parent — arrow + open popup
-        // Role: submenu parent — arrow + open popup (enum values are boxed via the local helper)
-        var roleSubHeader = new Trigger { Property = MenuItem.RoleProperty, Value = Role("SubmenuHeader") };
-        roleSubHeader.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible, "subArrow"));
-        roleSubHeader.Setters.Add(new Setter(System.Windows.Controls.Primitives.Popup.IsOpenProperty, true, "PART_Popup"));
-        t.Triggers.Add(roleSubHeader);
-
-        // Role: submenu leaf — its popup is hosted by the parent menu, not here
-        var roleSubItem = new Trigger { Property = MenuItem.RoleProperty, Value = Role("SubmenuItem") };
-        roleSubItem.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed, "PART_Popup"));
-        t.Triggers.Add(roleSubItem);
-
-        // Role: top-level header — no popup needed for our menus
-        var roleTop = new Trigger { Property = MenuItem.RoleProperty, Value = Role("TopLevelHeader") };
-        roleTop.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed, "PART_Popup"));
-        t.Triggers.Add(roleTop);
-
-        return t;
+        const string xaml =
+            "<ControlTemplate TargetType=\"{x:Type MenuItem}\"" +
+            " xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"" +
+            " xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">" +
+            "<Border x:Name=\"bd\" Background=\"{TemplateBinding Background}\"" +
+            " BorderBrush=\"#cfe4fa\" BorderThickness=\"0\" SnapsToDevicePixels=\"True\">" +
+            "<DockPanel>" +
+            "<Popup x:Name=\"PART_Popup\" AllowsTransparency=\"False\" Placement=\"Right\"" +
+            " VerticalOffset=\"-3\" IsOpen=\"{TemplateBinding IsSubmenuOpen}\" PopupAnimation=\"None\">" +
+            "<Border Background=\"#ffffff\" BorderBrush=\"#b9c3cf\" BorderThickness=\"1\"" +
+            " TextElement.Foreground=\"#000000\">" +
+            "<ScrollViewer x:Name=\"SubMenuScrollViewer\" CanContentScroll=\"True\"" +
+            " VerticalScrollBarVisibility=\"Auto\" HorizontalScrollBarVisibility=\"Auto\">" +
+            "<ItemsPresenter Margin=\"2\"/>" +
+            "</ScrollViewer>" +
+            "</Border>" +
+            "</Popup>" +
+            "<Grid>" +
+            "<Grid.ColumnDefinitions>" +
+            "<ColumnDefinition Width=\"Auto\" MinWidth=\"20\"/>" +
+            "<ColumnDefinition Width=\"*\"/>" +
+            "<ColumnDefinition Width=\"Auto\"/>" +
+            "</Grid.ColumnDefinitions>" +
+            "<TextBlock x:Name=\"checkMark\" Grid.Column=\"0\" Text=\"&#x2713;\" FontWeight=\"Bold\"" +
+            " Foreground=\"#000000\" HorizontalAlignment=\"Center\" Margin=\"4,0,2,0\"" +
+            " Visibility=\"Collapsed\"/>" +
+            "<ContentPresenter x:Name=\"headerHost\" Grid.Column=\"1\" ContentSource=\"Header\"" +
+            " VerticalAlignment=\"Center\" Margin=\"4,3,10,3\"" +
+            " TextBlock.Foreground=\"#000000\" RecognizesAccessKey=\"True\"/>" +
+            "<TextBlock x:Name=\"subArrow\" Grid.Column=\"2\" Text=\"&#x25BA;\" Foreground=\"#000000\"" +
+            " VerticalAlignment=\"Center\" Margin=\"6,0,4,0\" Visibility=\"Collapsed\"/>" +
+            "</Grid>" +
+            "</DockPanel>" +
+            "</Border>" +
+            "<ControlTemplate.Triggers>" +
+            "<Trigger Property=\"IsHighlighted\" Value=\"True\">" +
+            "<Setter TargetName=\"bd\" Property=\"Background\" Value=\"#e8f2fe\"/></Trigger>" +
+            "<Trigger Property=\"IsPressed\" Value=\"True\">" +
+            "<Setter TargetName=\"bd\" Property=\"Background\" Value=\"#d2e8fb\"/></Trigger>" +
+            "<Trigger Property=\"IsEnabled\" Value=\"False\">" +
+            "<Setter Property=\"Foreground\" Value=\"#7a7a7a\"/>" +
+            "<Setter TargetName=\"headerHost\" Property=\"TextElement.Foreground\" Value=\"#7a7a7a\"/></Trigger>" +
+            "<MultiTrigger>" +
+            "<MultiTrigger.Conditions>" +
+            "<Condition Property=\"IsCheckable\" Value=\"True\"/>" +
+            "<Condition Property=\"IsChecked\" Value=\"True\"/>" +
+            "</MultiTrigger.Conditions>" +
+            "<Setter TargetName=\"checkMark\" Property=\"Visibility\" Value=\"Visible\"/></MultiTrigger>" +
+            "<Trigger Property=\"Role\" Value=\"SubmenuHeader\">" +
+            "<Setter TargetName=\"subArrow\" Property=\"Visibility\" Value=\"Visible\"/></Trigger>" +
+            "</ControlTemplate.Triggers>" +
+            "</ControlTemplate>";
+        return (ControlTemplate)XamlReader.Parse(xaml);
     }
 }
-
-
-
-
-
