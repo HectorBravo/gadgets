@@ -56,16 +56,19 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         _driveRows.Margin = new Thickness(0, 4, 0, 2);
         root.Children.Add(_driveRows);
 
-        // ── aggregate reads/writes values row (#D3) — two lines so both labels fit
-        //    the gadget width with the bigger body font (r4) ──
+        // ── aggregate reads/writes values (#D3 + r5d): an "Aggregated" header line and
+        //    compact ▲/▼ values underneath — same style as every drive block ──
         _aggrRow.RowDefinitions.Add(new RowDefinition());
         _aggrRow.RowDefinitions.Add(new RowDefinition());
+        _aggrRow.RowDefinitions.Add(new RowDefinition());
+        var aggrHdr = new TextBlock { Text = "Aggregated", Foreground = Theme.White, FontSize = Theme.Body, FontWeight = FontWeights.Bold };
+        Grid.SetRow(aggrHdr, 0); _aggrRow.Children.Add(aggrHdr);
         var aggrLeft = new TextBlock { FontSize = Theme.Body };
-        aggrLeft.Inlines.Add(new Run("\u25B2 Aggr Reads: ") { Foreground = Theme.Green });   // read → green (#D7)
-        Grid.SetRow(aggrLeft, 0); _aggrRow.Children.Add(aggrLeft);
+        aggrLeft.Inlines.Add(new Run("\u25B2 ") { Foreground = Theme.Green });   // read → green (#D7)
+        Grid.SetRow(aggrLeft, 1); _aggrRow.Children.Add(aggrLeft);
         var aggrRight = new TextBlock { FontSize = Theme.Body };
-        aggrRight.Inlines.Add(new Run("\u25BC Aggr Writes: ") { Foreground = Theme.Yellow }); // write → yellow (#D7)
-        Grid.SetRow(aggrRight, 1); _aggrRow.Children.Add(aggrRight);
+        aggrRight.Inlines.Add(new Run("\u25BC ") { Foreground = Theme.Yellow }); // write → yellow (#D7)
+        Grid.SetRow(aggrRight, 2); _aggrRow.Children.Add(aggrRight);
         _aggrReadVal.Foreground = Theme.Green;
         _aggrWriteVal.Foreground = Theme.Yellow;
         aggrLeft.Inlines.Add(_aggrReadVal);
@@ -273,8 +276,9 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             _rwLine.Inlines.Add(new Run(Fmt.RateU(d.WriteBps, cfg.ReadWriteUnit)) { Foreground = Theme.Yellow });
 
             // per-drive graph (reads green / writes yellow — same colors as the text) (#D7),
-            // trimmed to the configured history (#g r4/#18)
+            // trimmed to the configured history (#g r4/#18) and sized by the height option (#a r5)
             _graph.Visibility = cfg.ShowPerDriveGraph ? Visibility.Visible : Visibility.Collapsed;
+            _graph.Height = Math.Clamp(cfg.GraphHeight, 30, 240);
             if (cfg.ShowPerDriveGraph)
             {
                 int cap = Math.Clamp((int)cfg.HistorySeconds, 30, Sampler.GraphLen);

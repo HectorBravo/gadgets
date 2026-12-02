@@ -77,16 +77,20 @@ public static class Snap
         var xs = new List<int>();
         var ys = new List<int>();
 
-        // monitor work areas (taskbar aware) + full monitors — window stays INSIDE by Gap
-        foreach (var mon in Monitors())
-        {
-            AddPair(xs, mon.rcWork.Left, mon.rcWork.Right, w);
-            AddPair(ys, mon.rcWork.Top, mon.rcWork.Bottom, h);
-        }
+        // magnets are limited to the monitor the gadget is (will be) on — other monitors'
+        // edges, gadgets and windows are ignored unless they span into this one (r5a)
+        var mons = Monitors().ToList();
+        if (mons.Count == 0) return (x, y);
+        var mine = OwnMonitor(mons, x, y, w, h);
 
-        // other gadgets' rects (magnet on all four sides, with separation)
+        // monitor work area (taskbar aware) — window stays INSIDE by Gap
+        AddPair(xs, mine.rcWork.Left, mine.rcWork.Right, w);
+        AddPair(ys, mine.rcWork.Top, mine.rcWork.Bottom, h);
+
+        // other gadgets' rects ON THIS MONITOR (magnet on all four sides, with separation)
         foreach (var (l, t, ow, oh) in OtherRects(selfName))
         {
+            if (!CenterIn(mine.rcMonitor, l + ow / 2, t + oh / 2)) continue;
             int oright = l + ow, obottom = t + oh;
             AddPair(xs, l - w - Gap, oright + Gap, 0);      // our right ↔ their left / ours left ↔ their right
             AddPair(ys, t - h - Gap, obottom + Gap, 0);
@@ -95,8 +99,9 @@ public static class Snap
             ys.Add(t); ys.Add(obottom - h);
         }
 
-        // other top-level windows: snap their edges with the same Gap (best effort — see Windows())
-        foreach (var (l, t, ww, wh) in OtherWindows(hwnd))
+        // other top-level windows: snap their edges with the same Gap (best effort — see Windows());
+        // only those lying on this monitor, or spanning into it
+        foreach (var (l, t, ww, wh) in OtherWindows(hwnd, mine.rcMonitor))
         {
             int oright = l + ww, obottom = t + wh;
             // only pair up when we would sit fully above/below or left/right — the classic "tile" feel
@@ -126,6 +131,24 @@ public static class Snap
             list.Add(maxEdge);
         }
     }
+
+    /// <summary>The monitor whose area overlaps the proposed rect the most.</summary>
+    private static MONITORINFO OwnMonitor(List<MONITORINFO> mons, int x, int y, int w, int h)
+    {
+        MONITORINFO best = mons[0];
+        long bestA = -1;
+        foreach (var m in mons)
+        {
+            long iw = Math.Min(x + w, m.rcMonitor.Right) - Math.Max(x, m.rcMonitor.Left);
+            long ih = Math.Min(y + h, m.rcMonitor.Bottom) - Math.Max(y, m.rcMonitor.Top);
+            long a = iw > 0 && ih > 0 ? iw * ih : 0;
+            if (a > bestA) { bestA = a; best = m; }
+        }
+        return best;
+    }
+
+    private static bool CenterIn(RECT r, int cx, int cy) =>
+        cx >= r.Left && cx < r.Right && cy >= r.Top && cy < r.Bottom;
 
     private static IEnumerable<MONITORINFO> Monitors()
     {
@@ -192,9 +215,9 @@ public static class Snap
     [ThreadStatic] private static IntPtr _selfHwnd;
     [ThreadStatic] private static List<(int l, int t, int w, int h)>? _selfWins;
 
-    /// <summary>Visible top-level windows (excluding our own process, tool windows, cloaked
-    /// and shell windows) with their real DWM bounds — used as snap magnets.</summary>
-    private static IEnumerable<(int l, int t, int w, int h)> OtherWindows(IntPtr self)
+    /// <summary>Visible top-level windows on (or spanning into) the given monitor, excluding
+    /// our own process, tool windows, cloaked and shell windows — real DWM bounds, snap magnets.</summary>
+    private static IEnumerable<(int l, int t, int w, int h)> OtherWindows(IntPtr self, RECT monRect)
     {
         var list = new List<(int, int, int, int)>();
         _selfHwnd = self; _selfWins = list;
@@ -228,6 +251,14 @@ public static class Snap
 
                     int w = rc.Right - rc.Left, h = rc.Bottom - rc.Top;
                     if (w < 80 || h < 60 || w > 7680 || h > 4320) return true;   // ignore slivers / full-screen wallpaper layers
+
+                    // same-monitor rule (r5a): ignore windows that do not meaningfully overlap
+                    // this monitor — a window spanning two monitors overlaps both and stays
+                    long iw = Math.Min(rc.Right, monRect.Right) - Math.Max(rc.Left, monRect.Left);
+                    long ih = Math.Min(rc.Bottom, monRect.Bottom) - Math.Max(rc.Top, monRect.Top);
+                    long area = iw > 0 && ih > 0 ? iw * ih : 0;
+                    long monArea = (long)(monRect.Right - monRect.Left) * (monRect.Bottom - monRect.Top);
+                    if (area < monArea / 8) return true;
 
                     _selfWins!.Add((rc.Left, rc.Top, w, h));
                 }

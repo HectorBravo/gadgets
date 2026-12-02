@@ -1,6 +1,7 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using HectorBravo.Gadgets.Core;
@@ -14,6 +15,7 @@ public class MainWindow : GadgetWindow<NetSettings>
     private readonly DispatcherTimer _timer;
 
     private readonly TextBlock _title = new();
+    private readonly Grid _extGrid = new();             // ⟳ + Ext IP line (r5f)
     private readonly TextBlock _extIpLine = new();
     private readonly TextBlock _totalUpVal = new();
     private readonly TextBlock _totalDownVal = new();
@@ -57,28 +59,48 @@ public class MainWindow : GadgetWindow<NetSettings>
 
         root.Children.Add(header);
 
-        // ── totals row — aggregate up/down of all shown interfaces; printed just
-        //    ABOVE the aggregate graph (#c r4) — built here, inserted before _graph ──
-        var totalsRow = new TextBlock { FontSize = Theme.Body, Margin = new Thickness(0, 4, 0, 1) };
+        // ── totals — aggregate up/down (#c r4) under an "Aggregated" header (#d r5);
+        //    both are inserted together just ABOVE the aggregate graph (below the
+        //    interfaces, so the header belongs to its graph) ──
+        var aggrHdr = new TextBlock { Text = "Aggregated", Foreground = Theme.White, FontSize = Theme.Body, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 4, 0, 0) };
+
+        var totalsRow = new TextBlock { FontSize = Theme.Body, Margin = new Thickness(0, 1, 0, 1) };
         totalsRow.Inlines.Add(new Run("\u25B2 ") { Foreground = Theme.Green });
-        totalsRow.Inlines.Add(new Run("Total ") { Foreground = Theme.White });
         _totalUpVal.Foreground = Theme.Green;
         totalsRow.Inlines.Add(_totalUpVal);
         totalsRow.Inlines.Add(new Run("   \u25BC ") { Foreground = Theme.Yellow });
-        totalsRow.Inlines.Add(new Run("Total ") { Foreground = Theme.White });
         _totalDownVal.Foreground = Theme.Yellow;
         totalsRow.Inlines.Add(_totalDownVal);
 
-        // ── external IP line — printed just before the first interface (#N5) ──
+        // ── external IP line — printed just before the first interface (#N5):
+        //    ⟳ button on the left (re-check now, r5f) and the IP is clickable (#N5/f) ──
+        var extGrid = _extGrid;
+        extGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        extGrid.ColumnDefinitions.Add(new ColumnDefinition());
+        var refreshBtn = new TextBlock
+        {
+            Text = "\u27F3",                       // ⟳
+            Foreground = Theme.Blue,
+            FontSize = Theme.Body,
+            Cursor = Cursors.Hand,
+            Margin = new Thickness(0, 2, 6, 0),
+            VerticalAlignment = VerticalAlignment.Top,
+            ToolTip = "Re-check the external IP",
+        };
+        refreshBtn.MouseLeftButtonUp += (_, ev) => { _extIp.Refresh(); ev.Handled = true; };
+        Grid.SetColumn(refreshBtn, 0); extGrid.Children.Add(refreshBtn);
+
         _extIpLine.FontSize = Theme.Body;
         _extIpLine.Margin = new Thickness(0, 2, 0, 1);
-        root.Children.Add(_extIpLine);
+        Grid.SetColumn(_extIpLine, 1); extGrid.Children.Add(_extIpLine);
+        root.Children.Add(extGrid);
 
         // ── per-interface blocks ──
         _ifRows.Margin = new Thickness(0, 2, 0, 2);
         root.Children.Add(_ifRows);
 
-        // totals right above the aggregate graph (#c r4)
+        // header + totals right above the aggregate graph (#c/#d r4-r5)
+        root.Children.Add(aggrHdr);
         root.Children.Add(totalsRow);
 
         // ── traffic graph (upload green / download yellow — #N3) ──
@@ -96,22 +118,24 @@ public class MainWindow : GadgetWindow<NetSettings>
         var updater = new UpdateNotifier<NetSettings>(this, new UpdateService("network-meter", "NetworkMeter.exe"));
     }
 
-    /// <summary>Interfaces to show: configured selection re-mapped by name, or all "up" adapters when empty.</summary>
+    /// <summary>Interfaces to show: null = auto (all up); otherwise the saved selection, in saved order (#c r5).</summary>
     private List<string> ResolveSelected()
     {
         var all = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces();
 
-        if (Cfg.Data.Interfaces.Count == 0)
+        if (Cfg.Data.Interfaces == null)
             return all.Where(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up &&
                                    n.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Loopback)
                       .Select(n => n.Id).ToList();
 
-        // re-map saved indices by name (indices change across boots/adapters)
+        // re-map saved ids by id first, then by name (ids change across boots/adapters)
         var resolved = new List<string>();
-        for (int i = 0; i < Cfg.Data.Interfaces.Count && i < Cfg.Data.InterfaceNames.Count; i++)
+        var names = Cfg.Data.InterfaceNames ?? new List<string>();
+        var saved = Cfg.Data.Interfaces;
+        for (int i = 0; i < saved.Count; i++)
         {
-            string idx = Cfg.Data.Interfaces[i];
-            string name = Cfg.Data.InterfaceNames[i];
+            string idx = saved[i];
+            string name = i < names.Count ? names[i] : "";
             var ni = all.FirstOrDefault(n => n.Id == idx)
                   ?? all.FirstOrDefault(n => string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase));
             if (ni != null && !resolved.Contains(ni.Id)) resolved.Add(ni.Id);
@@ -132,16 +156,34 @@ public class MainWindow : GadgetWindow<NetSettings>
         else _stalledTicks = 0;
         _lastTick = _sampler.Tick;
 
-        // external IP line before the interfaces (#N5): label white, value light blue (#20)
+        // external IP line before the interfaces (#N5): label white, value light blue,
+        // the IP itself opens https://myip.com in the default browser (r5f)
         if (Cfg.Data.ShowExtIP)
         {
             _extIp.Refresh();                       // fire-and-forget; Display shows "…" until ready
-            _extIpLine.Visibility = Visibility.Visible;
+            _extGrid.Visibility = Visibility.Visible;
             _extIpLine.Inlines.Clear();
             _extIpLine.Inlines.Add(new Run("Ext IP: ") { Foreground = Theme.White });
-            _extIpLine.Inlines.Add(new Run(_extIp.Display) { Foreground = Theme.Blue });
+            var ipRun = new Run(_extIp.Display);
+            var link = new Hyperlink(ipRun)
+            {
+                Foreground = Theme.Blue,
+                TextDecorations = null,
+                ToolTip = "Open myip.com",
+            };
+            link.RequestNavigate += (_, ev) =>
+            {
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                    { FileName = "https://myip.com", UseShellExecute = true });
+                }
+                catch { /* no browser? */ }
+                ev.Handled = true;
+            };
+            _extIpLine.Inlines.Add(link);
         }
-        else _extIpLine.Visibility = Visibility.Collapsed;
+        else _extGrid.Visibility = Visibility.Collapsed;
 
         // rebuild interface blocks only when the set changed (#21)
         string key = string.Join(",", samples.Select(s => s.Id));
@@ -211,8 +253,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         public StackPanel Root { get; } = new() { Margin = new Thickness(0, 2, 0, 3) };
 
         private readonly TextBlock _nameLine = new();
-        private readonly TextBlock _speedLine = new();
-        private readonly TextBlock _ratesLine = new();
+        private readonly TextBlock _ratesLine = new();   // link + ▲/▼ on ONE line (e r5)
         private readonly LineGraph _graph = new()
         {
             Height = 40,
@@ -226,17 +267,14 @@ public class MainWindow : GadgetWindow<NetSettings>
             _nameLine.Inlines.Clear();
             _nameLine.Inlines.Add(new Run(s.Name) { Foreground = Theme.White, FontWeight = FontWeights.Bold });
 
-            // link speed on the NEXT line, light blue (#N1/#N5 clarification)
-            _speedLine.Inlines.Clear();
-            string speed = s.SpeedBps <= 0 ? "—" : Fmt.LinkSpeed(s.SpeedBps);
-            _speedLine.Inlines.Add(new Run("Link: ") { Foreground = Theme.White });
-            _speedLine.Inlines.Add(new Run(speed) { Foreground = Theme.Blue });
-
-            // up (green) / down (yellow) — both text and icon (#N3), unit from settings (#N2)
+            // one line: link speed (light blue) + up (green) + down (yellow) (#N1/#N3, e r5)
             _ratesLine.Inlines.Clear();
-            _ratesLine.Inlines.Add(new Run("\u25B2 ") { Foreground = Theme.Green });
+            string speed = s.SpeedBps <= 0 ? "—" : Fmt.LinkSpeed(s.SpeedBps);
+            _ratesLine.Inlines.Add(new Run("Link: ") { Foreground = Theme.White });
+            _ratesLine.Inlines.Add(new Run(speed) { Foreground = Theme.Blue });
+            _ratesLine.Inlines.Add(new Run("  \u25B2 ") { Foreground = Theme.Green });
             _ratesLine.Inlines.Add(new Run(Fmt.RateU(s.TxRate, unit)) { Foreground = Theme.Green });
-            _ratesLine.Inlines.Add(new Run("   \u25BC ") { Foreground = Theme.Yellow });
+            _ratesLine.Inlines.Add(new Run("  \u25BC ") { Foreground = Theme.Yellow });
             _ratesLine.Inlines.Add(new Run(Fmt.RateU(s.RxRate, unit)) { Foreground = Theme.Yellow });
 
             // per-interface graph: same scale AND same height as the aggregate graph (#b r4)
@@ -254,10 +292,6 @@ public class MainWindow : GadgetWindow<NetSettings>
         {
             _nameLine.FontSize = Theme.Body;
             Root.Children.Add(_nameLine);
-
-            _speedLine.FontSize = Theme.Body;
-            _speedLine.Margin = new Thickness(0, 1, 0, 0);
-            Root.Children.Add(_speedLine);
 
             _ratesLine.FontSize = Theme.Body;
             _ratesLine.Margin = new Thickness(0, 1, 0, 0);

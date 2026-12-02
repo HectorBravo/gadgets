@@ -19,13 +19,14 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
     // dynamic UI parts
     private readonly TextBlock _totalPct = new();
-    private readonly TextBlock _clock = new();
+    private readonly StackPanel _procRows = new();      // one line per processor: cores/threads (r5f)
+    private readonly TextBlock _speedLine = new();      // effective clock per processor + memory speed
     private readonly StackPanel _memRows = new();
     private readonly Grid _coresHost = new();
     private readonly LineGraph _graph = new();
 
     // reused per-core row visuals (rebuilt only when the core count changes)
-    private List<(TextBlock idx, UsageBar bar, TextBlock mhz, TextBlock pct)> _rows = new();
+    private List<(TextBlock idx, UsageBar bar, TextBlock mhz, TextBlock pct, TextBlock temp)> _rows = new();
 
     public MainWindow() : base("CpuMeter", new ConfigStore<CpuSettings>("CpuMeter"))
     {
@@ -62,11 +63,13 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
         root.Children.Add(header);
 
-        // ── Clock: xxxxMHz ──
-        _clock.Foreground = Theme.Blue;          // value → light blue (#20)
-        _clock.FontSize = Theme.Body;
-        _clock.Margin = new Thickness(0, 1, 0, 4);
-        root.Children.Add(_clock);
+        // ── per-processor lines (r5f): one line with the core/thread counts of each
+        //    processor, then one line with their effective clock (+ memory speed) ──
+        _procRows.Margin = new Thickness(0, 1, 0, 0);
+        root.Children.Add(_procRows);
+        _speedLine.FontSize = Theme.Body;
+        _speedLine.Margin = new Thickness(0, 1, 0, 4);
+        root.Children.Add(_speedLine);
 
         // ── RAM/swap rows ──
         _memRows.Margin = new Thickness(0, 0, 0, 4);
@@ -101,6 +104,53 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
     public void InvalidateMemRows() => _memBuilt = false;
 
+    private bool _procRowsBuilt;
+
+    /// <summary>Header lines (r5f): per-processor core/thread counts, then effective clocks + MEM.</summary>
+    private void UpdateProcLines(Snapshot s)
+    {
+        if (!_procRowsBuilt || _procRows.Children.Count != s.Procs.Count)
+        {
+            _procRows.Children.Clear();
+            for (int i = 0; i < s.Procs.Count; i++)
+                _procRows.Children.Add(new TextBlock { FontSize = Theme.Body, Margin = new Thickness(0, 1, 0, 0) });
+            _procRowsBuilt = true;
+        }
+
+        for (int i = 0; i < s.Procs.Count && i < _procRows.Children.Count; i++)
+        {
+            var p = s.Procs[i];
+            var row = (TextBlock)_procRows.Children[i];
+            row.Inlines.Clear();
+            row.Inlines.Add(new Run(p.Name + ": ") { Foreground = Theme.White });
+            row.Inlines.Add(new Run($"{p.PCores} P-cores") { Foreground = Theme.Blue });
+            if (p.ECores > 0)
+            {
+                row.Inlines.Add(new Run(", ") { Foreground = Theme.White });
+                row.Inlines.Add(new Run($"{p.ECores} E-cores") { Foreground = Theme.Green });
+            }
+            if (p.Threads > 0)
+            {
+                row.Inlines.Add(new Run(", ") { Foreground = Theme.White });
+                row.Inlines.Add(new Run($"{p.Threads} threads") { Foreground = Theme.White });
+            }
+        }
+
+        _speedLine.Inlines.Clear();
+        for (int i = 0; i < s.Procs.Count; i++)
+        {
+            var p = s.Procs[i];
+            if (i > 0) _speedLine.Inlines.Add(new Run("  ") { Foreground = Theme.White });
+            _speedLine.Inlines.Add(new Run(p.Name + ": ") { Foreground = Theme.White });
+            _speedLine.Inlines.Add(new Run(p.EffMhz > 0 ? $"{p.EffMhz} MHz" : "—") { Foreground = Theme.Blue });
+        }
+        if (s.MemMhz > 0)
+        {
+            _speedLine.Inlines.Add(new Run("  MEM: ") { Foreground = Theme.White });
+            _speedLine.Inlines.Add(new Run($"{s.MemMhz} MHz") { Foreground = Theme.Blue });
+        }
+    }
+
     private void Refresh()
     {
         var s = _sampler.Sample();
@@ -108,7 +158,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
         // header: total % keeps the green/yellow/red ramp (user clarification)
         _totalPct.Text = $"{s.TotalPct:0}%";
         _totalPct.Foreground = Theme.Usage(s.TotalPct / 100);
-        _clock.Text = $"{s.ClockMhz}MHz";
+        UpdateProcLines(s);
 
         // RAM/swap rows are rebuilt only when their visibility toggles (cheap otherwise)
         RebuildMemRows(s);
@@ -120,8 +170,8 @@ public class MainWindow : GadgetWindow<CpuSettings>
             var c = s.Cores[i];
             var row = _rows[i];
 
-            // index chip: kind letter + row number (P white, E green, H light blue) — ordering
-            // is P-core, its threads, next P-core… then E-cores (original gadget order) (#P3)
+            // index chip: kind letter + row number (P light blue, H white — r5a; E green).
+            // ordering is P-core, its threads, next P-core… then E-cores (original gadget order) (#P3)
             char kindChar = c.Kind switch
             {
                 CoreKind.EfficientCore => 'E',
@@ -131,8 +181,8 @@ public class MainWindow : GadgetWindow<CpuSettings>
             Brush kindBrush = c.Kind switch
             {
                 CoreKind.EfficientCore => Theme.Green,
-                CoreKind.Thread => Theme.Blue,
-                _ => Theme.White,
+                CoreKind.Thread => Theme.White,
+                _ => Theme.Blue,
             };
             row.idx.Inlines.Clear();
             row.idx.Inlines.Add(new Run(kindChar + " ") { Foreground = kindBrush, FontWeight = FontWeights.Bold });
@@ -142,6 +192,8 @@ public class MainWindow : GadgetWindow<CpuSettings>
             row.mhz.Text = c.ClockMhz > 0 ? $"{c.ClockMhz}" : "—";       // effective clock, right of the bar (#P2)
             row.pct.Text = $"{c.Pct:0}%";
             row.pct.Foreground = Theme.Usage(c.Pct / 100);               // percent keeps the ramp
+            row.temp.Text = double.IsNaN(c.TempC) ? "" : $"{c.TempC:0}°";  // °C right of the % (r5b; "" when no sensor)
+            row.temp.ToolTip = double.IsNaN(c.TempC) ? "No temperature sensor available" : "Socket temperature (ACPI thermal zone)";
         }
 
         // graph history (ring buffer trimmed to the configured capacity — #18)
@@ -164,33 +216,38 @@ public class MainWindow : GadgetWindow<CpuSettings>
         _rows.Clear();
         for (int i = 0; i < count; i++)
         {
-            var rowGrid = new Grid { Margin = new Thickness(0, 0.5, 0, 0.5) };
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });   // P 12 / H 12 / E 12
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition());                                 // bar (wider now)
+            // compact rows (r5e): small fonts, no vertical margins — many-core machines stay short
+            var rowGrid = new Grid { Margin = new Thickness(0) };
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });   // P 12 / H 12 / E 12
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition());                                 // bar (widest possible)
             rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });       // MHz (right beside %)
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });    // pct
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });    // pct
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });    // °C (empty when no sensor — r5b)
 
-            var idx = new TextBlock { Foreground = Theme.White, FontSize = 12, FontFamily = Theme.Mono };
+            var idx = new TextBlock { Foreground = Theme.White, FontSize = 11, FontFamily = Theme.Mono, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(idx, 0); rowGrid.Children.Add(idx);
 
             var bar = new UsageBar
             {
-                Height = 8,                                        // thinner than before
-                Margin = new Thickness(2, 3, 6, 3),
+                Height = 7,
+                Margin = new Thickness(2, 2, 5, 2),
                 Color = Theme.CoreColors[i % Theme.CoreColors.Length],
             };
             Grid.SetColumn(bar, 1); rowGrid.Children.Add(bar);
 
-            var mhz = new TextBlock { FontSize = 12, Foreground = Theme.White, Margin = new Thickness(0, 0, 4, 0) };
+            var mhz = new TextBlock { FontSize = 11, Foreground = Theme.White, Margin = new Thickness(0, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(mhz, 2); rowGrid.Children.Add(mhz);
 
-            var pct = new TextBlock { FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right };
+            var pct = new TextBlock { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(pct, 3); rowGrid.Children.Add(pct);
+
+            var temp = new TextBlock { FontSize = 11, Foreground = Theme.Blue, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(temp, 4); rowGrid.Children.Add(temp);
 
             _coresHost.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Grid.SetRow(rowGrid, i);
             _coresHost.Children.Add(rowGrid);
-            _rows.Add((idx, bar, mhz, pct));
+            _rows.Add((idx, bar, mhz, pct, temp));
         }
     }
 

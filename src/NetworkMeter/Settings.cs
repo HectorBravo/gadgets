@@ -5,11 +5,14 @@ namespace HectorBravo.Gadgets.NetworkMeter;
 /// <summary>Network gadget settings (settings only — no runtime data).</summary>
 public class NetSettings : BaseSettings
 {
-    /// <summary>Selected interface indices. Empty = select all adapters that are up.</summary>
-    public List<string> Interfaces { get; set; } = new();
+    /// <summary>
+    /// Selected interfaces in display order. null = never configured (auto: all adapters
+    /// that are up); an empty list = the user explicitly deselected everything (r5a).
+    /// </summary>
+    public List<string>? Interfaces { get; set; }
 
-    /// <summary>Names of the interfaces the indices were resolved against (for re-mapping after reboots).</summary>
-    public List<string> InterfaceNames { get; set; } = new();
+    /// <summary>Names of the interfaces the ids were resolved against (for re-mapping after reboots).</summary>
+    public List<string>? InterfaceNames { get; set; }
 
     /// <summary>Show the external IP line (#N5 — printed before the first interface).</summary>
     public bool ShowExtIP { get; set; } = true;

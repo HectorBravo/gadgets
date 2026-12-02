@@ -6,7 +6,13 @@ namespace HectorBravo.Gadgets.CpuMeter;
 /// <summary>What a logical processor is: normal/P core, efficient core, or a thread (SMT sibling).</summary>
 public enum CoreKind { NormalCore, EfficientCore, Thread }
 
-public record CoreStat(double Pct, uint ClockMhz, CoreKind Kind);
+/// <summary>One core row: live %, effective MHz, class, and temperature (°C; NaN = not
+/// available — per-core temps need a kernel driver, so this carries the socket's ACPI
+/// thermal-zone temp when the OS exposes one — r5b).</summary>
+public record CoreStat(double Pct, uint ClockMhz, CoreKind Kind, double TempC = double.NaN);
+
+/// <summary>Per-processor (socket) summary for the header lines (r5f).</summary>
+public record ProcInfo(string Name, int PCores, int ECores, int Threads, uint EffMhz);
 
 public record Snapshot(
     double TotalPct,
@@ -14,6 +20,8 @@ public record Snapshot(
     ulong RamUsed, ulong RamFree, ulong RamTotal,
     ulong SwapUsed, ulong SwapFree, ulong SwapTotal,
     ulong CommitUsed, ulong CommitTotal,
+    uint MemMhz,
+    IReadOnlyList<ProcInfo> Procs,
     IReadOnlyList<CoreStat> Cores);
 
 /// <summary>
@@ -113,15 +121,23 @@ public sealed class Sampler
 
         EnsureTopology();
         RefreshClocks(now);
+        RefreshTemps(now);
 
         var cores = new CoreStat[_ordered.Count];
         for (int i = 0; i < _ordered.Count; i++)
         {
             int li = _ordered[i].Logical;
+            double tempC = double.NaN;
+            {
+                int gi = li / 64;                                  // zone i ↔ processor group i (best effort)
+                var zones = _zoneTemps;
+                if (gi < zones.Length) tempC = zones[gi];
+            }
             cores[i] = new CoreStat(
                 li < pcts.Length ? pcts[li] : 0,
                 li < _clockNow.Length ? _clockNow[li] : 0,
-                _ordered[i].Kind);
+                _ordered[i].Kind,
+                tempC);
         }
 
         // ── RAM + commit (GlobalMemoryStatusEx; commit = used/limit of the whole charge) ──
@@ -134,12 +150,52 @@ public sealed class Sampler
 
         if (_clockMhz == 0) _clockMhz = ReadBaseClockMhz();
 
+        RefreshMemSpeedAsync();
+        var procs = BuildProcInfo();
+
         return new Snapshot(
             totalPct, _clockMhz,
             m.ullTotalPhys - m.ullAvailPhys, m.ullAvailPhys, m.ullTotalPhys,
             swapUsed, swapTotal > swapUsed ? swapTotal - swapUsed : 0, swapTotal,
             m.ullTotalPageFile - m.ullAvailPageFile, m.ullTotalPageFile,
+            _memMhz, procs,
             cores);
+    }
+
+    /// <summary>
+    /// Per-socket summary (r5f): logical processors are grouped by processor GROUP
+    /// (global index = group × 64 + group-local), which on every Windows topology
+    /// separates the sockets; counts P/E/threads and averages the effective clock.
+    /// </summary>
+    private List<ProcInfo> BuildProcInfo()
+    {
+        var byGroup = new SortedDictionary<int, (int p, int e, int t, ulong mhzSum, int mhzN)>();
+        foreach (var en in _ordered)
+        {
+            int g = en.Logical / 64;
+            var cur = byGroup.TryGetValue(g, out var v) ? v : (p: 0, e: 0, t: 0, mhzSum: 0UL, mhzN: 0);
+            switch (en.Kind)
+            {
+                case CoreKind.NormalCore: cur.p++; break;
+                case CoreKind.EfficientCore: cur.e++; break;
+                default: cur.t++; break;
+            }
+            uint clk = en.Logical < _clockNow.Length ? _clockNow[en.Logical] : 0;
+            if (clk > 0) { cur.mhzSum += clk; cur.mhzN++; }
+            byGroup[g] = cur;
+        }
+
+        var list = new List<ProcInfo>(byGroup.Count);
+        int idx = 0;
+        foreach (var (g, v) in byGroup)
+        {
+            uint mhz = v.mhzN > 0 ? (uint)Math.Round((double)v.mhzSum / v.mhzN) : 0;
+            list.Add(new ProcInfo($"CPU{idx}", v.p, v.e, v.t, mhz));
+            idx++;
+        }
+        if (list.Count == 0)
+            list.Add(new ProcInfo("CPU0", _nCpu, 0, 0, _clockMhz));
+        return list;
     }
 
     private SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION[] QueryProcessorTimes()
@@ -210,16 +266,18 @@ public sealed class Sampler
                             {
                                 // v2: effective class is the byte right after the version byte;
                                 // the core's CPUs are the bits of the group-local u64 mask (@32).
+                                // Global logical index = group × 64 + bit (multi-socket aware — r5f).
                                 if (elen >= 40)
                                 {
                                     ushort group = (ushort)Marshal.ReadInt16(e, 24);
-                                    if (group == 0)
-                                    {
-                                        eff = Marshal.ReadByte(e, 9);
-                                        ulong mask = unchecked((ulong)Marshal.ReadInt64(e, 32));
-                                        for (int c = 0; c < 64; c++)
-                                            if ((mask & (1UL << c)) != 0 && c < _nCpu) cpus.Add(c);
-                                    }
+                                    eff = Marshal.ReadByte(e, 9);
+                                    ulong mask = unchecked((ulong)Marshal.ReadInt64(e, 32));
+                                    for (int c = 0; c < 64; c++)
+                                        if ((mask & (1UL << c)) != 0)
+                                        {
+                                            int gi = group * 64 + c;
+                                            if (gi < _nCpu) cpus.Add(gi);
+                                        }
                                 }
                             }
                             else
@@ -230,9 +288,9 @@ public sealed class Sampler
                                 for (uint p = 0; p < count; p++)
                                 {
                                     uint grp = (uint)Marshal.ReadInt32(arr, (int)p * 8 + 4);
-                                    if (grp != 0) continue;   // group 0 only (single-group machines)
                                     int idx = Marshal.ReadInt32(arr, (int)p * 8);
-                                    if (idx >= 0 && idx < _nCpu) cpus.Add(idx);
+                                    int gi = (int)grp * 64 + idx;
+                                    if (gi >= 0 && gi < _nCpu) cpus.Add(gi);
                                 }
                             }
 
@@ -373,6 +431,79 @@ public sealed class Sampler
 
     /// <summary>HKLM\...\HardwareDescription\Processor ~MHz (base clock, always available).</summary>
     private static uint ReadBaseClockMhz() => ReadClockMhzKey("~MHz");
+
+    // ── per-socket temperature via ACPI thermal zones (WMI) — best effort (r5b) ──
+    // True per-CORE temperatures do not exist in Windows without a kernel driver; the
+    // closest standard source is MSAcpi_ThermalZoneTemperature (root\WMI), which most
+    // machines only answer for administrators. When unavailable → NaN → UI shows "—".
+    private DateTime _tempAt = DateTime.MinValue;
+    private double[] _zoneTemps = Array.Empty<double>();
+    private int _tempPending;
+
+    private void RefreshTemps(DateTime now)
+    {
+        if (now - _tempAt < TimeSpan.FromSeconds(10)) return;
+        if (System.Threading.Interlocked.Exchange(ref _tempPending, 1) == 1) return;
+
+        Task.Run(() =>
+        {
+            var list = new List<double>();
+            try
+            {
+                using var q = new ManagementObjectSearcher(@"root\WMI",
+                    "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature");
+                foreach (ManagementObject o in q.Get())
+                {
+                    double c = double.NaN;
+                    try
+                    {
+                        double t = Convert.ToDouble(o["CurrentTemperature"]);   // tenths of Kelvin
+                        if (t > 0) { c = t / 10.0 - 273.15; if (c < -20 || c > 130) c = double.NaN; }
+                    }
+                    catch { }
+                    list.Add(c);
+                }
+            }
+            catch { /* AccessDenied / no ACPI zone — stay hidden */ }
+
+            _zoneTemps = list.ToArray();
+            _tempAt = DateTime.Now;
+            Volatile.Write(ref _tempPending, 0);
+        });
+    }
+
+    // ── memory speed (configured DRAM clock) via WMI — one background refresh, cached ──
+    private DateTime _memAt = DateTime.MinValue;
+    private uint _memMhz;
+    private int _memPending;
+
+    private void RefreshMemSpeedAsync()
+    {
+        if (DateTime.Now - _memAt < TimeSpan.FromMinutes(5)) return;
+        if (System.Threading.Interlocked.Exchange(ref _memPending, 1) == 1) return;
+
+        Task.Run(() =>
+        {
+            uint best = 0;
+            try
+            {
+                using var s = new ManagementObjectSearcher(
+                    "SELECT ConfiguredClockSpeed, Speed FROM Win32_PhysicalMemory");
+                foreach (ManagementObject o in s.Get())
+                {
+                    uint v = 0;
+                    try { v = Convert.ToUInt32(o["ConfiguredClockSpeed"]); } catch { }
+                    if (v == 0) { try { v = Convert.ToUInt32(o["Speed"]); } catch { } }
+                    if (v > best) best = v;
+                }
+            }
+            catch { /* optional */ }
+
+            if (best > 0) _memMhz = best;
+            _memAt = DateTime.Now;
+            Volatile.Write(ref _memPending, 0);
+        });
+    }
 
     private static uint ReadClockMhzKey(string valueName)
     {
