@@ -62,13 +62,13 @@ public static class SntpClient
         ulong t2 = FromNtp(r, 32);   // server receive
         ulong t3 = FromNtp(r, 40);   // server transmit
 
-        var spanT1 = TimeSpan.FromTicks(TicksFromNtp(ntp));
+        var spanT1 = TimeSpan.FromTicks(t1.Ticks - NtpTicksEpoch);   // exact, same epoch as T2/T3/T4
         var spanT2 = TimeSpan.FromTicks(TicksFromNtp(t2));
         var spanT3 = TimeSpan.FromTicks(TicksFromNtp(t3));
-        var spanT4 = t4 - DateTime.UnixEpoch;
+        var spanT4 = TimeSpan.FromTicks(t4.Ticks - NtpTicksEpoch);   // same epoch as spanT1..T3
 
         // sanity: server timestamps must be in a plausible window (±1 year of local time)
-        if (Math.Abs((spanT2 - spanT4).TotalDays) > 365 || Math.Abs((spanT3 - spanT4).TotalDays) > 365)
+        if (Math.Abs((NtpToDateTime(t2) - t4).TotalDays) > 365 || Math.Abs((NtpToDateTime(t3) - t4).TotalDays) > 365)
             throw new InvalidOperationException("Implausible server timestamps — refusing this sample");
 
         var roundTrip = (spanT4 - spanT1) - (spanT3 - spanT2);
@@ -91,7 +91,9 @@ public static class SntpClient
         catch { return "?"; }
     }
 
-    private const long NtpTicksEpoch = 621355968000000000L;   // DateTime(1900,1,1).Ticks
+    // DateTime(1900,1,1).Ticks — the NTP epoch. NB: the Unix epoch (1970) is 621355968000000000;
+    // mixing them up is a 70-year error (2208988800 s) and was the source of bogus offsets.
+    private const long NtpTicksEpoch = 599266080000000000L;
 
     private static ulong ToNtp(DateTime utc)
     {
@@ -100,6 +102,12 @@ public static class SntpClient
         ulong secs = (ulong)(ticks / TimeSpan.TicksPerSecond);
         ulong frac = (ulong)((ticks % TimeSpan.TicksPerSecond) * 4294967296L / TimeSpan.TicksPerSecond);
         return (secs << 32) | frac;
+    }
+
+    private static DateTime NtpToDateTime(ulong ntp)
+    {
+        var dt1900 = new DateTime(1900, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        return dt1900.AddSeconds(ntp >> 32).AddMilliseconds(((ntp & 0xFFFFFFFF) * 1000.0) / 4294967296.0);
     }
 
     private static ulong FromNtp(byte[] b, int off)
