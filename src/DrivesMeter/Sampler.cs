@@ -88,21 +88,25 @@ public sealed class Sampler
                 var di = new DriveInfo(root);
                 if (!di.IsReady) continue;
 
+                // DriveInfo.Name is "C:\" — normalize to "C:" everywhere so the history
+                // rings, the samples and the cleanup key always agree.
+                string name = di.Name.TrimEnd('\\');
+
                 ulong total = (ulong)di.TotalSize;
                 ulong free = (ulong)di.TotalFreeSpace;
 
-                var (rBps, wBps) = Counters(di.Name.TrimEnd('\\'), now); // "C:"
+                var (rBps, wBps) = Counters(name, now); // "C:"
                 totalRead += rBps;
                 totalWrite += wBps;
 
                 string label = "";
                 try { label = di.VolumeLabel ?? ""; } catch { }
 
-                var h = HistFor(di.Name);
+                var h = HistFor(name);
                 h.read.Add(rBps);
                 h.write.Add(wBps);
 
-                result.Add(new DriveSample(di.Name, label, total, free, rBps, wBps));
+                result.Add(new DriveSample(name, label, total, free, rBps, wBps));
             }
             catch { /* drive gone / not ready */ }
         }
@@ -110,9 +114,13 @@ public sealed class Sampler
         AggrReadHist.Add(totalRead);
         AggrWriteHist.Add(totalWrite);
 
-        // drop histories of drives that are no longer selected (memory bounded — #18/#21)
-        foreach (var key in _hist.Keys.Where(k => !letters.Any(l =>
-                     string.Equals(k, l.TrimEnd('\\') + ":", StringComparison.OrdinalIgnoreCase))).ToList())
+        // drop histories of drives that are no longer selected (memory bounded — #18/#21).
+        // Normalize both sides ("C", "C:", "C:\" are all the same drive).
+        var wanted = new HashSet<string>(
+            letters.Select(l => (l ?? "").Trim().TrimEnd('\\').ToUpperInvariant()),
+            StringComparer.Ordinal);
+        foreach (var key in _hist.Keys.Where(k =>
+                     !wanted.Contains(k.TrimEnd('\\').ToUpperInvariant())).ToList())
             _hist.Remove(key);
 
         return result;
@@ -145,7 +153,12 @@ public sealed class Sampler
         return PerfCounterRate(driveColon, now);
     }
 
-    /// <summary>IOCTL_DISK_PERFORMANCE on \\.\C: — the reliable per-volume counter.</summary>
+    /// <summary>
+    /// IOCTL_DISK_PERFORMANCE on \\.\C: — the reliable per-volume counter.
+    /// NB: the kernel demands an EXACT-size buffer (88 bytes since Win10 1607 — old headers
+    /// say 80); any other size fails with ERROR_INVALID_PARAMETER(87). We allocate 128 and
+    /// parse ReadBytes/WriteBytes (offsets 16/24, stable across versions) from raw bytes.
+    /// </summary>
     private static (bool ok, ulong read, ulong write) VolumeCounters(string driveColon)
     {
         IntPtr h = CreateFileW($"\\\\.\\{driveColon}", 0, FILE_SHARE_READ_WRITE_DELETE,
@@ -153,14 +166,15 @@ public sealed class Sampler
         if (h == IntPtr.Zero || h == new IntPtr(-1)) return (false, 0, 0);
         try
         {
-            int size = Marshal.SizeOf<DISK_PERFORMANCE>();
-            IntPtr buf = Marshal.AllocHGlobal(size);
+            IntPtr buf = Marshal.AllocHGlobal(128);
             try
             {
-                if (!DeviceIoControl(h, IOCTL_DISK_PERFORMANCE, IntPtr.Zero, 0, buf, (uint)size, out _, IntPtr.Zero))
+                if (!DeviceIoControl(h, IOCTL_DISK_PERFORMANCE, IntPtr.Zero, 0, buf, 128, out uint ret, IntPtr.Zero)
+                    || ret < 32)
                     return (false, 0, 0);
-                var dp = Marshal.PtrToStructure<DISK_PERFORMANCE>(buf);
-                return (true, dp.ReadBytes, dp.WriteBytes);
+                byte[] bytes = new byte[ret];
+                Marshal.Copy(buf, bytes, 0, (int)ret);
+                return (true, BitConverter.ToUInt64(bytes, 16), BitConverter.ToUInt64(bytes, 24));
             }
             finally { Marshal.FreeHGlobal(buf); }
         }
@@ -178,14 +192,15 @@ public sealed class Sampler
         if (h == IntPtr.Zero || h == new IntPtr(-1)) return (false, 0, 0);
         try
         {
-            int size = Marshal.SizeOf<DISK_PERFORMANCE>();
-            IntPtr buf = Marshal.AllocHGlobal(size);
+            IntPtr buf = Marshal.AllocHGlobal(128);
             try
             {
-                if (!DeviceIoControl(h, IOCTL_DISK_PERFORMANCE, IntPtr.Zero, 0, buf, (uint)size, out _, IntPtr.Zero))
+                if (!DeviceIoControl(h, IOCTL_DISK_PERFORMANCE, IntPtr.Zero, 0, buf, 128, out uint ret, IntPtr.Zero)
+                    || ret < 32)
                     return (false, 0, 0);
-                var dp = Marshal.PtrToStructure<DISK_PERFORMANCE>(buf);
-                return (true, dp.ReadBytes, dp.WriteBytes);
+                byte[] bytes = new byte[ret];
+                Marshal.Copy(buf, bytes, 0, (int)ret);
+                return (true, BitConverter.ToUInt64(bytes, 16), BitConverter.ToUInt64(bytes, 24));
             }
             finally { Marshal.FreeHGlobal(buf); }
         }
