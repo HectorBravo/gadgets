@@ -4,10 +4,78 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 03-12-2026 02:33:00 | [T9: Round 6 — instant menu (popup anim), snap proximity, drag-by-text fix, footer build line + manual update, CPU P/H colors + sockets + compact, drives one-line agg + byte-offset fix, network descriptions/WiFi/IP/down/ExtIP](#task-t9-round-6--instant-menu-popup-anim-snap-proximity-drag-by-text-fix-footer-build-line--manual-update-cpu-ph-colors--sockets--compact-drives-one-line-agg--byte-offset-fix-network-descriptionswifidownextip) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 17/17 | 55m | none |
 | 03-12-2026 00:42:48 | [T8: Round 5 — per-monitor snap, hover legend, drag-by-text, instant menu, CPU temps/sockets, network one-liners](#task-t8-round-5--per-monitor-snap-hover-legend-drag-by-text-instant-menu-cpu-tempssockets-network-one-liners) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 15/15 | 20m | none |
 | 02-12-2026 23:25:51 | [T7: Round 4 — icons in taskbar+exe, wifi icon, fonts, snap edges, graphs, tick-lists](#task-t7-round-4--icons-in-taskbar-exe-wifi-icon-fonts-snap-edges-graphs-tick-lists) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 10m | none |
 
 > ✅ **6 completed task(s)** — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T9: Round 6 — instant menu (popup anim), snap proximity, drag-by-text fix, footer build line + manual update, CPU P/H colors + sockets + compact, drives one-line agg + byte-offset fix, network descriptions/WiFi/IP/down/ExtIP
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> (all code done, render-verified, smoke-tested, bin\ published framework-dependent; **awaiting user desktop test** — same branch as T8, merge both when approved)
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 03-12-2026 02:33:00
+- **Last Updated**: 03-12-2026 03:05:00
+- **Time Spent**: 55m
+- **Branch**: [`feat/ai-round-5-feedback`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-5-feedback)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - General a (menu needs mouse jiggle): ROOT CAUSE = WPF popup fade animation on WS_EX_LAYERED windows (not composited until next mouse pass). FIX: app-wide implicit Popup style PopupAnimation=None (MenuStyle.Apply) — ContextMenu has no PopupAnimation property.
+  - General b (far windows as magnets): snap pairing requires >16 px perpendicular overlap (gadgets + windows).
+  - General c: TickList drag = capture on the text (PreviewMouseLeftButtonDown → row.CaptureMouse → midpoint reorder → save on up). OLE DoDragDrop was broken on layered windows.
+  - General d (footer): permanent bottom line `build yyyyMMdd HH:mm` + ⟳ manual check; found → flashing update line; none → 8 s muted status. UpdateService.BuildStamp = exe build time.
+  - CPU a: P light blue / H white / E green (letter+number). Per-core temp REMOVED (28° was ACPI thermal zone, unrelated to cores; no non-admin source).
+  - CPU b: sockets via LPI RelationNumaNode map (GROUPs don't split sockets) → per-socket P/E/threads lines.
+  - CPU c/d: mem % right-aligned; processor model line via WMI ("×N" duals); MEM MHz via Win32_PhysicalMemory.
+  - Drives a: **IOCTL_DISK_PERFORMANCE bytes at 56/64** (16/24 = ServiceTime/ReadTime → 100× low rates). Cached copies legitimately show lower disk rates.
+  - Drives b/c: aggregate "Aggregated" header + one line ▲/▼, DockPanel right-aligned value cells (also per-drive).
+  - Network a: user item truncated ("100G is ok but only for the gadget, ") → ASK.
+  - Network b: "Link: <speed>" left + ▲/▼ right-aligned, one line.
+  - Network c: driver description (WMI NetConnectionID→Name) 2nd line in options + gadget; delayed one-shot options rebuild preserving checks/order.
+  - Network d: "Wi-Fi: <SSID> · <Mbit/s>" — SSID via WlanQueryInterface(opcode 7) profileName (connected only). **Frequency omitted** → pending user. Rate = ni.Speed.
+  - Network e: IPv4 left + Private/Public right (RFC1918/CGNAT/link-local; green/yellow).
+  - Network f: OperationalStatus every tick → "Link: Down" red ≤1 s; down excluded from aggregate.
+  - Network g: **Ext IP click ROOT CAUSE: Hyperlink without NavigateUri never fires** → NavigateUri + handler + Tag="clickable" guard; label "External IP".
+
+### Subtasks / Plan
+
+- [x] S1 — MenuStyle implicit Popup style + comment
+- [x] S2 — Snap overlap gates
+- [x] S3 — TickList capture-drag + Label2
+- [x] S4 — Footer (build/Update/Status modes + ⟳) + UpdateNotifier
+- [x] S5 — CPU colors swap, temps removed, compact rows
+- [x] S6 — CPU NUMA socket lines + model + MEM MHz
+- [x] S7 — Drives byte offsets 56/64
+- [x] S8 — Drives aggregate one-liner + rate cells
+- [x] S9 — Network AdapterInfo.cs (WMI desc / SSID / IsPrivate)
+- [x] S10 — Network sampler live state + desc + IP + SSID
+- [x] S11 — IfBlock lines (desc, rates, Wi-Fi, IP+scope, Down)
+- [x] S12 — Network options desc + delayed rebuild; LinkSpeedLong
+- [x] S13 — External IP NavigateUri + guard + rename
+- [x] S14 — System.Management ref
+- [x] S15 — Render-harness screenshots reviewed (cpu/drives/network/clock/options)
+- [x] S16 — Real-exe smoke test (4 launched, killed own PIDs)
+- [x] S17 — bin\ framework-dependent publish
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- [ ] (03-12-2026 03:05:00) Network a — request was truncated after "100G is ok but only for the gadget, "; what followed?
+- [ ] (03-12-2026 03:05:00) Wi-Fi line shows SSID + rate but not frequency — OK, or derive band from channel?
+- [ ] (03-12-2026 03:05:00) Drives: re-test the C: big copy after the byte-offset fix (Explorer 2 GB/s = cached rate; counters = real disk traffic, should now be much closer).
+- [ ] (03-12-2026 03:05:00) CPU temps: drop entirely, or a single ACPI "CPU temp" line?
+
+**Confirmed (user provided):**
+
+- None yet for this round.
+
+### Full Context Notes for AI Agents
+
+Branch `feat/ai-round-5-feedback` carries T8+T9; `main` = round 4 — merge both after user's desktop test. bin\ = FRAMEWORK-DEPENDENT (user preference): copy exe+dlls+runtimeconfig from `src\<Proj>\bin\Release\net8.0-windows`. Render harness = `c:\temp\ai_artifacts\20261203_025310_round6-verify\vis.csproj` (compiles all gadget sources minus Program.cs; windows off-screen at Left=-32000; 12 s pump; RTB→PNG; PNGs to args[0] or harness root). No interactive desktop here — all gadget "screenshots" are RTB renders. Snap: Threshold 18 / Gap 6 / vOver,hOver >16. IOCTL_DISK_PERFORMANCE: exact-size 88-byte buffer, bytes @56/64. wlanapi: opcode 7; profileName length @32, WCHARs @36; state connected=5; iface stride 532. AdapterInfo: 5-min WMI cache, Pending flag feeds the options rebuild. Risky on user hardware (unverifiable here): dual-Xeon NUMA→socket assumption (1 node/socket unless SNC), SSID struct stride, drives IOCTL permission path.
 
 ---
 
