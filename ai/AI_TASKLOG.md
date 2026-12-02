@@ -20,7 +20,7 @@
 - **Last Updated**: 03-12-2026 03:05:00
 - **Time Spent**: 55m
 - **Branch**: [`feat/ai-round-5-feedback`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-5-feedback)
-- **Commit(s)**: pending
+- **Commit(s)**: [aa9f279](https://github.com/HectorBravo/gadgets/commit/aa9f279f1a2b) (log), [32dde83](https://github.com/HectorBravo/gadgets/commit/32dde83f5c90e9a3806063186be328330d8c0cf1) (code)
 - **Blockers**: none
 - **Findings & Notes**:
   - General a (menu needs mouse jiggle): ROOT CAUSE = WPF popup fade animation on WS_EX_LAYERED windows (not composited until next mouse pass). FIX: app-wide implicit Popup style PopupAnimation=None (MenuStyle.Apply) — ContextMenu has no PopupAnimation property.
