@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 03-12-2026 06:06:17 | [T13: Round 11 — drives read/write icons hug values (Dock.Right), WireGuard adapter 2nd line via MSFT_NetAdapter (name+GUID), network options live-refresh (returned adapter un-greys, new tunnel selectable)](#task-t13-round-11--drives-readwrite-icons-hug-values-dockright-wireguard-adapter-2nd-line-via-msft_netadapter-nameguid-network-options-live-refresh-returned-adapter-un-greys-new-tunnel-selectable) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 20m | none |
 | 03-12-2026 04:10:00 | [T11: Round 8+9 — drives rates VERIFIED with live 10 GB copy (LogicalDisk-first), TickList drag oscillation fix, Wi-Fi per-GUID SSID/band, interface names left+fit-only font, IP dash when down, neutral scope, aggregated right-aligned, ext-IP blink, bin published](#task-t11-round-89--drives-rates-verified-with-live-10-gb-copy-logicaldisk-first-ticklist-drag-oscillation-fix-wi-fi-per-guid-ssidband-interface-names-leftfit-only-font-ip-dash-when-down-neutral-scope-aggregated-right-aligned-ext-ip-blink-bin-published) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 11/11 | 70m | none |
 | 03-12-2026 05:35:00 | [T12: Round 10 - update-line blink, network reorder persists, wifi channel, transient-iface memory](#task-t12-round-10--update-line-blink-network-reorder-persists-wifi-channel-transient-iface-memory) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 7/7 | 15m | none |
 | 03-12-2026 03:53:51 | [T10: Round 7 — menu PopupAnimation via ContextMenu template, snap rect-republish, update on startup+30min, ⟳ left, CPU name Viewbox, drives icons+byte offsets 16/24+volume-first, network names/IP-link/rate rows/Gbps/ExtIP hover, TickList adjacent-step drag](#task-t10-round-7--menu-popupanimation-via-contextmenu-template-snap-rect-republish-update-on-startup30min--left-cpu-name-viewbox-drives-iconsbyte-offsets-1624volume-first-network-namesip-linkrate-rsgbgpsextip-hover-ticklist-adjacent-step-drag) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 13/13 | 25m | none |
@@ -14,6 +15,44 @@
 > ✅ **6 completed task(s)** — [View completed tasks](#completed-tasks)
 
 ---
+
+## Task T13: Round 11 — drives read/write icons hug values (Dock.Right), WireGuard adapter 2nd line via MSFT_NetAdapter (name+GUID), network options live-refresh (returned adapter un-greys, new tunnel selectable)
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> (all code done + render-verified; awaiting user desktop test)
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 03-12-2026 06:06:17
+- **Last Updated**: 03-12-2026 06:06:17
+- **Time Spent**: 20m
+- **Branch**: [`feat/ai-round-5-feedback`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-5-feedback)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - **drives-a (icons left-aligned)**: `MainWindow.MakeRateCell` added the ▲/▼ TextBlock to the DockPanel WITHOUT `DockPanel.SetDock(icon, Dock.Right)` → the icon defaulted to `Dock.Left` and floated to the far edge, leaving a gap to its number. Set icon dock = Right (and `HorizontalAlignment.Right` on the panel) → icon hugs value, group right-aligned, matches the network ▲▼. Render-verified (drives.png).
+  - **network-a (WireGuard 2nd line missing) — ROOT CAUSE FOUND on the user's box**: the adapter description came from `Win32_NetworkAdapter WHERE NetConnectionID IS NOT NULL`; WireGuard/wintun tunnels have a NULL NetConnectionID, so `bestia` never appeared and got no 2nd line. Switched the source to `MSFT_NetAdapter` (`root\StandardCimv2`: `Name, InterfaceDescription, InterfaceGuid`) → covers WireGuard; maps by connection name AND interface GUID (BCL `Id` == `InterfaceGuid`, exact) so renames/reappear-with-new-id resolve too. Verified: `bestia → "WireGuard Tunnel"`. `ManagementScope` is NOT IDisposable → instantiate (no `using`).
+  - **network-b/c (options list static) — periodic live refresh**: OptionsWindow built the list once; a `bestia_full` tunnel created after opening couldn't be selected and a returned "absent" adapter stayed grayed. Refactored into `Build(current)` reused by a repeating 1.5 s DispatcherTimer (Loaded→start, Closed→stop): re-attaches each row to its live adapter by id-then-name (un-grey on return), appends newly-appeared adapters unchecked, preserves order+checks; rebuilds only when `Sig(Key~Checked~Dimmed~Label2)` changes (so a mid-drag is never torn down — guarded by new `TickList.IsBusy`); calls `SaveSelection` when the checked-id set changes (persists a returned adapter's fresh id).
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (03-12-2026 06:06:17) "reorder works now" (r10 accepted); new round 11 list of fixes requested.
+
+### Subtasks / Plan
+
+- [x] Subtask 1 - drives MakeRateCell: dock icon right so it hugs its value
+- [x] Subtask 2 - AdapterInfo: MSFT_NetAdapter (name+GUID) description source; Sampler passes ni.Id
+- [x] Subtask 3 - OptionsWindow: periodic live-refresh preserving order/checks (b + c)
+- [x] Subtask 4 - TickList.IsBusy guard so refresh never interrupts a drag
+- [x] Subtask 5 - build all (0 errors) + render verify (bestia 2nd line, drives icons) + smoke test + bin republished (framework-dependent)
+- [ ] Subtask 6 - tasklog + code commit + push (in progress)
+
+### Full Context Notes for AI Agents
+
+Drives: src/DrivesMeter/MainWindow.cs `MakeRateCell(icon,value)` now: DockPanel `LastChildFill=false, HorizontalAlignment=Right`, value `Dock.Right`, icon TextBlock `Dock.Right` added after → renders `[icon][value]` at right. Network descriptions: src/NetworkMeter/AdapterInfo.cs now has `_descByName` + `_descByGuid` (both merged across refreshes), `Describe(connectionName, interfaceId)` (GUID map first then name map), `NormGuid` (strip {} + spaces, upper), `DescriptionFor(name)=Describe(name,null)` kept for options callers that lack the id; `RefreshSoon` throttle lowered 30s→20s; the WMI query is `MSFT_NetAdapter` in scope `root\StandardCimv2` via `var scope = new ManagementScope(...)` (NOT `using` - not IDisposable). Sampler.cs uses `AdapterInfo.Describe(ni.Name, ni.Id)`. OptionsWindow.cs: `Build(current)` local fn (first-build from cfg vs refresh from `_tick.Entries`), `Sig`/`SelSig` local fns, `liveRebuild` DispatcherTimer 1500ms gated by `AdapterInfo.Pending || _tick.IsBusy`. TickList.cs added `public bool IsBusy => _dragEntry != null;`. Ground truth (this machine): BCL bestia Id `{4B338825-9FD8-5FDD-6402-79FDF89D1F4C}` == MSFT InterfaceGuid; Win32_NetworkAdapter list omits bestia (null NetConnectionID). Render harness: c:\temp\ai_artifacts\20261203_060218_round11\vis.csproj → shots\{network,drives,...}.png. bin\ exes framework-dependent (Cpu 629KB, Network 645KB, Drives/Clock 320KB), 4/4 alive after 9s.
 
 ## Task T12: Round 10 - update-line blink, network reorder persists, wifi channel, transient-iface memory
 
