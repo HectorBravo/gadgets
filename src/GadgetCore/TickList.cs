@@ -120,30 +120,33 @@ public class TickList : StackPanel
             _dragMoved = true;
             var p = ev.GetPosition(this);
 
-            // where should the dragged row sit? before the first row whose midpoint is below the pointer
             int from = Children.IndexOf(_dragRow);
             if (from < 0) return;
-            int to = Children.Count - 1;
-            bool placed = false;
-            for (int i = 0; i < Children.Count; i++)
-            {
-                if (i == from) continue;
-                var ch = (Grid)Children[i];
-                double mid = ch.TranslatePoint(new Point(0, ch.ActualHeight / 2), this).Y;
-                if (p.Y < mid) { to = i; placed = true; break; }
-            }
-            if (!placed && p.Y >= _dragRow.TranslatePoint(new Point(0, _dragRow.ActualHeight), this).Y)
-                to = Children.Count - 1;
 
-            if (to != from)
+            // Swap only with the IMMEDIATE neighbour in the direction the pointer has crossed,
+            // measured against that neighbour's centre. This is stable: after a swap the pointer
+            // must cross the new neighbour's centre (further away) to move again, so it cannot
+            // flip back and forth at one spot the way the previous full-scan target did (r8 drives-d).
+            if (from + 1 < Children.Count)
             {
-                // single adjacent step toward the target — moving straight to 'to' teleports
-                // the row past its neighbour, which then re-triggers the midpoint test at the
-                // same pointer and swaps back → the "jiggling several times per second" (r7 drives-d).
-                // Exchanging only with the immediate neighbour is stable and smooth.
-                int step = to > from ? from + 1 : from - 1;
-                Children.RemoveAt(from); Children.Insert(step, _dragRow);
-                _entries.RemoveAt(from); _entries.Insert(step, e);
+                var below = (Grid)Children[from + 1];
+                double cBelow = below.TranslatePoint(new Point(0, below.ActualHeight / 2), this).Y;
+                if (p.Y > cBelow)
+                {
+                    Children.RemoveAt(from); Children.Insert(from + 1, _dragRow);
+                    _entries.RemoveAt(from); _entries.Insert(from + 1, e);
+                    return;
+                }
+            }
+            if (from - 1 >= 0)
+            {
+                var above = (Grid)Children[from - 1];
+                double cAbove = above.TranslatePoint(new Point(0, above.ActualHeight / 2), this).Y;
+                if (p.Y < cAbove)
+                {
+                    Children.RemoveAt(from); Children.Insert(from - 1, _dragRow);
+                    _entries.RemoveAt(from); _entries.Insert(from - 1, e);
+                }
             }
         };
         row.MouseLeftButtonUp += (_, ev) =>

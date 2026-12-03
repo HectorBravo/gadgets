@@ -127,15 +127,20 @@ public sealed class Sampler
     }
 
     /// <summary>
-    /// Read/write bytes/s for a drive. Volume IOCTL FIRST (r7 drives-c): it is the only
-    /// counter that separates partitions sharing one physical disk (C/D/E on the same SSD
-    /// otherwise report identical physical numbers) and it matches per-volume traffic once
-    /// the BYTE fields are read at the right offsets. Physical-disk is the fallback, then
-    /// OS perf counters. NOTE: Explorer's copy speed is largely the RAM cache; these are
-    /// the volume's actual byte counters (Task Manager's disk numbers track these).
+    /// Read/write bytes/s for a drive. PRIMARY = the "LogicalDisk" performance counters
+    /// (Disk Read/Write Bytes/sec) — the SAME source Explorer and Task Manager use, and the
+    /// only one that reflects cached transfers. PROVEN by probe (copying a real 1.3 GB/s file
+    /// to C:\): LogicalDisk showed read ~1.6-2.4 GB/s / write ~1.6-1.9 GB/s, while the volume
+    /// IOCTL reported only ~12-534 MB/s read and ~0 write (it counts cache misses, not the
+    /// copy). IOCTL volume → physical → then kept ONLY as fallbacks if the counter category
+    /// is unavailable. (Drives b, r8.)
     /// </summary>
     private (double read, double write) Counters(string driveColon, DateTime now)
     {
+        var (lOk, lr, lw) = LogicalRate(driveColon);
+        if (lOk) return (lr, lw);
+
+        // fallback: volume IOCTL, then physical IOCTL (both under-report cached copies)
         var (ok, r, w) = VolumeCounters(driveColon);
         if (!ok) (ok, r, w) = PhysicalCounters(driveColon);
 
@@ -156,8 +161,43 @@ public sealed class Sampler
             return (0, 0);
         }
 
-        // last resort: OS perf counters (slower; only when IOCTLs are blocked)
-        return PerfCounterRate(driveColon, now);
+        return (0, 0);
+    }
+
+    // ── PRIMARY rate source: LogicalDisk perf counters (Task Manager's numbers) ──
+    private readonly Dictionary<string, (PerformanceCounter read, PerformanceCounter write, bool primed)> _perf = new();
+
+    private (bool ok, double read, double write) LogicalRate(string driveColon)
+    {
+        try
+        {
+            if (!_perf.TryGetValue(driveColon, out var e))
+            {
+                string inst = driveColon.TrimEnd('\\').ToUpperInvariant();   // "C:"
+                var names = new PerformanceCounterCategory("LogicalDisk").GetInstanceNames();
+                string? m = names.FirstOrDefault(n => n.Equals(inst, StringComparison.OrdinalIgnoreCase))
+                         ?? names.FirstOrDefault(n => n.TrimEnd('\\').Equals(inst, StringComparison.OrdinalIgnoreCase));
+                if (m == null) return (false, 0, 0);
+
+                e = (
+                    new PerformanceCounter("LogicalDisk", "Disk Read Bytes/sec", m, readOnly: true),
+                    new PerformanceCounter("LogicalDisk", "Disk Write Bytes/sec", m, readOnly: true),
+                    primed: false);
+                _perf[driveColon] = e;
+            }
+
+            if (!e.primed)
+            {
+                e.read.NextValue(); e.write.NextValue();   // first read primes the sample base
+                _perf[driveColon] = (e.read, e.write, true);
+                return (true, 0, 0);
+            }
+
+            double r = Math.Max(0, e.read.NextValue());
+            double w = Math.Max(0, e.write.NextValue());
+            return (true, r, w);
+        }
+        catch { return (false, 0, 0); }
     }
 
     /// <summary>
@@ -216,38 +256,6 @@ public sealed class Sampler
             finally { Marshal.FreeHGlobal(buf); }
         }
         finally { CloseHandle(h); }
-    }
-
-    // ── fallback: LogicalDisk perf counters (cached instances; rarely needed) ──
-    private readonly Dictionary<string, (PerformanceCounter read, PerformanceCounter write)> _perfCounters = new();
-
-    private (double read, double write) PerfCounterRate(string driveColon, DateTime now)
-    {
-        try
-        {
-            if (!_perfCounters.TryGetValue(driveColon, out var pcs))
-            {
-                string inst = driveColon.Replace(":", "").ToUpperInvariant() + ":";
-                var cat = new PerformanceCounterCategory("LogicalDisk");
-                string[] names = cat.GetInstanceNames();
-                string? match = names.FirstOrDefault(n => n.Equals(inst, StringComparison.OrdinalIgnoreCase))
-                             ?? names.FirstOrDefault(n => n.TrimEnd('\\').Equals(driveColon, StringComparison.OrdinalIgnoreCase));
-                if (match == null) return (0, 0);
-
-                pcs = (
-                    new PerformanceCounter("LogicalDisk", "Disk Read Bytes/sec", match, readOnly: false),
-                    new PerformanceCounter("LogicalDisk", "Disk Write Bytes/sec", match, readOnly: false));
-                _perfCounters[driveColon] = pcs;
-                pcs.read.NextValue();          // first read primes the counter
-                pcs.write.NextValue();
-                return (0, 0);
-            }
-
-            double r = Math.Max(0, pcs.read.NextValue());
-            double w = Math.Max(0, pcs.write.NextValue());
-            return (r, w);
-        }
-        catch { return (0, 0); }
     }
 
     // ── volume → physical disk mapping via storage enums ──────────────────────

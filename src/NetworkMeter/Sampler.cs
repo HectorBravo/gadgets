@@ -10,7 +10,8 @@ public record IfSample(
     bool Up,                              // link state (r6f: "Down" must appear live)
     string? Description,                  // adapter driver name, 2nd line (r6c)
     string? Ipv4, bool Private,           // internal address + network scope (r6e)
-    string? WifiSsid);                    // connected Wi-Fi SSID (r6d; rate = SpeedBps)
+    string? WifiSsid,                     // connected Wi-Fi SSID (r6d; rate = SpeedBps)
+    string? WifiBand);                    // "2.4GHz"/"5GHz"/"6GHz" (r8-d)
 
 /// <summary>
 /// Network sampler: per-interface rx/tx bytes/s (from the OS interface statistics — no
@@ -31,10 +32,7 @@ public sealed class Sampler
     /// <summary>Per-interface rx/tx history rings (graph per interface).</summary>
     private readonly Dictionary<string, (Ring rx, Ring tx)> _ifHist = new();
 
-    // Wi-Fi SSID: queried every ~5 s (cheap API; the poll is also the "switched
-    // networks" update path — the SSID changes with the connection, r6d)
-    private string? _ssid;
-    private DateTime _ssidAt = DateTime.MinValue;
+    // Wi-Fi SSID + band are fetched per interface GUID via AdapterInfo.WifiInfos() (r9)
 
     public (Ring rx, Ring tx) HistFor(string id)
     {
@@ -54,7 +52,6 @@ public sealed class Sampler
 
         AdapterInfo.RefreshDescriptionsAsync();
 
-        bool anyWifi = false;
         try
         {
             foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
@@ -94,7 +91,27 @@ public sealed class Sampler
                 }
                 catch { }
 
-                if (ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211) anyWifi = true;
+                bool wireless = ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211;
+
+                // Wi-Fi SSID/band are per-interface (r9): the wlan GUID usually equals the
+                // BCL adapter Id; only the interface actually connected to a network has a
+                // profile — disconnected virtual adapters enumerate with none.
+                string? wifiSsid = null, wifiBand = null;
+                if (wireless && up)
+                {
+                    var infos = AdapterInfo.WifiInfos();
+                    if (Guid.TryParse(ni.Id, out var g) && infos.TryGetValue(g, out var inf))
+                    {
+                        wifiSsid = inf.Ssid;
+                        wifiBand = inf.Band;
+                    }
+                    else if (!infos.ContainsKey(Guid.Empty))
+                    {
+                        // non-GUID Id format (rare): fall back to the single connected entry
+                        foreach (var (_, v) in infos)
+                            if (!string.IsNullOrEmpty(v.Ssid)) { wifiSsid = v.Ssid; wifiBand = v.Band; break; }
+                    }
+                }
 
                 var h = HistFor(ni.Id);
                 h.rx.Add(rxRate);
@@ -103,7 +120,7 @@ public sealed class Sampler
                 list.Add(new IfSample(
                     ni.Id, ni.Name, up ? ni.Speed : 0, rxRate, txRate, up,
                     AdapterInfo.DescriptionFor(ni.Name), ip, priv,
-                    ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 ? _ssid : null));
+                    wifiSsid, wifiBand));
             }
 
             // drop histories of interfaces no longer selected (bounded memory — #21)
@@ -114,12 +131,6 @@ public sealed class Sampler
         {
             // enumeration hiccup — drop the stale prev entries so the next tick re-baselines
             _prev.Clear();
-        }
-
-        if (anyWifi && now - _ssidAt > TimeSpan.FromSeconds(5))
-        {
-            _ssidAt = now;
-            _ssid = AdapterInfo.ConnectedSsid();
         }
 
         RxHist.Add(sumRx);
