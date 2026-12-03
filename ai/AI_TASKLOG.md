@@ -5,6 +5,7 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 | 03-12-2026 04:10:00 | [T11: Round 8+9 — drives rates VERIFIED with live 10 GB copy (LogicalDisk-first), TickList drag oscillation fix, Wi-Fi per-GUID SSID/band, interface names left+fit-only font, IP dash when down, neutral scope, aggregated right-aligned, ext-IP blink, bin published](#task-t11-round-89--drives-rates-verified-with-live-10-gb-copy-logicaldisk-first-ticklist-drag-oscillation-fix-wi-fi-per-guid-ssidband-interface-names-leftfit-only-font-ip-dash-when-down-neutral-scope-aggregated-right-aligned-ext-ip-blink-bin-published) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 11/11 | 70m | none |
+| 03-12-2026 05:35:00 | [T12: Round 10 - update-line blink, network reorder persists, wifi channel, transient-iface memory](#task-t12-round-10--update-line-blink-network-reorder-persists-wifi-channel-transient-iface-memory) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 7/7 | 15m | none |
 | 03-12-2026 03:53:51 | [T10: Round 7 — menu PopupAnimation via ContextMenu template, snap rect-republish, update on startup+30min, ⟳ left, CPU name Viewbox, drives icons+byte offsets 16/24+volume-first, network names/IP-link/rate rows/Gbps/ExtIP hover, TickList adjacent-step drag](#task-t10-round-7--menu-popupanimation-via-contextmenu-template-snap-rect-republish-update-on-startup30min--left-cpu-name-viewbox-drives-iconsbyte-offsets-1624volume-first-network-namesip-linkrate-rsgbgpsextip-hover-ticklist-adjacent-step-drag) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 13/13 | 25m | none |
 | 03-12-2026 02:33:00 | [T9: Round 6 — instant menu (popup anim), snap proximity, drag-by-text fix, footer build line + manual update, CPU P/H colors + sockets + compact, drives one-line agg + byte-offset fix, network descriptions/WiFi/IP/down/ExtIP](#task-t9-round-6--instant-menu-popup-anim-snap-proximity-drag-by-text-fix-footer-build-line--manual-update-cpu-ph-colors--sockets--compact-drives-one-line-agg--byte-offset-fix-network-descriptionswifidownextip) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 17/17 | 55m | none |
 | 03-12-2026 00:42:48 | [T8: Round 5 — per-monitor snap, hover legend, drag-by-text, instant menu, CPU temps/sockets, network one-liners](#task-t8-round-5--per-monitor-snap-hover-legend-drag-by-text-instant-menu-cpu-tempssockets-network-one-liners) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 15/15 | 20m | none |
@@ -14,12 +15,54 @@
 
 ---
 
+## Task T12: Round 10 - update-line blink, network reorder persists, wifi channel, transient-iface memory
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> (all code done + render-verified; awaiting user desktop test)
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 03-12-2026 05:35:00
+- **Last Updated**: 03-12-2026 05:41:00
+- **Time Spent**: 15m
+- **Branch**: [`feat/ai-round-5-feedback`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-5-feedback)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - Update footer line now BLINKS while an update is pending (UpdateFlasher wired to _updateLine, pauses while hovered).
+  - Network interface reorder: options saves ids+names in display order; Sampler honors the saved order (regression was a rebuild that resorted by link state); verified by rendering with a hand-reordered config (Wi-Fi first).
+  - Wi-Fi line: redundant speed replaced by channel (opcode 8): "Wi-Fi: destr0_5G - ch 36" + 5GHz right-aligned; blink-on-change rule applied to these values.
+  - Transient interfaces (WireGuard): absent-but-selected are kept (grayed with "(absent)" in options, hidden in gadget) and re-appear automatically when back; adapter description also cached from registry so the name survives disappear/reappear.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (03-12-2026 05:35:00) Round 10 request + "Speeds are finally fixed and drag and drop works well" (r9 accepted).
+- (03-12-2026 05:35:00) "continue, my computer crashed" - resumed; config restore verified complete (no WG-TEST residue, no .testbak).
+
+### Subtasks / Plan
+
+- [x] Subtask 1 - blink update line (UpdateFlasher on _updateLine)
+- [x] Subtask 2 - reorder persists: options save order + sampler honor saved order
+- [x] Subtask 3 - wifi channel instead of redundant speed + blink values
+- [x] Subtask 4 - transient ifaces: gray+checked in options when absent, hidden in gadget, reappear when back; description cache
+- [x] Subtask 5 - render verification (gadget honors saved order; WG-TEST-absent grayed; cleanup of test config)
+- [x] Subtask 6 - tasklog + code commit + push
+- [x] Subtask 7 - publish framework-dependent exes to bin + smoke test
+
+### Full Context Notes for AI Agents
+
+Files: src/GadgetCore/UpdateFlasher.cs (blinks a TextBlock; wired in GadgetWindow.cs ctor ~line 135 to _updateLine), src/GadgetCore/TickList.cs (manual press-drag reorder; OLE DoDragDrop unusable on layered windows - see r6c), src/NetworkMeter/Sampler.cs (kept-absent logic ~line 66: selected id not present now -> keep entry as absent-marker, MainWindow skips rendering it; OptionsWindow grays + keeps checked with suffix " (absent)"), src/NetworkMeter/AdapterInfo.cs (WlanOpcodeCurrentChannelNumber=8; WifiInfos keyed by adapter GUID incl. registry-cached descriptions), src/NetworkMeter/MainWindow.cs (wifi header line = ssid + channel, band right-aligned; blink via value-change helper). Config: %APPDATA%\NetworkMeter\config.json - Interfaces list order IS the display order. Render harness pattern: c:\temp\ai_artifacts\*\vis.csproj instantiates windows off-screen + RenderTargetBitmap.
+
+
 ## Task T11: Round 8+9 — drives rates VERIFIED with live 10 GB copy (LogicalDisk-first), TickList drag oscillation fix, Wi-Fi per-GUID SSID/band, interface names left+fit-only font, IP dash when down, neutral scope, aggregated right-aligned, ext-IP blink, bin published
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> (all code done; 5 projects build 0 errors; drives rates **proved against a real 10 GB copy**; render-harness verified; smoke-tested; `bin\` republished framework-dependent; **awaiting user desktop test**)
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> (all code done; 5 projects build 0 errors; drives rates **proved against a real 10 GB copy**; render-harness verified; smoke-tested; `bin\` republished framework-dependent; **awaiting user desktop test**)
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 03-12-2026 04:10:00
-- **Last Updated**: 03-12-2026 05:08:00
+- **Last Updated**: 03-12-2026 05:41:00
 - **Time Spent**: 70m
 - **Branch**: [`feat/ai-round-5-feedback`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-5-feedback)
 - **Commit(s)**: [692bbfa](https://github.com/HectorBravo/gadgets/commit/692bbfa) (log) + [0b26284](https://github.com/HectorBravo/gadgets/commit/0b26284) (code)
