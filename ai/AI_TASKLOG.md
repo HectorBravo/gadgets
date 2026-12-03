@@ -24,7 +24,7 @@
 - **Last Updated**: 03-12-2026 06:06:17
 - **Time Spent**: 20m
 - **Branch**: [`feat/ai-round-5-feedback`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-5-feedback)
-- **Commit(s)**: pending
+- **Commit(s)**: [4a0c892](https://github.com/HectorBravo/gadgets/commit/4a0c892) (log) + [042a745](https://github.com/HectorBravo/gadgets/commit/042a745) (code)
 - **Blockers**: none
 - **Findings & Notes**:
   - **drives-a (icons left-aligned)**: `MainWindow.MakeRateCell` added the ▲/▼ TextBlock to the DockPanel WITHOUT `DockPanel.SetDock(icon, Dock.Right)` → the icon defaulted to `Dock.Left` and floated to the far edge, leaving a gap to its number. Set icon dock = Right (and `HorizontalAlignment.Right` on the panel) → icon hugs value, group right-aligned, matches the network ▲▼. Render-verified (drives.png).
@@ -48,7 +48,7 @@ None yet.
 - [x] Subtask 3 - OptionsWindow: periodic live-refresh preserving order/checks (b + c)
 - [x] Subtask 4 - TickList.IsBusy guard so refresh never interrupts a drag
 - [x] Subtask 5 - build all (0 errors) + render verify (bestia 2nd line, drives icons) + smoke test + bin republished (framework-dependent)
-- [ ] Subtask 6 - tasklog + code commit + push (in progress)
+- [x] Subtask 6 - tasklog + code commit + push (042a745 pushed to feat/ai-round-5-feedback)
 
 ### Full Context Notes for AI Agents
 
