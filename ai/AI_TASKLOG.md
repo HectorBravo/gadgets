@@ -4,7 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
-| 03-12-2026 04:10:00 | [T11: Round 8+9 — drives rates VERIFIED with live 10 GB copy (LogicalDisk-first), TickList drag oscillation fix, Wi-Fi per-GUID SSID/band, interface names left+fit-only font, IP dash when down, neutral scope, aggregated right-aligned, ext-IP blink, bin published](#task-t11-round-89--drives-rates-verified-with-live-10-gb-copy-logicaldisk-first-ticklist-drag-oscillation-fix-wi-fi-per-guid-ssidband-interface-names-leftfit-only-font-ip-dash-when-down-neutral-scope-aggregated-right-aligned-ext-ip-blink-bin-published) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 10/10 | 48m | none |
+| 03-12-2026 04:10:00 | [T11: Round 8+9 — drives rates VERIFIED with live 10 GB copy (LogicalDisk-first), TickList drag oscillation fix, Wi-Fi per-GUID SSID/band, interface names left+fit-only font, IP dash when down, neutral scope, aggregated right-aligned, ext-IP blink, bin published](#task-t11-round-89--drives-rates-verified-with-live-10-gb-copy-logicaldisk-first-ticklist-drag-oscillation-fix-wi-fi-per-guid-ssidband-interface-names-leftfit-only-font-ip-dash-when-down-neutral-scope-aggregated-right-aligned-ext-ip-blink-bin-published) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 11/11 | 70m | none |
 | 03-12-2026 03:53:51 | [T10: Round 7 — menu PopupAnimation via ContextMenu template, snap rect-republish, update on startup+30min, ⟳ left, CPU name Viewbox, drives icons+byte offsets 16/24+volume-first, network names/IP-link/rate rows/Gbps/ExtIP hover, TickList adjacent-step drag](#task-t10-round-7--menu-popupanimation-via-contextmenu-template-snap-rect-republish-update-on-startup30min--left-cpu-name-viewbox-drives-iconsbyte-offsets-1624volume-first-network-namesip-linkrate-rsgbgpsextip-hover-ticklist-adjacent-step-drag) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 13/13 | 25m | none |
 | 03-12-2026 02:33:00 | [T9: Round 6 — instant menu (popup anim), snap proximity, drag-by-text fix, footer build line + manual update, CPU P/H colors + sockets + compact, drives one-line agg + byte-offset fix, network descriptions/WiFi/IP/down/ExtIP](#task-t9-round-6--instant-menu-popup-anim-snap-proximity-drag-by-text-fix-footer-build-line--manual-update-cpu-ph-colors--sockets--compact-drives-one-line-agg--byte-offset-fix-network-descriptionswifidownextip) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 17/17 | 55m | none |
 | 03-12-2026 00:42:48 | [T8: Round 5 — per-monitor snap, hover legend, drag-by-text, instant menu, CPU temps/sockets, network one-liners](#task-t8-round-5--per-monitor-snap-hover-legend-drag-by-text-instant-menu-cpu-tempssockets-network-one-liners) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 15/15 | 20m | none |
@@ -19,8 +19,8 @@
 - **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> (all code done; 5 projects build 0 errors; drives rates **proved against a real 10 GB copy**; render-harness verified; smoke-tested; `bin\` republished framework-dependent; **awaiting user desktop test**)
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 03-12-2026 04:10:00
-- **Last Updated**: 03-12-2026 04:58:00
-- **Time Spent**: 48m
+- **Last Updated**: 03-12-2026 05:08:00
+- **Time Spent**: 70m
 - **Branch**: [`feat/ai-round-5-feedback`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-5-feedback)
 - **Commit(s)**: [692bbfa](https://github.com/HectorBravo/gadgets/commit/692bbfa) (log) + [0b26284](https://github.com/HectorBravo/gadgets/commit/0b26284) (code)
 - **Blockers**: none
@@ -31,6 +31,7 @@
   - **Interface name font**: Viewbox DownOnly keeps Theme.Body, shrinks only if it doesn't fit; centering was the inner TextBlock → explicit Left alignment fixed.
   - **IP dash when down**, neutral `—` scope with no address, **aggregated right-aligned**, 5-s **blink** on link up/down, speed change, internal/external IP change (`Core/Blinker.cs`).
   - **Ext IP click**: line rebuilt every second → Hyperlink mid-recreate swallowed clicks; now rebuilt only on value change.
+  - **Single-file crash r9 (user report: gadgets close ~5 s after launching from bin\\)**: `UpdateService.BuildStamp` used `Assembly.GetExecutingAssembly().Location` — EMPTY in single-file publishes → `new FileInfo("")` throws `ArgumentException: The path is empty` on the 5-s footer DispatcherTimer → `0xE0434352` unhandled crash (event log .NET 1026). Fixed: new `UpdateService.AppExePath` (ProcessPath → Assembly.Location → MainModule → BaseDirectory), `AppDir`, `BuildStamp` never throws (MinValue → footer shows "build ?"), swap-script uses `AppDir`, and `GadgetApplication` now marks `DispatcherUnhandledException` handled app-wide as a safety net. Verified: all four bin exes alive 25 s (old death ~5-6 s).
   - `bin\` republished framework-dependent single-file (0.31–0.62 MB) per user preference.
 
 ### User Confirmations
@@ -59,6 +60,7 @@
 - [x] S8 — Aggregated right-aligned; ext-IP change blink; rebuild-on-change only
 - [x] S9 — Build 5 projects (0 errors) + render harness PNGs + 7 s smoke (own PIDs killed)
 - [x] S10 — Publish framework-dependent single-file exes to `bin\` (0.31–0.62 MB)
+- [x] S11 — HOTFIX single-file 5-s crash (empty Assembly.Location → FileInfo("") throw on footer timer): safe AppExePath/AppDir/BuildStamp + app-wide DispatcherUnhandledException net; verified 25 s alive ×4
 
 ### Full Context Notes for AI Agents
 
