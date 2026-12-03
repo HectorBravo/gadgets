@@ -17,6 +17,7 @@ public class MainWindow : GadgetWindow<NetSettings>
     private readonly TextBlock _title = new();
     private readonly Grid _extGrid = new();             // ⟳ + Ext IP line (r5f)
     private readonly TextBlock _extIpLine = new();
+    private string? _prevExtShown;                      // change-detect for the blink (r8-e)
     private readonly TextBlock _totalUpVal = new();
     private readonly TextBlock _totalDownVal = new();
     private readonly StackPanel _ifRows = new();
@@ -64,7 +65,12 @@ public class MainWindow : GadgetWindow<NetSettings>
         //    interfaces, so the header belongs to its graph) ──
         var aggrHdr = new TextBlock { Text = "Aggregated", Foreground = Theme.White, FontSize = Theme.Body, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 4, 0, 0) };
 
-        var totalsRow = new TextBlock { FontSize = Theme.Body, Margin = new Thickness(0, 1, 0, 1) };
+        var totalsRow = new TextBlock
+        {
+            FontSize = Theme.Body,
+            Margin = new Thickness(0, 1, 0, 1),
+            HorizontalAlignment = HorizontalAlignment.Right,   // aggregated rates right-aligned (r8 net-c)
+        };
         totalsRow.Inlines.Add(new Run("\u25B2 ") { Foreground = Theme.Green });
         _totalUpVal.Foreground = Theme.Green;
         totalsRow.Inlines.Add(_totalUpVal);
@@ -159,35 +165,45 @@ public class MainWindow : GadgetWindow<NetSettings>
         _lastTick = _sampler.Tick;
 
         // external IP line before the interfaces (#N5): label white, value light blue,
-        // the IP itself opens https://myip.com in the default browser (r5f)
+        // the IP itself opens https://myip.com in the default browser (r5f);
+        // blinks 5 s whenever the address changes, including "—" → address (r8-e).
+        // The line is rebuilt ONLY when the displayed value changes — rebuilding every
+        // second would keep the Hyperlink mid-recreate and break clicks (r7g second cause).
         if (Cfg.Data.ShowExtIP)
         {
             _extIp.Refresh();                       // fire-and-forget; Display shows "…" until ready
             _extGrid.Visibility = Visibility.Visible;
-            _extIpLine.Inlines.Clear();
-            _extIpLine.Inlines.Add(new Run("External IP: ") { Foreground = Theme.White });
-            var ipRun = new Run(_extIp.Display);
-            var link = new Hyperlink(ipRun)
+            string shown = _extIp.Display;
+            if (!string.Equals(shown, _prevExtShown, StringComparison.Ordinal))
             {
-                NavigateUri = new System.Uri("https://myip.com"),   // REQUIRED: without it
-                // RequestNavigate never fires and the link renders disabled (r6g root cause)
-                Foreground = Theme.Blue,
-                TextDecorations = null,
-                ToolTip = "Click to open myip.com in the browser",   // hover hint (r7 net-c)
-            };
-            link.RequestNavigate += (_, ev) =>
-            {
-                try
+                if (_prevExtShown != null) Blinker.Flash(_extIpLine);
+                _prevExtShown = shown;
+
+                _extIpLine.Inlines.Clear();
+                _extIpLine.Inlines.Add(new Run("External IP: ") { Foreground = Theme.White });
+                var ipRun = new Run(shown);
+                var link = new Hyperlink(ipRun)
                 {
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                    { FileName = "https://myip.com", UseShellExecute = true });
-                }
-                catch { /* no browser? */ }
-                ev.Handled = true;
-            };
-            _extIpLine.Inlines.Add(link);
+                    NavigateUri = new System.Uri("https://myip.com"),   // REQUIRED: without it
+                    // RequestNavigate never fires and the link renders disabled (r6g root cause)
+                    Foreground = Theme.Blue,
+                    TextDecorations = null,
+                    ToolTip = "Click to open myip.com in the browser",   // hover hint (r7 net-c)
+                };
+                link.RequestNavigate += (_, ev) =>
+                {
+                    try
+                    {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                        { FileName = "https://myip.com", UseShellExecute = true });
+                    }
+                    catch { /* no browser? */ }
+                    ev.Handled = true;
+                };
+                _extIpLine.Inlines.Add(link);
+            }
         }
-        else _extGrid.Visibility = Visibility.Collapsed;
+        else { _extGrid.Visibility = Visibility.Collapsed; _prevExtShown = null; }
 
         // rebuild interface blocks only when the set changed (#21)
         string key = string.Join(",", samples.Select(s => s.Id));
@@ -259,8 +275,12 @@ public class MainWindow : GadgetWindow<NetSettings>
         public StackPanel Root { get; } = new() { Margin = new Thickness(0, 2, 0, 3) };
 
         private readonly TextBlock _nameLine = new();       // connection name (bold white)
+        private readonly Viewbox _nameBox = new()           // shrinks the name only if it can't fit (r8 net-a)
+        { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly };
         private readonly TextBlock _descLine = new();       // adapter description (muted, non bold)
-        private readonly TextBlock _wifiLine = new();       // Wi-Fi: SSID · link Mbit/s
+        private readonly TextBlock _wifiLine = new();       // Wi-Fi: SSID · Mbit/s (left)
+        private readonly TextBlock _wifiBand = new();       // 2.4GHz/5GHz/6GHz (right, value only — r8-d)
+        private readonly Grid _wifiGrid = new();            // left SSID part | right band
         private readonly TextBlock _ipAddr = new();         // "IP: x.x.x.x" left   (row 1)
         private readonly TextBlock _linkVal = new();        // "Link: 100Gbps" right (row 1)
         private readonly TextBlock _scope = new();          // Private/Public left   (row 2)
@@ -272,6 +292,12 @@ public class MainWindow : GadgetWindow<NetSettings>
             LegendFormat = v => Fmt.Rate(v),
         };
 
+        // change detection for the 5-second blink (r8-e)
+        private bool _seen;
+        private bool _prevUp;
+        private long _prevSpeed;
+        private string? _prevIp;
+
         public void Update(IfSample s, RateUnit unit, double[] txSeries, double[] rxSeries, int capSeconds, double graphHeight, double? sharedMax)
         {
             // connection name (bold white) + adapter description below (muted, non bold) (#20, r6c)
@@ -279,10 +305,10 @@ public class MainWindow : GadgetWindow<NetSettings>
             _descLine.Visibility = string.IsNullOrEmpty(s.Description) ? Visibility.Collapsed : Visibility.Visible;
             _descLine.Text = s.Description ?? "";
 
-            // row 1 LEFT: IP ("IP:" label white + value blue) — "IP:" text added r7 net-b
+            // row 1 LEFT: IP ("IP:" label white + value blue); "---" when the link is down (r8 net-b)
             _ipAddr.Inlines.Clear();
             _ipAddr.Inlines.Add(new Run("IP: ") { Foreground = Theme.White });
-            _ipAddr.Inlines.Add(new Run(string.IsNullOrEmpty(s.Ipv4) ? "\u2014" : s.Ipv4!) { Foreground = Theme.Blue });
+            _ipAddr.Inlines.Add(new Run(s.Up && !string.IsNullOrEmpty(s.Ipv4) ? s.Ipv4! : "\u2014") { Foreground = Theme.Blue });
 
             // row 1 RIGHT: link speed — "Down" in red the moment the cable goes away (r6f);
             // full units ("100Gbps") now instead of the compact "100G" (r7 net-b)
@@ -293,11 +319,10 @@ public class MainWindow : GadgetWindow<NetSettings>
             else
                 _linkVal.Inlines.Add(new Run(s.SpeedBps <= 0 ? "\u2014" : Fmt.LinkSpeed(s.SpeedBps)) { Foreground = Theme.Blue });
 
-            // Wi-Fi line (r6d): SSID + negotiated link speed (adapter Speed is the Wi-Fi
-            // rate; the frequency field is pending user confirmation — round-6 notes)
+            // Wi-Fi line (left) + band (right, value only, r8-d). SSID part includes Mbit/s.
             if (!string.IsNullOrEmpty(s.WifiSsid))
             {
-                _wifiLine.Visibility = Visibility.Visible;
+                _wifiGrid.Visibility = Visibility.Visible;
                 _wifiLine.Inlines.Clear();
                 _wifiLine.Inlines.Add(new Run("Wi-Fi: ") { Foreground = Theme.White });
                 _wifiLine.Inlines.Add(new Run(s.WifiSsid!) { Foreground = Theme.Blue });
@@ -306,12 +331,14 @@ public class MainWindow : GadgetWindow<NetSettings>
                     _wifiLine.Inlines.Add(new Run(" \u00B7 ") { Foreground = Theme.White });
                     _wifiLine.Inlines.Add(new Run($"{s.SpeedBps / 1_000_000.0:0} Mbit/s") { Foreground = Theme.Blue });
                 }
+                _wifiBand.Text = s.WifiBand ?? "";
             }
-            else _wifiLine.Visibility = Visibility.Collapsed;
+            else _wifiGrid.Visibility = Visibility.Collapsed;
 
-            // row 2: private/public LEFT, ▲ up (green) ▼ down (yellow) RIGHT (r7 net-b)
-            _scope.Text = s.Private ? "Private" : "Public";
-            _scope.Foreground = s.Private ? Theme.Green : Theme.Yellow;
+            // row 2: private/public LEFT, ▲ up (green) ▼ down (yellow) RIGHT (r7 net-b);
+            // no address ⇒ neutral dash (r9: disconnected adapters must not claim a scope)
+            if (string.IsNullOrEmpty(s.Ipv4)) { _scope.Text = "\u2014"; _scope.Foreground = Theme.Muted; }
+            else { _scope.Text = s.Private ? "Private" : "Public"; _scope.Foreground = s.Private ? Theme.Green : Theme.Yellow; }
 
             _ratesLine.Inlines.Clear();
             _ratesLine.Inlines.Add(new Run("\u25B2 ") { Foreground = Theme.Green });
@@ -328,6 +355,15 @@ public class MainWindow : GadgetWindow<NetSettings>
                 new("up", txSeries, Theme.Hex("#bfffb2")),
                 new("down", rxSeries, Theme.Hex("#ffe14d")),
             });
+
+            // blink 5 s on link up/down, link-speed change, or address appearing/changing (r8-e)
+            string? ipNow = s.Up ? s.Ipv4 : null;      // "down" ⇒ treated as null ("—") so going down/up blinks
+            if (_seen)
+            {
+                if (s.Up != _prevUp || s.SpeedBps != _prevSpeed) Blinker.Flash(_linkVal);
+                if (!string.Equals(ipNow, _prevIp, StringComparison.Ordinal)) Blinker.Flash(_ipAddr);
+            }
+            _seen = true; _prevUp = s.Up; _prevSpeed = s.SpeedBps; _prevIp = ipNow;
         }
 
         public IfBlock()
@@ -336,17 +372,33 @@ public class MainWindow : GadgetWindow<NetSettings>
             // connection name rendered black-on-dark and looked "removed" (r7 net-a)
             _nameLine.Foreground = Theme.White;
             _nameLine.FontSize = Theme.Body;
-            Root.Children.Add(_nameLine);
+            _nameLine.TextWrapping = TextWrapping.NoWrap;
+            _nameLine.HorizontalAlignment = HorizontalAlignment.Left;   // explicit — an implicit
+            _nameLine.TextAlignment = TextAlignment.Left;               // style kept centering (r9)
+            // keep the normal font size; shrink ONLY if the name doesn't fit the width (r8 net-a).
+            // Left-aligned: the Viewbox fills the row, and its default centering looked wrong (r9)
+            _nameBox.Child = _nameLine;
+            _nameBox.HorizontalAlignment = HorizontalAlignment.Left;
+            Root.Children.Add(_nameBox);
 
             _descLine.FontSize = 11;
             _descLine.Foreground = Theme.Muted;
             _descLine.TextTrimming = TextTrimming.CharacterEllipsis;
             Root.Children.Add(_descLine);
 
+            // Wi-Fi line (r6d) with the band right-aligned, value only (r8-d) — the grid is
+            // what gets added to the tree; forgetting that made the whole Wi-Fi line invisible (r8)
             _wifiLine.Foreground = Theme.White;
             _wifiLine.FontSize = Theme.Body;
-            _wifiLine.Margin = new Thickness(0, 1, 0, 0);
-            Root.Children.Add(_wifiLine);
+            _wifiBand.FontSize = Theme.Body;
+            _wifiBand.Foreground = Theme.Blue;
+            _wifiBand.HorizontalAlignment = HorizontalAlignment.Right;
+            _wifiGrid.ColumnDefinitions.Add(new ColumnDefinition());
+            _wifiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(_wifiLine, 0); _wifiGrid.Children.Add(_wifiLine);
+            Grid.SetColumn(_wifiBand, 1); _wifiGrid.Children.Add(_wifiBand);
+            _wifiGrid.Margin = new Thickness(0, 1, 0, 0);
+            Root.Children.Add(_wifiGrid);
 
             // row 1: IP left, link right (r7 net-b)
             var row1 = new Grid { Margin = new Thickness(0, 1, 0, 0) };

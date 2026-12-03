@@ -75,54 +75,121 @@ public static class AdapterInfo
     [DllImport("wlanapi.dll")]
     private static extern void WlanFreeMemory(IntPtr pMemory);
 
-    private const int WlanOpcodeCurrentConnection = 7;   // documented constant
+    private const int WlanOpcodeCurrentConnection = 7;      // wlan_intf_opcode_current_connection
+    private const int WlanOpcodeCurrentChannelNumber = 8;   // wlan_intf_opcode_channel_number (r9: 9 was wrong → band null)
 
-    /// <summary>Returns the SSID (profile name) of the connected Wi-Fi interface, or null.</summary>
-    public static string? ConnectedSsid()
+    // WLAN_CONNECTION_ATTRIBUTES layout (r9 raw dump): the profile name is a null-terminated
+    // WCHAR string at offset 8; opcode 8 carries the current channel number.
+    private const int ConnAttrProfileNameOffset = 8;
+
+    /// <summary>
+    /// Wi-Fi info per wlan interface GUID (r9): only the interface ACTUALLY connected to a
+    /// network carries a profile name — the previous single-value approach stamped the
+    /// physical adapter's SSID onto disconnected virtual adapters too. Refreshed every ~5 s
+    /// (also the "switched networks" update path). SSID null + band null = wireless but not
+    /// connected (virtual/Mobile Hotspot adapters enumerate with an empty profile).
+    /// </summary>
+    private static Dictionary<Guid, (string? Ssid, string? Band)> _wifiByGuid = new();
+    private static DateTime _wifiAt = DateTime.MinValue;
+
+    public static Dictionary<Guid, (string? Ssid, string? Band)> WifiInfos()
     {
+        if (DateTime.Now - _wifiAt < TimeSpan.FromSeconds(5)) return _wifiByGuid;
+        _wifiAt = DateTime.Now;
+
+        var map = new Dictionary<Guid, (string? Ssid, string? Band)>();
         try
         {
-            if (WlanOpenHandle(2, IntPtr.Zero, out _, out var h) != 0) return null;
-            try
+            if (WlanOpenHandle(2, IntPtr.Zero, out _, out var h) == 0)
             {
-                if (WlanEnumInterfaces(h, IntPtr.Zero, out var list) != 0) return null;
                 try
                 {
-                    int count = Marshal.ReadInt32(list);
-                    // WLAN_INTERFACE_INFO: GUID(16) + WCHAR desc[256](512) + state(4) = 532, 4-byte aligned → stride 532
-                    const int stride = 532;
-                    for (int i = 0; i < count && i < 16; i++)
+                    if (WlanEnumInterfaces(h, IntPtr.Zero, out var list) == 0)
                     {
-                        IntPtr e = list + 8 + i * stride;
-                        var guid = Marshal.PtrToStructure<Guid>(e);
-                        if (TryProfile(h, ref guid, out string? ssid) && !string.IsNullOrEmpty(ssid))
-                            return ssid;
+                        try
+                        {
+                            int count = Marshal.ReadInt32(list);
+                            const int stride = 532;
+                            for (int i = 0; i < count && i < 16; i++)
+                            {
+                                IntPtr e = list + 8 + i * stride;
+                                var guid = Marshal.PtrToStructure<Guid>(e);
+                                string? ssid = TryProfile(h, ref guid, out string? s) ? s : null;
+                                string? band = TryChannel(h, ref guid, out int ch) ? BandFor(ch) : null;
+                                map[guid] = (ssid, band);
+                            }
+                        }
+                        finally { WlanFreeMemory(list); }
                     }
-                    return null;
                 }
-                finally { WlanFreeMemory(list); }
+                finally { WlanCloseHandle(h, IntPtr.Zero); }
             }
-            finally { WlanCloseHandle(h, IntPtr.Zero); }
         }
-        catch { return null; }
+        catch { /* keep previous map */ }
+
+        if (map.Count > 0) _wifiByGuid = map;
+        return _wifiByGuid;
     }
 
-    /// <summary>Reads profileName from WLAN_CONNECTION_ATTRIBUTES (x64: length @32, WCHARs @36).</summary>
+    /// <summary>Wi-Fi band of the connected interface (legacy single-value accessor).</summary>
+    public static string? ConnectedBand()
+    {
+        foreach (var (_, v) in WifiInfos())
+            if (v.Band != null) return v.Band;
+        return null;
+    }
+
+    private static bool TryChannel(IntPtr h, ref Guid guid, out int channel)
+    {
+        channel = 0;
+        if (WlanQueryInterface(h, ref guid, WlanOpcodeCurrentChannelNumber, IntPtr.Zero,
+                out uint size, out IntPtr data, IntPtr.Zero) != 0 || size < 4)
+            return false;
+        try
+        {
+            channel = Marshal.ReadInt32(data);
+            return channel > 0;
+        }
+        finally { WlanFreeMemory(data); }
+    }
+
+    /// <summary>Channel → band. 1-14 → 2.4 GHz, 36-177 → 5 GHz, higher → 6 GHz.</summary>
+    private static string? BandFor(int ch)
+    {
+        if (ch >= 1 && ch <= 14) return "2.4GHz";
+        if (ch >= 36 && ch <= 177) return "5GHz";
+        if (ch >= 178) return "6GHz";
+        return null;
+    }
+
+    /// <summary>Returns the SSID of the first connected Wi-Fi interface (legacy accessor).</summary>
+    public static string? ConnectedSsid()
+    {
+        foreach (var (_, v) in WifiInfos())
+            if (!string.IsNullOrEmpty(v.Ssid)) return v.Ssid;
+        return null;
+    }
+
+    /// <summary>Reads profileName from WLAN_CONNECTION_ATTRIBUTES. Empirically (Win11) the
+    /// name is a plain null-terminated WCHAR string at offset 8 — the documented Length
+    /// prefix is NOT present in the WlanQueryInterface payload (r9 raw dump: opcode 7 size
+    /// 604, uni@8 = "destr0_5G").</summary>
     private static bool TryProfile(IntPtr h, ref Guid guid, out string? ssid)
     {
         ssid = null;
         if (WlanQueryInterface(h, ref guid, WlanOpcodeCurrentConnection, IntPtr.Zero,
-                out uint size, out IntPtr data, IntPtr.Zero) != 0 || size < 40)
+                out uint size, out IntPtr data, IntPtr.Zero) != 0 || size < ConnAttrProfileNameOffset + 4)
             return false;
         try
         {
-            uint state = (uint)Marshal.ReadInt32(data, 0);      // wlan_connection_state: connected = 5
-            uint nameLen = (uint)Marshal.ReadInt32(data, 32);   // WLAN_PROFILE_NAME.Length (chars)
-            if (state != 5 || nameLen == 0 || nameLen > 255) return false;
-            var chars = new char[nameLen];
-            Marshal.Copy(data + 36, chars, 0, (int)nameLen);
-            ssid = new string(chars).TrimEnd('\0');
-            return ssid.Length > 0;
+            int maxChars = (int)((size - ConnAttrProfileNameOffset) / 2);
+            if (maxChars > 256) maxChars = 256;
+            var chars = new char[maxChars];
+            Marshal.Copy(data + ConnAttrProfileNameOffset, chars, 0, maxChars);
+            int end = Array.IndexOf(chars, '\0');
+            if (end < 0) end = maxChars;
+            ssid = new string(chars, 0, end).Trim();
+            return ssid.Length > 0;   // disconnected adapters return an empty name
         }
         finally { WlanFreeMemory(data); }
     }

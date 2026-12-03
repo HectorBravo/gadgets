@@ -167,16 +167,23 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         }
     }
 
-    /// <summary>One rate cell: arrow icon at the left, the value right-aligned inside the
-    /// cell so rates line up across rows (r6c). The icon takes the value's brush — the
-    /// app-wide TextBlock style is black, so an uncolored ▲/▼ vanished on the dark panel (r7 drives-a).</summary>
+    /// <summary>One rate cell: ▲/▼ icon immediately to the LEFT of its value, both pushed to
+    /// the right edge of the cell so rates line up across rows (r6c) and the icon hugs the
+    /// number as it did before (drives-a, r8). The icon takes the value's brush.</summary>
     internal static FrameworkElement MakeRateCell(string icon, TextBlock value)
     {
-        var dp = new DockPanel { LastChildFill = true };
+        var dp = new DockPanel { LastChildFill = false };
         value.FontSize = Theme.Body;
         DockPanel.SetDock(value, Dock.Right);
-        dp.Children.Add(value);
-        dp.Children.Add(new TextBlock { Text = icon, FontSize = Theme.Body, Foreground = value.Foreground, Margin = new Thickness(0, 0, 4, 0) });
+        dp.Children.Add(value);                                   // rightmost
+        dp.Children.Add(new TextBlock
+        {
+            Text = icon,
+            FontSize = Theme.Body,
+            Foreground = value.Foreground,
+            Margin = new Thickness(0, 0, 3, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        });                                                        // docked right, just left of value
         return dp;
     }
 
