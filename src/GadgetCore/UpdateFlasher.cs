@@ -16,6 +16,10 @@ public sealed class UpdateFlasher
     private readonly SolidColorBrush _brush;
     private bool _on;
 
+    /// <summary>The animated brush — callers must assign THIS to the target's Foreground
+    /// (assigning any other brush on refresh silently stops the flash — r10a).</summary>
+    public Brush Brush => _brush;
+
     public UpdateFlasher(TextBlock target)
     {
         _target = target;

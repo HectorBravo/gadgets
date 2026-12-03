@@ -297,6 +297,9 @@ public class MainWindow : GadgetWindow<NetSettings>
         private bool _prevUp;
         private long _prevSpeed;
         private string? _prevIp;
+        private string? _prevWifiSsid;           // r10b: blink on SSID/channel/band changes
+        private int _prevWifiCh;
+        private string? _prevWifiBand;
 
         public void Update(IfSample s, RateUnit unit, double[] txSeries, double[] rxSeries, int capSeconds, double graphHeight, double? sharedMax)
         {
@@ -319,19 +322,26 @@ public class MainWindow : GadgetWindow<NetSettings>
             else
                 _linkVal.Inlines.Add(new Run(s.SpeedBps <= 0 ? "\u2014" : Fmt.LinkSpeed(s.SpeedBps)) { Foreground = Theme.Blue });
 
-            // Wi-Fi line (left) + band (right, value only, r8-d). SSID part includes Mbit/s.
+            // Wi-Fi line: SSID + CHANNEL (the link speed here was redundant with Link: — r10b),
+            // band right-aligned (r8-d). Blinks on SSID/channel/band changes (r10b).
             if (!string.IsNullOrEmpty(s.WifiSsid))
             {
                 _wifiGrid.Visibility = Visibility.Visible;
                 _wifiLine.Inlines.Clear();
                 _wifiLine.Inlines.Add(new Run("Wi-Fi: ") { Foreground = Theme.White });
                 _wifiLine.Inlines.Add(new Run(s.WifiSsid!) { Foreground = Theme.Blue });
-                if (s.SpeedBps > 0)
+                if (s.WifiChannel > 0)
                 {
-                    _wifiLine.Inlines.Add(new Run(" \u00B7 ") { Foreground = Theme.White });
-                    _wifiLine.Inlines.Add(new Run($"{s.SpeedBps / 1_000_000.0:0} Mbit/s") { Foreground = Theme.Blue });
+                    _wifiLine.Inlines.Add(new Run(" \u00B7 ch ") { Foreground = Theme.White });
+                    _wifiLine.Inlines.Add(new Run(s.WifiChannel.ToString()) { Foreground = Theme.Blue });
                 }
                 _wifiBand.Text = s.WifiBand ?? "";
+
+                bool wifiChanged = _seen && (
+                    !string.Equals(s.WifiSsid, _prevWifiSsid, StringComparison.Ordinal) ||
+                    s.WifiChannel != _prevWifiCh ||
+                    !string.Equals(s.WifiBand, _prevWifiBand, StringComparison.Ordinal));
+                if (wifiChanged) Blinker.Flash(_wifiLine);
             }
             else _wifiGrid.Visibility = Visibility.Collapsed;
 
@@ -364,6 +374,7 @@ public class MainWindow : GadgetWindow<NetSettings>
                 if (!string.Equals(ipNow, _prevIp, StringComparison.Ordinal)) Blinker.Flash(_ipAddr);
             }
             _seen = true; _prevUp = s.Up; _prevSpeed = s.SpeedBps; _prevIp = ipNow;
+            _prevWifiSsid = s.WifiSsid; _prevWifiCh = s.WifiChannel; _prevWifiBand = s.WifiBand;
         }
 
         public IfBlock()

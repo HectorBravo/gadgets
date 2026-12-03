@@ -46,14 +46,35 @@ public static class AdapterInfo
             }
             catch { }
 
-            if (d.Count > 0) _desc = d;
+            if (d.Count > 0)
+            {
+                // MERGE, never replace: transient adapters (WireGuard/TUN) enumerate
+                // intermittently — a query that misses them must not drop their description (r10c)
+                lock (_descLock)
+                    foreach (var (k, v) in d) _desc[k] = v;
+            }
             _descAt = DateTime.Now;
             Volatile.Write(ref _descPending, 0);
         });
     }
 
-    public static string? DescriptionFor(string connectionName) =>
-        _desc.TryGetValue(connectionName, out var v) ? v : null;
+    private static readonly object _descLock = new();
+    private static DateTime _lastSoon = DateTime.MinValue;
+
+    /// <summary>Requested a description for an adapter we do not have yet (transient
+    /// adapter just appeared): schedule a refresh sooner, throttled to one per 30 s (r10c).</summary>
+    public static void RefreshSoon()
+    {
+        if (DateTime.Now - _lastSoon < TimeSpan.FromSeconds(30)) return;
+        _lastSoon = DateTime.Now;
+        _descAt = DateTime.MinValue;         // defeat the 5-minute cache for this call
+        RefreshDescriptionsAsync();
+    }
+
+    public static string? DescriptionFor(string connectionName)
+    {
+        lock (_descLock) return _desc.TryGetValue(connectionName, out var v) ? v : null;
+    }
 
     /// <summary>True while the first WMI description query is still running.</summary>
     public static bool Pending => _descAt == DateTime.MinValue && Volatile.Read(ref _descPending) == 1;
@@ -89,15 +110,15 @@ public static class AdapterInfo
     /// (also the "switched networks" update path). SSID null + band null = wireless but not
     /// connected (virtual/Mobile Hotspot adapters enumerate with an empty profile).
     /// </summary>
-    private static Dictionary<Guid, (string? Ssid, string? Band)> _wifiByGuid = new();
+    private static Dictionary<Guid, (string? Ssid, string? Band, int Channel)> _wifiByGuid = new();
     private static DateTime _wifiAt = DateTime.MinValue;
 
-    public static Dictionary<Guid, (string? Ssid, string? Band)> WifiInfos()
+    public static Dictionary<Guid, (string? Ssid, string? Band, int Channel)> WifiInfos()
     {
         if (DateTime.Now - _wifiAt < TimeSpan.FromSeconds(5)) return _wifiByGuid;
         _wifiAt = DateTime.Now;
 
-        var map = new Dictionary<Guid, (string? Ssid, string? Band)>();
+        var map = new Dictionary<Guid, (string? Ssid, string? Band, int Channel)>();
         try
         {
             if (WlanOpenHandle(2, IntPtr.Zero, out _, out var h) == 0)
@@ -115,8 +136,9 @@ public static class AdapterInfo
                                 IntPtr e = list + 8 + i * stride;
                                 var guid = Marshal.PtrToStructure<Guid>(e);
                                 string? ssid = TryProfile(h, ref guid, out string? s) ? s : null;
-                                string? band = TryChannel(h, ref guid, out int ch) ? BandFor(ch) : null;
-                                map[guid] = (ssid, band);
+                                bool chOk = TryChannel(h, ref guid, out int ch);
+                                string? band = chOk ? BandFor(ch) : null;
+                                map[guid] = (ssid, band, chOk ? ch : 0);
                             }
                         }
                         finally { WlanFreeMemory(list); }

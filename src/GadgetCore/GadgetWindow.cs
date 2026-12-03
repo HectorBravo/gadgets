@@ -201,10 +201,12 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
 
         if (!string.IsNullOrEmpty(txt))
         {
-            // update available → flashing light-blue, clickable (the current procedure)
+            // update available → flashing light-blue, clickable (the current procedure).
+            // Use the flasher's OWN brush: overwriting Foreground with Theme.Blue here on
+            // every footer tick silently cancelled the animation (r10a — no blink seen).
             _mode = UpdateMode.Update;
             _updateLine.Text = txt;
-            _updateLine.Foreground = Theme.Blue;
+            _updateLine.Foreground = _flasher.Brush;
             _updateLine.FontWeight = FontWeights.Bold;
             _updateLine.Cursor = Cursors.Hand;
             _flasher.Start();

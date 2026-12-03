@@ -11,7 +11,8 @@ public record IfSample(
     string? Description,                  // adapter driver name, 2nd line (r6c)
     string? Ipv4, bool Private,           // internal address + network scope (r6e)
     string? WifiSsid,                     // connected Wi-Fi SSID (r6d; rate = SpeedBps)
-    string? WifiBand);                    // "2.4GHz"/"5GHz"/"6GHz" (r8-d)
+    string? WifiBand,                     // "2.4GHz"/"5GHz"/"6GHz" (r8-d)
+    int WifiChannel);                     // channel number 0 = n/a (r10b)
 
 /// <summary>
 /// Network sampler: per-interface rx/tx bytes/s (from the OS interface statistics — no
@@ -54,9 +55,17 @@ public sealed class Sampler
 
         try
         {
+            // r10a: the GADGET order is the saved selection order — iterate selectedIds,
+            // not the system enumeration (that is why reordering options did nothing).
+            var live = new Dictionary<string, NetworkInterface>(StringComparer.OrdinalIgnoreCase);
             foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                if (selectedIds.Contains(ni.Id)) live[ni.Id] = ni;
+
+            foreach (var selId in selectedIds)
             {
-                if (!selectedIds.Contains(ni.Id)) continue;
+                // absent right now (WireGuard-style transient adapter down/removed): keep it
+                // selected — it reappears automatically when the adapter is back (r10c)
+                if (!live.TryGetValue(selId, out var ni)) continue;
 
                 var st = ni.GetIPv4Statistics();
                 long rx = st.BytesReceived, tx = st.BytesSent;
@@ -97,6 +106,7 @@ public sealed class Sampler
                 // BCL adapter Id; only the interface actually connected to a network has a
                 // profile — disconnected virtual adapters enumerate with none.
                 string? wifiSsid = null, wifiBand = null;
+                int wifiCh = 0;
                 if (wireless && up)
                 {
                     var infos = AdapterInfo.WifiInfos();
@@ -104,12 +114,14 @@ public sealed class Sampler
                     {
                         wifiSsid = inf.Ssid;
                         wifiBand = inf.Band;
+                        wifiCh = inf.Channel;
                     }
                     else if (!infos.ContainsKey(Guid.Empty))
                     {
                         // non-GUID Id format (rare): fall back to the single connected entry
                         foreach (var (_, v) in infos)
-                            if (!string.IsNullOrEmpty(v.Ssid)) { wifiSsid = v.Ssid; wifiBand = v.Band; break; }
+                            if (!string.IsNullOrEmpty(v.Ssid))
+                            { wifiSsid = v.Ssid; wifiBand = v.Band; wifiCh = v.Channel; break; }
                     }
                 }
 
@@ -117,10 +129,13 @@ public sealed class Sampler
                 h.rx.Add(rxRate);
                 h.tx.Add(txRate);
 
+                string? desc = AdapterInfo.DescriptionFor(ni.Name);
+                if (desc == null) AdapterInfo.RefreshSoon();   // transient adapter (r10c)
+
                 list.Add(new IfSample(
                     ni.Id, ni.Name, up ? ni.Speed : 0, rxRate, txRate, up,
-                    AdapterInfo.DescriptionFor(ni.Name), ip, priv,
-                    wifiSsid, wifiBand));
+                    desc, ip, priv,
+                    wifiSsid, wifiBand, wifiCh));
             }
 
             // drop histories of interfaces no longer selected (bounded memory — #21)
