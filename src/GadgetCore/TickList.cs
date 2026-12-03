@@ -13,6 +13,8 @@ public sealed class TickEntry
     public string? Label2 { get; }                 // optional muted second line (r6c)
     public string? Extra { get; }
     public bool Checked { get; set; }
+    /// <summary>Gray the text (item selected but not present right now — r10c).</summary>
+    public bool Dimmed { get; set; }
     internal CheckBox Box { get; set; } = null!;
 
     public TickEntry(string key, string label, bool isChecked, string? extra = null, string? label2 = null)
@@ -94,9 +96,10 @@ public class TickList : StackPanel
         var lbl = new TextBlock
         {
             Text = e.Label,
-            Foreground = MenuStyle.Fg,
+            Foreground = e.Dimmed ? new SolidColorBrush(Color.FromRgb(0x9a, 0x9f, 0xa8)) : MenuStyle.Fg,
             FontSize = 12.5,
-            ToolTip = e.Label + "\nDrag to reorder",
+            ToolTip = e.Dimmed ? e.Label + "\nSelected, but the adapter is not present right now.\nDrag to reorder"
+                                : e.Label + "\nDrag to reorder",
         };
         texts.Children.Add(lbl);
         if (!string.IsNullOrEmpty(e.Label2))

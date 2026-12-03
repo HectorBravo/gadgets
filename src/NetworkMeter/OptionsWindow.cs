@@ -20,15 +20,62 @@ public class OptionsWindow : OptionsWindowBase
 
         var entries = new List<TickEntry>();
         AdapterInfo.RefreshDescriptionsAsync();
+
+        // Merge live adapters with the SAVED selection so that (r10c):
+        //  • the list opens in the saved order (matches the gadget),
+        //  • adapters that are transient (WireGuard/TUN…) and absent right now stay in the
+        //    list, checked but GRAYED — so they are still "selected" and reappear on the
+        //    gadget automatically when they come back,
+        //  • newly-seen adapters are appended unchecked (when a saved selection exists).
+        var live = new List<System.Net.NetworkInformation.NetworkInterface>();
         foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
         {
             if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
-            // null = never configured → default all checked; a saved list = explicit choice (r5a)
-            bool selected = cfg.Data.Interfaces == null || cfg.Data.Interfaces.Contains(ni.Id);
-            string speed = ni.Speed <= 0 ? "no link" : Fmt.LinkSpeedLong(ni.Speed);
+            live.Add(ni);
+        }
+        var consumed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        static TickEntry MakeLiveEntry(System.Net.NetworkInformation.NetworkInterface ni2, bool selected)
+        {
+            string speed = ni2.Speed <= 0 ? "no link" : Fmt.LinkSpeedLong(ni2.Speed);
             // second line with the adapter description (r6c), e.g. "Realtek Gaming 2.5GbE…"
-            string? desc = AdapterInfo.DescriptionFor(ni.Name);
-            entries.Add(new TickEntry(ni.Id, $"{ni.Name}  ({ni.OperationalStatus}, {speed})", selected, ni.Name, desc));
+            string? desc = AdapterInfo.DescriptionFor(ni2.Name);
+            return new TickEntry(ni2.Id, $"{ni2.Name}  ({ni2.OperationalStatus}, {speed})", selected, ni2.Name, desc);
+        }
+
+        var saved = cfg.Data.Interfaces;
+        var savedNames = cfg.Data.InterfaceNames ?? new List<string>();
+        if (saved != null)
+        {
+            for (int i = 0; i < saved.Count; i++)
+            {
+                string id = saved[i];
+                string name = i < savedNames.Count ? savedNames[i] : "";
+
+                // same logical adapter may return with a new id — re-map by saved name
+                var ni = live.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase) && !consumed.Contains(x.Id))
+                      ?? live.FirstOrDefault(x => !consumed.Contains(x.Id) &&
+                                                  string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+                if (ni != null)
+                {
+                    consumed.Add(ni.Id);
+                    entries.Add(MakeLiveEntry(ni, true));
+                }
+                else if (!string.IsNullOrEmpty(name))
+                {
+                    // selected but not present right now: gray + checked, keeps its place (r10c)
+                    entries.Add(new TickEntry(id, $"{name}  (absent)", true, name, null) { Dimmed = true });
+                }
+            }
+            // live adapters never seen before → append unchecked
+            foreach (var ni in live)
+                if (!consumed.Contains(ni.Id))
+                    entries.Add(MakeLiveEntry(ni, false));
+        }
+        else
+        {
+            // null = never configured → default all checked (r5a)
+            foreach (var ni in live) entries.Add(MakeLiveEntry(ni, true));
         }
         _tick.SetItems(entries);
         _tick.OnChanged = SaveSelection;
