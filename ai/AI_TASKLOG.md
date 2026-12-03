@@ -22,7 +22,7 @@
 - **Last Updated**: 03-12-2026 04:58:00
 - **Time Spent**: 48m
 - **Branch**: [`feat/ai-round-5-feedback`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-5-feedback)
-- **Commit(s)**: pending (log commit + code commit this round)
+- **Commit(s)**: [692bbfa](https://github.com/HectorBravo/gadgets/commit/692bbfa) (log) + [0b26284](https://github.com/HectorBravo/gadgets/commit/0b26284) (code)
 - **Blockers**: none
 - **Findings & Notes**:
   - **Drives rates (mandatory) — FIXED + PROVEN**: `Sampler.Counters` now uses the **LogicalDisk** perf counters ("Disk Read/Write Bytes/sec" — Task Manager's own source) FIRST, IOCTL volume/physical only as fallbacks. Verified by driving the real production `Sampler.Sample(["C:"])` while copying 10 GB of the user's gguf file to C:\ via the same code path: sampler read 1,530–2,285 MB/s / write 1,513–1,628 MB/s vs real 1,545 MB/s. Old IOCTL-first only saw cache misses (~14 MB/s) — NTFS writes land in RAM and flush lazily; only LogicalDisk reflects a cached copy.
