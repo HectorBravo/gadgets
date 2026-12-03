@@ -70,9 +70,56 @@ public sealed class UpdateService
         return null;
     }
 
-    /// <summary>Build stamp = LastWriteTime of the running exe (release.ps1 stamps it).</summary>
-    public static DateTime BuildStamp =>
-        new FileInfo(System.Reflection.Assembly.GetExecutingAssembly().Location).LastWriteTime;
+    /// <summary>
+    /// Path of the running executable — single-file safe. Assembly.Location is EMPTY in
+    /// single-file publishes (crashed every bin\ gadget on the 5 s footer timer, r9), so
+    /// try ProcessPath first, then MainModule, and fall back to BaseDirectory (never "").
+    /// </summary>
+    public static string AppExePath
+    {
+        get
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(Environment.ProcessPath)) return Environment.ProcessPath!;
+                var loc = System.Reflection.Assembly.GetExecutingAssembly().Location;
+                if (!string.IsNullOrEmpty(loc)) return loc;
+                using var pm = System.Diagnostics.Process.GetCurrentProcess().MainModule;
+                if (pm != null && !string.IsNullOrEmpty(pm.FileName)) return pm.FileName;
+            }
+            catch { /* fall through */ }
+            return AppContext.BaseDirectory;
+        }
+    }
+
+    /// <summary>Directory that contains the running executable.</summary>
+    public static string AppDir
+    {
+        get
+        {
+            var p = AppExePath;
+            try { if (File.Exists(p)) return Path.GetDirectoryName(p) ?? AppContext.BaseDirectory; }
+            catch { }
+            return Directory.Exists(p) ? p : AppContext.BaseDirectory;
+        }
+    }
+
+    /// <summary>Build stamp = LastWriteTime of the running exe (release.ps1 stamps it).
+    /// NEVER throws: MinValue when the stamp cannot be read (empty/path issues).</summary>
+    public static DateTime BuildStamp
+    {
+        get
+        {
+            try
+            {
+                var p = AppExePath;
+                if (File.Exists(p)) return new FileInfo(p).LastWriteTime;
+                if (Directory.Exists(p)) return new DirectoryInfo(p).LastWriteTime;
+            }
+            catch { }
+            return DateTime.MinValue;
+        }
+    }
 
     /// <summary>Newest release for THIS gadget published after our build, else null.</summary>
     public async Task<UpdateInfo?> CheckAsync(CancellationToken ct = default)
@@ -162,7 +209,7 @@ public sealed class UpdateService
             if (!hasExe) throw new InvalidDataException($"Update zip does not contain {_exeName}.");
         }
 
-        var appDir = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location)!;
+        var appDir = AppDir;   // single-file safe (Assembly.Location is empty there)
         var backupDir = Path.Combine(temp, $"{_gadget}-backup-{tag}");
         var pid = Environment.ProcessId;
 

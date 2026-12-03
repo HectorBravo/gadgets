@@ -15,5 +15,20 @@ public class GadgetApplication : Application
     {
         MenuStyle.Apply(this);
         ApplicationRestart.Register();
+
+        // Safety net: a UI-thread exception (footer timer, blink, menu…) must never take a
+        // gadget down — the empty-path crash on single-file builds (r9) is the cautionary
+        // tale. Keep running; the offending feature just degrades for this tick.
+        DispatcherUnhandledException += (_, e) =>
+        {
+            try
+            {
+                System.Diagnostics.Debug.WriteLine("UI exception: " + e.Exception);
+            }
+            catch { }
+            e.Handled = true;
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            System.Diagnostics.Debug.WriteLine("Domain exception: " + e.ExceptionObject);
     }
 }

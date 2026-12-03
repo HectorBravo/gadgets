@@ -223,7 +223,9 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         {
             // idle: the build stamp
             _mode = UpdateMode.Build;
-            _updateLine.Text = $"build {UpdateService.BuildStamp:yyyyMMdd HH:mm}";
+            _updateLine.Text = UpdateService.BuildStamp == DateTime.MinValue
+            ? "build ?"                                  // stamp unavailable (never crash the UI)
+            : $"build {UpdateService.BuildStamp:yyyyMMdd HH:mm}";
             _updateLine.Foreground = Theme.Muted;
             _updateLine.FontWeight = FontWeights.Normal;
             _updateLine.Cursor = Cursors.Arrow;
