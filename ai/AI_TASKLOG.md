@@ -1,4 +1,4 @@
-﻿# AI Tasks Log
+# AI Tasks Log
 
 ## Summary
 
@@ -23,7 +23,7 @@
 - **Last Updated**: 03-12-2026 05:41:00
 - **Time Spent**: 15m
 - **Branch**: [`feat/ai-round-5-feedback`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-5-feedback)
-- **Commit(s)**: pending
+- **Commit(s)**: [f123440](https://github.com/HectorBravo/gadgets/commit/f123440) (log) + [44d3d01](https://github.com/HectorBravo/gadgets/commit/44d3d01) (code)
 - **Blockers**: none
 - **Findings & Notes**:
   - Update footer line now BLINKS while an update is pending (UpdateFlasher wired to _updateLine, pauses while hovered).
