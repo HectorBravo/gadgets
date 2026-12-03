@@ -172,18 +172,22 @@ public class MainWindow : GadgetWindow<DrivesSettings>
     /// number as it did before (drives-a, r8). The icon takes the value's brush.</summary>
     internal static FrameworkElement MakeRateCell(string icon, TextBlock value)
     {
-        var dp = new DockPanel { LastChildFill = false };
+        var dp = new DockPanel { LastChildFill = false, HorizontalAlignment = HorizontalAlignment.Right };
         value.FontSize = Theme.Body;
         DockPanel.SetDock(value, Dock.Right);
         dp.Children.Add(value);                                   // rightmost
-        dp.Children.Add(new TextBlock
+        var ic = new TextBlock
         {
             Text = icon,
             FontSize = Theme.Body,
             Foreground = value.Foreground,
             Margin = new Thickness(0, 0, 3, 0),
             VerticalAlignment = VerticalAlignment.Center,
-        });                                                        // docked right, just left of value
+        };
+        // MUST dock the icon right too — with the default (Left) it floated to the far edge,
+        // leaving a big gap between ▲/▼ and its number (drives-a, r11).
+        DockPanel.SetDock(ic, Dock.Right);
+        dp.Children.Add(ic);                                      // docked right → just left of value
         return dp;
     }
 

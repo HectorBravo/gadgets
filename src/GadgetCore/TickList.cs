@@ -39,6 +39,10 @@ public class TickList : StackPanel
     /// <summary>Called when the user checks/unchecks or reorders a row.</summary>
     public Action? OnChanged;
 
+    /// <summary>True while the user is mid-drag on a row — lets an external periodic
+    /// refresh avoid rebuilding (and aborting the drag) until the mouse is released (r11).</summary>
+    public bool IsBusy => _dragEntry != null;
+
     public IReadOnlyList<TickEntry> Entries => _entries;
 
     public TickList() => Margin = new Thickness(0, 2, 0, 0);
