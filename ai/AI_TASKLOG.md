@@ -4,12 +4,81 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 03-12-2026 04:10:00 | [T11: Round 8+9 — drives rates VERIFIED with live 10 GB copy (LogicalDisk-first), TickList drag oscillation fix, Wi-Fi per-GUID SSID/band, interface names left+fit-only font, IP dash when down, neutral scope, aggregated right-aligned, ext-IP blink, bin published](#task-t11-round-89--drives-rates-verified-with-live-10-gb-copy-logicaldisk-first-ticklist-drag-oscillation-fix-wi-fi-per-guid-ssidband-interface-names-leftfit-only-font-ip-dash-when-down-neutral-scope-aggregated-right-aligned-ext-ip-blink-bin-published) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 10/10 | 48m | none |
 | 03-12-2026 03:53:51 | [T10: Round 7 — menu PopupAnimation via ContextMenu template, snap rect-republish, update on startup+30min, ⟳ left, CPU name Viewbox, drives icons+byte offsets 16/24+volume-first, network names/IP-link/rate rows/Gbps/ExtIP hover, TickList adjacent-step drag](#task-t10-round-7--menu-popupanimation-via-contextmenu-template-snap-rect-republish-update-on-startup30min--left-cpu-name-viewbox-drives-iconsbyte-offsets-1624volume-first-network-namesip-linkrate-rsgbgpsextip-hover-ticklist-adjacent-step-drag) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 13/13 | 25m | none |
 | 03-12-2026 02:33:00 | [T9: Round 6 — instant menu (popup anim), snap proximity, drag-by-text fix, footer build line + manual update, CPU P/H colors + sockets + compact, drives one-line agg + byte-offset fix, network descriptions/WiFi/IP/down/ExtIP](#task-t9-round-6--instant-menu-popup-anim-snap-proximity-drag-by-text-fix-footer-build-line--manual-update-cpu-ph-colors--sockets--compact-drives-one-line-agg--byte-offset-fix-network-descriptionswifidownextip) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 17/17 | 55m | none |
 | 03-12-2026 00:42:48 | [T8: Round 5 — per-monitor snap, hover legend, drag-by-text, instant menu, CPU temps/sockets, network one-liners](#task-t8-round-5--per-monitor-snap-hover-legend-drag-by-text-instant-menu-cpu-tempssockets-network-one-liners) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 15/15 | 20m | none |
 | 02-12-2026 23:25:51 | [T7: Round 4 — icons in taskbar+exe, wifi icon, fonts, snap edges, graphs, tick-lists](#task-t7-round-4--icons-in-taskbar-exe-wifi-icon-fonts-snap-edges-graphs-tick-lists) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 10m | none |
 
 > ✅ **6 completed task(s)** — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T11: Round 8+9 — drives rates VERIFIED with live 10 GB copy (LogicalDisk-first), TickList drag oscillation fix, Wi-Fi per-GUID SSID/band, interface names left+fit-only font, IP dash when down, neutral scope, aggregated right-aligned, ext-IP blink, bin published
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> (all code done; 5 projects build 0 errors; drives rates **proved against a real 10 GB copy**; render-harness verified; smoke-tested; `bin\` republished framework-dependent; **awaiting user desktop test**)
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 03-12-2026 04:10:00
+- **Last Updated**: 03-12-2026 04:58:00
+- **Time Spent**: 48m
+- **Branch**: [`feat/ai-round-5-feedback`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-5-feedback)
+- **Commit(s)**: pending (log commit + code commit this round)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Drives rates (mandatory) — FIXED + PROVEN**: `Sampler.Counters` now uses the **LogicalDisk** perf counters ("Disk Read/Write Bytes/sec" — Task Manager's own source) FIRST, IOCTL volume/physical only as fallbacks. Verified by driving the real production `Sampler.Sample(["C:"])` while copying 10 GB of the user's gguf file to C:\ via the same code path: sampler read 1,530–2,285 MB/s / write 1,513–1,628 MB/s vs real 1,545 MB/s. Old IOCTL-first only saw cache misses (~14 MB/s) — NTFS writes land in RAM and flush lazily; only LogicalDisk reflects a cached copy.
+  - **TickList drag oscillation**: swaps only with the IMMEDIATE neighbour and only after crossing its centre → cannot flip per MouseMove; save fires on mouse-up. Network order applied (block key = ids in resolved saved order).
+  - **Wi-Fi SSID/band** (raw wlanapi dump root cause): channel opcode **8** (not 9); profile name is a **null-terminated WCHAR at offset 8** of the opcode-7 payload (Length prefix absent; dump: size 604, uni@8="destr0_5G"); per-interface GUID map; virtual disconnected adapters no longer inherit the SSID (render confirmed).
+  - **Interface name font**: Viewbox DownOnly keeps Theme.Body, shrinks only if it doesn't fit; centering was the inner TextBlock → explicit Left alignment fixed.
+  - **IP dash when down**, neutral `—` scope with no address, **aggregated right-aligned**, 5-s **blink** on link up/down, speed change, internal/external IP change (`Core/Blinker.cs`).
+  - **Ext IP click**: line rebuilt every second → Hyperlink mid-recreate swallowed clicks; now rebuilt only on value change.
+  - `bin\` republished framework-dependent single-file (0.31–0.62 MB) per user preference.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- [ ] (03-12-2026 04:58:00) Drag reorder stable now (no per-second flip), drives + network lists?
+- [ ] (03-12-2026 04:58:00) Drives: big-file copy shows ~2 GB/s read/write in the gadget (proved in CI here)?
+- [ ] (03-12-2026 04:58:00) Wi-Fi line only on the real Wi-Fi adapter (SSID + band right), updates ≤5 s on switch?
+- [ ] (03-12-2026 04:58:00) Blink visible on cable unplug/plug and IP change?
+- [ ] (03-12-2026 04:58:00) Dual-Xeon: CPU0 and CPU1 both listed (NUMA socket split)?
+
+**Confirmed (user provided):**
+
+- (03-12-2026 03:20:00) round-7 review → "snap works now; menu appears correctly; drives copy speed NOT working; drag doesn't work / order not saved; wifi network name not showing" — all four negatives addressed this round.
+
+### Subtasks / Plan
+
+- [x] S1 — Drives rates: LogicalDisk counters first (Task Manager source)
+- [x] S2 — Verify LIVE: production Sampler driven during a 10 GB gguf copy (r ~2.3 GB/s, w ~1.6 GB/s vs real 1.55)
+- [x] S3 — TickList stable single-step drag + save on release (drives + network)
+- [x] S4 — Network order applied in gadget (block key = resolved saved order)
+- [x] S5 — Wi-Fi per-GUID SSID/band (opcode 8 channel; name@8 null-terminated)
+- [x] S6 — Interface name Theme font with fit-only shrink, left-aligned
+- [x] S7 — `IP: —` when down + neutral scope when no address
+- [x] S8 — Aggregated right-aligned; ext-IP change blink; rebuild-on-change only
+- [x] S9 — Build 5 projects (0 errors) + render harness PNGs + 7 s smoke (own PIDs killed)
+- [x] S10 — Publish framework-dependent single-file exes to `bin\` (0.31–0.62 MB)
+
+### Full Context Notes for AI Agents
+
+**Branch/flow**: rounds 5–9 all live on `feat/ai-round-5-feedback` (pushed tip before this round: `a0a60c7`); main untouched; `bin\` git-ignored. Publish: `dotnet publish src\<P>\<P>.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o src\<P>\bin\publish-fd` → copy exe to `bin\`.
+
+**Drives rates chain** (`src/DrivesMeter/Sampler.cs`): `Counters()` → `LogicalRate()` PRIMARY (`PerformanceCounter("LogicalDisk","Disk Read/Write Bytes/sec", instance "C:")`, first NextValue primes) → fallback `VolumeCounters()` (`\\.\C:` IOCTL_DISK_PERFORMANCE=0x00070020, exact 88-byte buffer, bytes @16/@24) → `PhysicalCounters()` (`\\.\PhysicalDriveN`). WHY: same-drive cached copies never hit the disk; only LogicalDisk reflects them. Proof app: `c:\temp\ai_artifacts\20261203_043604_r8-verify\verify\` (drives REAL Sampler; deletes its probe copy; 10 GB in ~6.6 s) — re-run it if the user disputes numbers again.
+
+**TickList** (`src/GadgetCore/TickList.cs`): drag starts on `texts.PreviewMouseLeftButtonDown` (row.CaptureMouse); `row.MouseMove` swaps ONLY with immediate next/prev once pointer crosses that neighbour's centre (`TranslatePoint`), one swap per event; `_entries`+`Children` moved together; MouseLeftButtonUp/LostMouseCapture fire `OnChanged` → OptionsWindow saves immediately. Network: `SaveSelection()` persists `_tick.Entries` order (Ids+Names); `ResolveSelected()` maps id-then-name preserving order; block key = joined ids → rebuild on order change. `NetSettings.Interfaces` is `List<string>?`: null = never configured (all up), empty = all deselected.
+
+**wlanapi** (`src/NetworkMeter/AdapterInfo.cs`): `WifiInfos()` → `Dictionary<Guid,(string? Ssid,string? Band)>` cached 5 s; enum stride 532 (GUID@0, desc@16, state@528); SSID opcode **7** = null-terminated WCHAR at **+8** (no Length prefix in payload); band opcode **8** DWORD channel (1-14→2.4GHz, 36-177→5GHz, ≥178→6GHz). Sampler attaches only when wireless && up via `Guid.TryParse(ni.Id)`; fallback single-connected entry for non-GUID ids. Raw dump tool: `c:\temp\ai_artifacts\20261203_044531_r9-verify\rawwifi\`.
+
+**IfBlock layout** (`src/NetworkMeter/MainWindow.cs`): name Viewbox(Stretch=Uniform, DownOnly; inner TextBlock explicitly HorizontalAlignment=Left + TextAlignment=Left — else it renders centered) → desc(11px Muted) → wifi grid(left "Wi-Fi: SSID · Mbit/s" | right band Blue, value only) → row1 Grid[IP left ("—" when down) | Link right ("Down" Red)] → row2 Grid[scope Private Green/Public Yellow/"—" Muted | rates right ▲Green ▼Yellow] → per-if LineGraph (FixedMax shared, cfg height). Aggregated header + totalsRow HorizontalAlignment=Right above aggregate graph. Ext IP: "External IP:" + ⟳ refresh left + Hyperlink(NavigateUri https://myip.com REQUIRED for RequestNavigate) rebuilt ONLY when displayed value changes (per-second rebuild killed clicks); Blinker on change.
+
+**Blinker** (`src/GadgetCore/Blinker.cs`): Opacity DoubleAnimation 0.22↔1.0, 0.36 s half-cycle, repeats `seconds/(2*half)`, FillBehavior.Stop. Used by IfBlock (_linkVal on up/down or speed change; _ipAddr on ip change) and Ext IP line.
+
+**Render harness**: `c:\temp\ai_artifacts\20261203_044531_r9-verify\vis.csproj` refs the 4 gadget csproj; pumps Dispatcher ~4.5 s; RenderTargetBitmap of each window's Content → cpu.png/drives.png/network.png (all verified per spec this round). Nested helper projects in the folder need `<Compile Remove="wprobe/**;rawwifi/**" />`.
+
+**CPU multi-socket**: `_socketMap` from `GetLogicalProcessorInformationEx(RelationNumaNode)`; `BuildProcInfo()` groups by NUMA node (dual Xeon → CPU0/CPU1) with group/64 fallback. UNTESTED on this single-socket box — user's dual Xeon is the acceptance test.
+
+**Env quirks**: Spanish-locale PowerShell (localized build messages; "Compilación correcta"=success); inside double-quoted strings avoid `"$p:"` (use `${p}`); console harnesses need explicit `using System;`/`System.Windows.Media.Imaging` (no ImplicitUsings); `cmd /c "dotnet run > log 2>&1"` instead of PS pipe+`2>&1 | Select-String` (fakes NativeCommandError); kill ONLY self-launched PIDs.
 
 ---
 
