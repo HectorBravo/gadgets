@@ -14,8 +14,18 @@ namespace HectorBravo.Gadgets.NetworkMeter;
 /// </summary>
 public static class AdapterInfo
 {
-    // ── descriptions: connection name → adapter description (WMI, ~5 min refresh) ──
-    private static Dictionary<string, string> _desc = new();
+    // ── adapter descriptions ──
+    // Two maps, both merged across refreshes (transient WireGuard/TUN adapters enumerate
+    // intermittently — a query that misses them must not drop a known description, r10c):
+    //   • by connection name (BCL NetworkInterface.Name), and
+    //   • by interface GUID (BCL NetworkInterface.Id) — the locale/rename-proof key.
+    // Source is MSFT_NetAdapter (root\StandardCimv2), NOT Win32_NetworkAdapter: WireGuard and
+    // other wintun tunnels have a NULL NetConnectionID, so the old
+    // "Win32_NetworkAdapter … WHERE NetConnectionID IS NOT NULL" query never returned them and
+    // their 2nd line was blank (network-a, r11 — verified on the user's box: bestia → "WireGuard Tunnel").
+    private static readonly object _descLock = new();
+    private static Dictionary<string, string> _descByName = new(StringComparer.OrdinalIgnoreCase);
+    private static Dictionary<string, string> _descByGuid = new(StringComparer.OrdinalIgnoreCase);
     private static DateTime _descAt = DateTime.MinValue;
     private static int _descPending;
 
@@ -26,55 +36,74 @@ public static class AdapterInfo
 
         Task.Run(() =>
         {
-            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var byName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var byGuid = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             try
             {
-                using var q = new ManagementObjectSearcher(
-                    "SELECT Name, NetConnectionID FROM Win32_NetworkAdapter " +
-                    "WHERE NetConnectionID IS NOT NULL");
+                var scope = new ManagementScope(@"root\StandardCimv2");
+                using var q = new ManagementObjectSearcher(scope,
+                    new ObjectQuery("SELECT Name, InterfaceDescription, InterfaceGuid FROM MSFT_NetAdapter"));
                 foreach (ManagementObject o in q.Get())
                 {
                     try
                     {
-                        string? conn = Convert.ToString(o["NetConnectionID"]);
-                        string? name = Convert.ToString(o["Name"]);
-                        if (!string.IsNullOrWhiteSpace(conn) && !string.IsNullOrWhiteSpace(name))
-                            d[conn!] = name!;
+                        string? conn = Convert.ToString(o["Name"]);
+                        string? desc = Convert.ToString(o["InterfaceDescription"]);
+                        string? guid = Convert.ToString(o["InterfaceGuid"]);
+                        if (string.IsNullOrWhiteSpace(desc)) continue;
+                        if (!string.IsNullOrWhiteSpace(conn)) byName[conn!] = desc!;
+                        if (!string.IsNullOrWhiteSpace(guid)) byGuid[NormGuid(guid!)] = desc!;
                     }
                     catch { }
                 }
             }
             catch { }
 
-            if (d.Count > 0)
+            if (byName.Count > 0 || byGuid.Count > 0)
             {
-                // MERGE, never replace: transient adapters (WireGuard/TUN) enumerate
-                // intermittently — a query that misses them must not drop their description (r10c)
                 lock (_descLock)
-                    foreach (var (k, v) in d) _desc[k] = v;
+                {
+                    foreach (var (k, v) in byName) _descByName[k] = v;
+                    foreach (var (k, v) in byGuid) _descByGuid[k] = v;
+                }
             }
             _descAt = DateTime.Now;
             Volatile.Write(ref _descPending, 0);
         });
     }
 
-    private static readonly object _descLock = new();
     private static DateTime _lastSoon = DateTime.MinValue;
 
     /// <summary>Requested a description for an adapter we do not have yet (transient
-    /// adapter just appeared): schedule a refresh sooner, throttled to one per 30 s (r10c).</summary>
+    /// adapter just appeared): schedule a refresh sooner, throttled to one per 20 s (r10c).</summary>
     public static void RefreshSoon()
     {
-        if (DateTime.Now - _lastSoon < TimeSpan.FromSeconds(30)) return;
+        if (DateTime.Now - _lastSoon < TimeSpan.FromSeconds(20)) return;
         _lastSoon = DateTime.Now;
         _descAt = DateTime.MinValue;         // defeat the 5-minute cache for this call
         RefreshDescriptionsAsync();
     }
 
-    public static string? DescriptionFor(string connectionName)
+    /// <summary>Adapter (driver) description for an interface: GUID map first (survives a
+    /// rename / a tunnel returning with a new id), then the connection-name map.</summary>
+    public static string? Describe(string connectionName, string? interfaceId)
     {
-        lock (_descLock) return _desc.TryGetValue(connectionName, out var v) ? v : null;
+        lock (_descLock)
+        {
+            if (!string.IsNullOrEmpty(interfaceId) &&
+                _descByGuid.TryGetValue(NormGuid(interfaceId), out var g)) return g;
+            if (!string.IsNullOrEmpty(connectionName) &&
+                _descByName.TryGetValue(connectionName, out var n)) return n;
+        }
+        return null;
     }
+
+    /// <summary>Connection-name-only lookup (kept for callers without the interface id).</summary>
+    public static string? DescriptionFor(string connectionName) => Describe(connectionName, null);
+
+    /// <summary>Brace/space-insensitive, uppercased GUID key (BCL Id "{...}" == MSFT InterfaceGuid).</summary>
+    private static string NormGuid(string g)
+        => g.Replace("{", "").Replace("}", "").Replace(" ", "").Trim().ToUpperInvariant();
 
     /// <summary>True while the first WMI description query is still running.</summary>
     public static bool Pending => _descAt == DateTime.MinValue && Volatile.Read(ref _descPending) == 1;

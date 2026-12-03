@@ -18,91 +18,105 @@ public class OptionsWindow : OptionsWindowBase
         var ip = new StackPanel { Margin = new Thickness(12) };
         ip.Children.Add(Hint("Check the interfaces to show. Drag an item onto another to change the order - saved immediately."));
 
-        var entries = new List<TickEntry>();
         AdapterInfo.RefreshDescriptionsAsync();
 
-        // Merge live adapters with the SAVED selection so that (r10c):
-        //  • the list opens in the saved order (matches the gadget),
-        //  • adapters that are transient (WireGuard/TUN…) and absent right now stay in the
-        //    list, checked but GRAYED — so they are still "selected" and reappear on the
-        //    gadget automatically when they come back,
-        //  • newly-seen adapters are appended unchecked (when a saved selection exists).
-        var live = new List<System.Net.NetworkInformation.NetworkInterface>();
-        foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+        // Build the row list from (saved selection ∪ live adapters). Reused by the periodic
+        // refresh so that WHILE the window is open (r11): an "absent" adapter that comes back
+        // becomes live (un-greyed) at once, a tunnel created now (e.g. bestia_full) is offered,
+        // and descriptions that arrive late are added — all preserving the user's checks + order.
+        List<TickEntry> Build(List<TickEntry>? current)
         {
-            if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
-            live.Add(ni);
-        }
-        var consumed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var live = new List<System.Net.NetworkInformation.NetworkInterface>();
+            foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                if (ni.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Loopback)
+                    live.Add(ni);
 
-        static TickEntry MakeLiveEntry(System.Net.NetworkInformation.NetworkInterface ni2, bool selected)
-        {
-            string speed = ni2.Speed <= 0 ? "no link" : Fmt.LinkSpeedLong(ni2.Speed);
-            // second line with the adapter description (r6c), e.g. "Realtek Gaming 2.5GbE…"
-            string? desc = AdapterInfo.DescriptionFor(ni2.Name);
-            return new TickEntry(ni2.Id, $"{ni2.Name}  ({ni2.OperationalStatus}, {speed})", selected, ni2.Name, desc);
-        }
-
-        var saved = cfg.Data.Interfaces;
-        var savedNames = cfg.Data.InterfaceNames ?? new List<string>();
-        if (saved != null)
-        {
-            for (int i = 0; i < saved.Count; i++)
+            TickEntry Live(System.Net.NetworkInformation.NetworkInterface ni2, bool selected)
             {
-                string id = saved[i];
-                string name = i < savedNames.Count ? savedNames[i] : "";
-
-                // same logical adapter may return with a new id — re-map by saved name
-                var ni = live.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase) && !consumed.Contains(x.Id))
-                      ?? live.FirstOrDefault(x => !consumed.Contains(x.Id) &&
-                                                  string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
-                if (ni != null)
-                {
-                    consumed.Add(ni.Id);
-                    entries.Add(MakeLiveEntry(ni, true));
-                }
-                else if (!string.IsNullOrEmpty(name))
-                {
-                    // selected but not present right now: gray + checked, keeps its place (r10c)
-                    entries.Add(new TickEntry(id, $"{name}  (absent)", true, name, null) { Dimmed = true });
-                }
+                string speed = ni2.Speed <= 0 ? "no link" : Fmt.LinkSpeedLong(ni2.Speed);
+                // second line with the adapter description (r6c) — guid-aware so WireGuard works (r11)
+                string? desc = AdapterInfo.Describe(ni2.Name, ni2.Id);
+                return new TickEntry(ni2.Id, $"{ni2.Name}  ({ni2.OperationalStatus}, {speed})", selected, ni2.Name, desc);
             }
-            // live adapters never seen before → append unchecked
-            foreach (var ni in live)
-                if (!consumed.Contains(ni.Id))
-                    entries.Add(MakeLiveEntry(ni, false));
+
+            var result = new List<TickEntry>();
+            var consumed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (current != null)
+            {
+                // refresh: walk the CURRENT rows (order + checks preserved), re-attaching each
+                // to its live adapter by id first, then by saved connection name.
+                foreach (var e in current)
+                {
+                    var ni = live.FirstOrDefault(x => !consumed.Contains(x.Id) &&
+                                 string.Equals(x.Id, e.Key, StringComparison.OrdinalIgnoreCase))
+                          ?? live.FirstOrDefault(x => !consumed.Contains(x.Id) && !string.IsNullOrEmpty(e.Extra) &&
+                                 string.Equals(x.Name, e.Extra, StringComparison.OrdinalIgnoreCase));
+                    if (ni != null) { consumed.Add(ni.Id); result.Add(Live(ni, e.Checked)); }   // back ⇒ no longer dimmed
+                    else if (!string.IsNullOrEmpty(e.Extra))
+                        result.Add(new TickEntry(e.Key, $"{e.Extra}  (absent)", e.Checked, e.Extra, null) { Dimmed = true });
+                    // rows with no resolvable name are dropped
+                }
+                // live adapters not represented (just appeared) → append unchecked
+                foreach (var ni in live)
+                    if (!consumed.Contains(ni.Id)) result.Add(Live(ni, false));
+            }
+            else
+            {
+                // first build: from the saved selection (null = never configured → default all checked, r5a)
+                var saved = cfg.Data.Interfaces;
+                var savedNames = cfg.Data.InterfaceNames ?? new List<string>();
+                if (saved != null)
+                {
+                    for (int i = 0; i < saved.Count; i++)
+                    {
+                        string id = saved[i];
+                        string name = i < savedNames.Count ? savedNames[i] : "";
+                        var ni = live.FirstOrDefault(x => !consumed.Contains(x.Id) &&
+                                     string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase))
+                              ?? live.FirstOrDefault(x => !consumed.Contains(x.Id) && !string.IsNullOrEmpty(name) &&
+                                     string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+                        if (ni != null) { consumed.Add(ni.Id); result.Add(Live(ni, true)); }
+                        else if (!string.IsNullOrEmpty(name))
+                            // selected but not present right now: gray + checked, keeps its place (r10c)
+                            result.Add(new TickEntry(id, $"{name}  (absent)", true, name, null) { Dimmed = true });
+                    }
+                    // live adapters never seen before → append unchecked
+                    foreach (var ni in live)
+                        if (!consumed.Contains(ni.Id)) result.Add(Live(ni, false));
+                }
+                else foreach (var ni in live) result.Add(Live(ni, true));
+            }
+            return result;
         }
-        else
-        {
-            // null = never configured → default all checked (r5a)
-            foreach (var ni in live) entries.Add(MakeLiveEntry(ni, true));
-        }
-        _tick.SetItems(entries);
+
+        static string Sig(IEnumerable<TickEntry> es) =>
+            string.Join("|", es.Select(e => $"{e.Key}~{e.Checked}~{e.Dimmed}~{e.Label2}"));
+        static string SelSig(IEnumerable<TickEntry> es) =>
+            string.Join(",", es.Where(e => e.Checked).Select(e => e.Key));
+
+        _tick.SetItems(Build(null));
         _tick.OnChanged = SaveSelection;
         ip.Children.Add(_tick);
 
-        // adapter descriptions arrive asynchronously (WMI) — rebuild the list once when
-        // they do, preserving the user's current checks/order, so the 2nd lines appear
-        var rebuild = new System.Windows.Threading.DispatcherTimer
+        // periodic live refresh while the options window is open (r11) — see Build above. Only
+        // rebuilds when the row structure actually changed (so a mid-drag is never disturbed).
+        var liveRebuild = new System.Windows.Threading.DispatcherTimer
         {
             Interval = System.TimeSpan.FromMilliseconds(1500),
         };
-        rebuild.Tick += (_, _) =>
+        liveRebuild.Tick += (_, _) =>
         {
-            if (AdapterInfo.Pending) return;                    // WMI still running — wait
-            rebuild.Stop();
-            if (entries.Exists(e2 => string.IsNullOrEmpty(e2.Label2) &&
-                                     AdapterInfo.DescriptionFor(e2.Extra ?? "") != null))
-            {
-                var cur = _tick.Entries;
-                var again = new List<TickEntry>();
-                foreach (var e2 in cur)
-                    again.Add(new TickEntry(e2.Key, e2.Label, e2.Checked, e2.Extra,
-                                            AdapterInfo.DescriptionFor(e2.Extra ?? "")));
-                _tick.SetItems(again);
-            }
+            if (AdapterInfo.Pending || _tick.IsBusy) return;    // WMI still running, or user is dragging
+            var cur = _tick.Entries.ToList();
+            var again = Build(cur);
+            if (Sig(cur) == Sig(again)) return;                 // nothing changed — don't disturb
+            bool selChanged = SelSig(cur) != SelSig(again);
+            _tick.SetItems(again);
+            if (selChanged) SaveSelection();                    // a returned adapter's new id → persist
         };
-        this.Loaded += (_, _) => rebuild.Start();
+        this.Loaded += (_, _) => liveRebuild.Start();
+        this.Closed += (_, _) => liveRebuild.Stop();
 
         AddTab("Interfaces", ip);
 

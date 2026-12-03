@@ -129,7 +129,7 @@ public sealed class Sampler
                 h.rx.Add(rxRate);
                 h.tx.Add(txRate);
 
-                string? desc = AdapterInfo.DescriptionFor(ni.Name);
+                string? desc = AdapterInfo.Describe(ni.Name, ni.Id);
                 if (desc == null) AdapterInfo.RefreshSoon();   // transient adapter (r10c)
 
                 list.Add(new IfSample(
