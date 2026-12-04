@@ -45,6 +45,7 @@ public class MainWindow : GadgetWindow<NetSettings>
     private readonly TextBlock _totalDownVal = new();
     private readonly StackPanel _ifRows = new();
     private readonly LineGraph _graph = new();
+    private readonly StackPanel _aggSection = new();     // aggregate header+totals+graph (r13 net-d)
 
     // cached per-interface visuals (#21)
     private readonly Dictionary<string, IfBlock> _blocks = new();
@@ -136,24 +137,28 @@ public class MainWindow : GadgetWindow<NetSettings>
 
         // ── speed-test section (r12a) — below the External IP ──
         _spSection.Margin = new Thickness(0, 3, 0, 1);
-        var spHdr = new TextBlock { Text = "Speed Test", Foreground = Theme.White, FontSize = Theme.Body, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 1) };
-        _spSection.Children.Add(spHdr);
+        // header row: "Speed Test" left, "Run test · Test Ext." links right (r13 net-a)
+        var spHdrRow = new Grid();
+        spHdrRow.ColumnDefinitions.Add(new ColumnDefinition());
+        spHdrRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var spHdr = new TextBlock { Text = "Speed Test", Foreground = Theme.White, FontSize = Theme.Body, FontWeight = FontWeights.Bold };
+        Grid.SetColumn(spHdr, 0); spHdrRow.Children.Add(spHdr);
 
-        // two clickable links: open speedtest.net in the browser, or run the local CLI.
-        // Plain TextBlocks (not Hyperlinks): a Hyperlink without NavigateUri renders disabled (r6g).
-        var spLinks = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 2) };
+        // links: open speedtest.net in the browser, or run the local CLI. Plain TextBlocks
+        // (a Hyperlink without NavigateUri renders disabled — r6g).
+        var spLinks = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         var runLink = new TextBlock
         {
             Text = "Run test",
             Foreground = SpeedTest.IsAvailable ? Theme.Blue : Theme.Muted,   // greyed when the CLI is absent
             FontSize = Theme.Body,
             Cursor = Cursors.Hand,
-            ToolTip = SpeedTest.IsAvailable ? "Run speedtest.exe and show the results here" : "speedtest.exe not found on PATH",
+            ToolTip = SpeedTest.IsAvailable ? "Run speedtest.exe and show the results here" : "speedtest.exe not found (PATH or gadget folder)",
             Tag = "clickable",
         };
         runLink.MouseLeftButtonUp += (_, ev) =>
         {
-            if (!SpeedTest.IsAvailable) { _spStatus.Text = "speedtest.exe not on PATH"; _spStatus.Visibility = Visibility.Visible; }
+            if (!SpeedTest.IsAvailable) { _spStatus.Text = "speedtest.exe not found"; _spStatus.Visibility = Visibility.Visible; }
             else if (!_speed.Start()) _spStatus.Text = "Already running…";
             else _spStatus.Text = "Starting…";
             _spStatus.Visibility = Visibility.Visible;
@@ -163,7 +168,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         spLinks.Children.Add(new TextBlock { Text = "  ·  ", Foreground = Theme.Muted, FontSize = Theme.Body });
         var webLink = new TextBlock
         {
-            Text = "Test externally",
+            Text = "Test Ext.",
             Foreground = Theme.Blue,
             FontSize = Theme.Body,
             Cursor = Cursors.Hand,
@@ -177,7 +182,8 @@ public class MainWindow : GadgetWindow<NetSettings>
             ev.Handled = true;
         };
         spLinks.Children.Add(webLink);
-        _spSection.Children.Add(spLinks);
+        Grid.SetColumn(spLinks, 1); spHdrRow.Children.Add(spLinks);
+        _spSection.Children.Add(spHdrRow);
 
         // live progress line (stage + %), shown only while a test runs
         _spStatus.Foreground = Theme.Blue;
@@ -186,24 +192,54 @@ public class MainWindow : GadgetWindow<NetSettings>
         _spStatus.Visibility = Visibility.Collapsed;
         _spSection.Children.Add(_spStatus);
 
-        // result rows: label white, value light-blue (does NOT blink on change, r12a)
-        void Stat(string label, Run val)
-        {
-            var tb = new TextBlock { FontSize = Theme.Body, Margin = new Thickness(0, 0, 0, 0) };
-            tb.Inlines.Add(new Run(label) { Foreground = Theme.White });
-            val.Foreground = Theme.Blue;
-            tb.Inlines.Add(val);
-            _spSection.Children.Add(tb);
-        }
-        Stat("Server:  ", _spServer);
-        Stat("ISP:     ", _spIsp);
-        Stat("Idle:    ", _spIdle);
-        Stat("Download:", _spDown);
-        Stat("  lat:   ", _spDownLat);
-        Stat("Upload:  ", _spUp);
-        Stat("  lat:   ", _spUpLat);
-        Stat("Loss:    ", _spLoss);
-        Stat("Last test:", _spLast);
+        // result rows (values set in RefreshSpeed; no blinking by design). Server + ISP, then a
+        // single up/down line with the ▲green / ▼yellow icons, a ping line, and Loss+Last (r13 net-b).
+        var spServerLine = new TextBlock { FontSize = Theme.Body };
+        spServerLine.Inlines.Add(new Run("Server: ") { Foreground = Theme.White });
+        _spServer.Foreground = Theme.Blue;
+        spServerLine.Inlines.Add(_spServer);
+        _spSection.Children.Add(spServerLine);
+
+        var spIspLine = new TextBlock { FontSize = Theme.Body };
+        spIspLine.Inlines.Add(new Run("ISP: ") { Foreground = Theme.White });
+        _spIsp.Foreground = Theme.Blue;
+        spIspLine.Inlines.Add(_spIsp);
+        _spSection.Children.Add(spIspLine);
+
+        // upload (▲ green) + download (▼ yellow) on one line — icons instead of words, for
+        // consistency with the per-interface and aggregate rate rows
+        _spUp.Foreground = Theme.Green;
+        _spDown.Foreground = Theme.Yellow;
+        var spRatesLine = new TextBlock { FontSize = Theme.Body };
+        spRatesLine.Inlines.Add(new Run("\u25B2 ") { Foreground = Theme.Green });
+        spRatesLine.Inlines.Add(_spUp);
+        spRatesLine.Inlines.Add(new Run("   \u25BC ") { Foreground = Theme.Yellow });
+        spRatesLine.Inlines.Add(_spDown);
+        _spSection.Children.Add(spRatesLine);
+
+        // ping: idle latency (◦ blue) - latency during upload (▲ green) - during download (▼ yellow)
+        _spIdle.Foreground = Theme.Blue;
+        _spUpLat.Foreground = Theme.Green;
+        _spDownLat.Foreground = Theme.Yellow;
+        var spPingLine = new TextBlock { FontSize = Theme.Body };
+        spPingLine.Inlines.Add(new Run("ping: ") { Foreground = Theme.White });
+        spPingLine.Inlines.Add(new Run("\u25CB ") { Foreground = Theme.Blue });
+        spPingLine.Inlines.Add(_spIdle);
+        spPingLine.Inlines.Add(new Run(" - \u25B2 ") { Foreground = Theme.Green });
+        spPingLine.Inlines.Add(_spUpLat);
+        spPingLine.Inlines.Add(new Run(" - \u25BC ") { Foreground = Theme.Yellow });
+        spPingLine.Inlines.Add(_spDownLat);
+        _spSection.Children.Add(spPingLine);
+
+        // Loss + Last test on one line (space after each label; date "dd MMM HH:mm" in RefreshSpeed)
+        _spLoss.Foreground = Theme.Blue;
+        _spLast.Foreground = Theme.Blue;
+        var spLossLine = new TextBlock { FontSize = Theme.Body };
+        spLossLine.Inlines.Add(new Run("Loss: ") { Foreground = Theme.White });
+        spLossLine.Inlines.Add(_spLoss);
+        spLossLine.Inlines.Add(new Run("   Last: ") { Foreground = Theme.White });
+        spLossLine.Inlines.Add(_spLast);
+        _spSection.Children.Add(spLossLine);
         root.Children.Add(_spSection);
 
         // ── show/hide individual per-interface graphs toggle (r12d) — above the first interface ──
@@ -227,14 +263,15 @@ public class MainWindow : GadgetWindow<NetSettings>
         _ifRows.Margin = new Thickness(0, 2, 0, 2);
         root.Children.Add(_ifRows);
 
-        // header + totals right above the aggregate graph (#c/#d r4-r5)
-        root.Children.Add(aggrHdr);
-        root.Children.Add(totalsRow);
+        // ── aggregate group (header + totals + graph); hidden when a single interface is shown (r13 net-d) ──
+        _aggSection.Children.Add(aggrHdr);
+        _aggSection.Children.Add(totalsRow);
 
         // ── traffic graph (upload green / download yellow — #N3) ──
         _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
         _graph.LegendFormat = v => Fmt.Rate(v);
-        root.Children.Add(_graph);
+        _aggSection.Children.Add(_graph);
+        root.Children.Add(_aggSection);
 
         OpenOptions = () => { var w = new OptionsWindow(Cfg) { Owner = this }; w.Show(); };
 
@@ -249,35 +286,60 @@ public class MainWindow : GadgetWindow<NetSettings>
         Closed += (_, _) => _speed.Cancel();
     }
 
-    /// <summary>Interfaces to show: null = auto (all up); otherwise the saved selection, in saved order (#c r5).</summary>
+    /// <summary>Interfaces to show: null = auto (all up); otherwise the saved selection, in saved
+    /// order (#c r5). Wi-Fi adapters are auto-managed — shown only while connected (r13 net-c).</summary>
     private List<string> ResolveSelected()
     {
         var all = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces();
+        var baseList = new List<string>();
 
         if (Cfg.Data.Interfaces == null)
-            return all.Where(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up &&
-                                   n.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Loopback)
-                      .Select(n => n.Id).ToList();
-
-        // re-map saved ids by id first, then by name (ids change across boots/adapters)
-        var resolved = new List<string>();
-        var names = Cfg.Data.InterfaceNames ?? new List<string>();
-        var saved = Cfg.Data.Interfaces;
-        for (int i = 0; i < saved.Count; i++)
         {
-            string idx = saved[i];
-            string name = i < names.Count ? names[i] : "";
-            var ni = all.FirstOrDefault(n => n.Id == idx)
-                  ?? all.FirstOrDefault(n => string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase));
-            if (ni != null && !resolved.Contains(ni.Id)) resolved.Add(ni.Id);
+            baseList = all
+                .Where(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up &&
+                            n.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Loopback)
+                .Select(n => n.Id).ToList();
         }
-        return resolved;
+        else
+        {
+            // re-map saved ids by id first, then by name (ids change across boots/adapters)
+            var names = Cfg.Data.InterfaceNames ?? new List<string>();
+            var saved = Cfg.Data.Interfaces;
+            for (int i = 0; i < saved.Count; i++)
+            {
+                string idx = saved[i];
+                string name = i < names.Count ? names[i] : "";
+                var ni = all.FirstOrDefault(n => n.Id == idx)
+                      ?? all.FirstOrDefault(n => string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase));
+                if (ni != null && !baseList.Contains(ni.Id)) baseList.Add(ni.Id);
+            }
+        }
+
+        // Wi-Fi: keep saved order for adapters still connected, drop those that went away, then
+        // auto-add any Wi-Fi that just joined but wasn't in the saved list (r13 net-c).
+        var result = new List<string>();
+        foreach (var id in baseList)
+        {
+            var ni = all.FirstOrDefault(n => n.Id == id);
+            if (ni != null &&
+                ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211 &&
+                ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
+            result.Add(id);
+        }
+        foreach (var n in all)
+            if (n.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211 &&
+                n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up &&
+                !result.Contains(n.Id)) result.Add(n.Id);
+        return result;
     }
 
     private void Refresh()
     {
         var selected = ResolveSelected();
         var samples = _sampler.Sample(selected);
+
+        // the aggregate group only makes sense with more than one interface (r13 net-d)
+        _aggSection.Visibility = samples.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
 
         // watchdog (#19): if the sampler tick did not advance, re-baseline and keep going
         if (_sampler.Tick == _lastTick)
@@ -422,7 +484,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         _spUp.Text = s.UploadMbps is double ul ? ul.ToString("0.00") + " Mbps" : "---";
         _spUpLat.Text = s.UploadLatMs is double ulat ? ulat.ToString("0.00") + " ms" : "---";
         _spLoss.Text = s.LossPct is double loss ? loss.ToString("0.0") + "%" : "---";
-        _spLast.Text = s.LastRunAt is DateTime when ? when.ToString("dd-MM HH:mm") : "---";
+        _spLast.Text = s.LastRunAt is DateTime when ? when.ToString("dd MMM HH:mm") : "---";
 
         if (s.Running)
         {

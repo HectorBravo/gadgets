@@ -20,7 +20,8 @@ public class MainWindow : GadgetWindow<CpuSettings>
     // dynamic UI parts
     private readonly TextBlock _totalPct = new();
     private readonly TextBlock _cpuName = new();              // processor model line (r6d)
-    private readonly StackPanel _sectionsHost = new();       // one section per processor (r12 cpu-b)
+    private readonly StackPanel _procHost = new();           // per-processor info blocks (r13)
+    private readonly StackPanel _barsHost = new();           // all core bars, grouped per processor (r13)
     private readonly StackPanel _memSection = new();         // separate memory section (r12 cpu-b)
     private readonly StackPanel _memRows = new();            // RAM/Commit/Swap rows inside the memory section
     private readonly TextBlock _memSpeed = new();            // MEM MHz, belongs to memory (not a CPU) (r12 cpu-b)
@@ -30,9 +31,10 @@ public class MainWindow : GadgetWindow<CpuSettings>
     /// then that processor's core rows (numbered within the socket). Rebuilt only when the topology changes.</summary>
     private sealed class Section
     {
-        public int ProcOrdinal;                              // index into Snapshot.Procs (ascending socket)
         public TextBlock Header = new();
-        public TextBlock Stats = new();
+        public TextBlock BaseTurbo = new();
+        public TextBlock Clock = new();
+        public TextBlock Cache = new();
         public readonly List<(TextBlock idx, UsageBar bar, TextBlock mhz, TextBlock pct)> Rows = new();
     }
     private readonly List<Section> _sections = new();
@@ -90,12 +92,11 @@ public class MainWindow : GadgetWindow<CpuSettings>
         };
         root.Children.Add(nameBox);
 
-        // ── per-processor sections (r12 cpu-b): each processor is its own block (name +
-        //    counts + clock + caches + its core rows). Memory is its OWN section below. ──
-        _sectionsHost.Margin = new Thickness(0, 2, 0, 2);
-        root.Children.Add(_sectionsHost);
+        // ── per-processor info blocks (r13): name+counts, base/turbo, clock highest/avg, caches ──
+        _procHost.Margin = new Thickness(0, 2, 0, 2);
+        root.Children.Add(_procHost);
 
-        // ── separate memory section (r12 cpu-b) ──
+        // ── separate memory section (r13 cpu-b): its own group, sitting just ABOVE the core bars ──
         var memHdr = new TextBlock { Text = "Memory", Foreground = Theme.White, FontSize = Theme.Body, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 2, 0, 0) };
         _memSection.Children.Add(memHdr);
         _memSpeed.FontSize = Theme.Body;
@@ -104,6 +105,10 @@ public class MainWindow : GadgetWindow<CpuSettings>
         _memSection.Children.Add(_memRows);            // RAM/Commit/Swap rows live under the memory header
         _memSection.Margin = new Thickness(0, 2, 0, 4);
         root.Children.Add(_memSection);
+
+        // ── all core bars, grouped per processor, BELOW memory and ABOVE the graph ──
+        _barsHost.Margin = new Thickness(0, 2, 0, 2);
+        root.Children.Add(_barsHost);
 
         // ── total history graph ──
         _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
@@ -209,7 +214,8 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
     private void RebuildSections(Snapshot s)
     {
-        _sectionsHost.Children.Clear();
+        _procHost.Children.Clear();
+        _barsHost.Children.Clear();
         _sections.Clear();
         int globalBar = 0;
 
@@ -221,20 +227,30 @@ public class MainWindow : GadgetWindow<CpuSettings>
             else groups.Add((c.Socket, new List<CoreStat> { c }));
         }
 
-        int ordinal = 0;
         foreach (var grp in groups)
         {
-            var sec = new Section { ProcOrdinal = ordinal };
+            var sec = new Section();
+
+            // ── info block: name+counts, base/turbo, clock highest/avg, caches ──
             sec.Header.FontSize = Theme.Body;
-            sec.Header.Margin = new Thickness(0, 3, 0, 0);
-            sec.Stats.FontSize = Theme.Body;
-            sec.Stats.Margin = new Thickness(0, 0, 0, 1);
-            sec.Stats.TextWrapping = TextWrapping.Wrap;
+            sec.BaseTurbo.FontSize = Theme.Body;
+            sec.Clock.FontSize = Theme.Body;
+            sec.Cache.FontSize = Theme.Body;
+            // the clock line ("Highest:" + "Average:") can exceed the fixed gadget width →
+            // wrap instead of clipping at the right edge (r13 cpu-d)
+            sec.Header.TextWrapping = TextWrapping.Wrap;
+            sec.BaseTurbo.TextWrapping = TextWrapping.Wrap;
+            sec.Clock.TextWrapping = TextWrapping.Wrap;
+            sec.Cache.TextWrapping = TextWrapping.Wrap;
+            var info = new StackPanel { Margin = new Thickness(0, 3, 0, 0) };
+            info.Children.Add(sec.Header);
+            info.Children.Add(sec.BaseTurbo);
+            info.Children.Add(sec.Clock);
+            info.Children.Add(sec.Cache);
+            _procHost.Children.Add(info);
 
-            var root = new StackPanel();
-            root.Children.Add(sec.Header);
-            root.Children.Add(sec.Stats);
-
+            // ── that processor's core bars (grouped together, kept below the memory block) ──
+            var barsPanel = new StackPanel();
             var rowsHost = new Grid();
             foreach (var c in grp.cores)
             {
@@ -262,11 +278,10 @@ public class MainWindow : GadgetWindow<CpuSettings>
                 rowsHost.Children.Add(rowGrid);
                 sec.Rows.Add((idx, bar, mhz, pct));
             }
-            root.Children.Add(rowsHost);
+            barsPanel.Children.Add(rowsHost);
+            _barsHost.Children.Add(barsPanel);
 
-            _sectionsHost.Children.Add(root);
             _sections.Add(sec);
-            ordinal++;
         }
     }
 
@@ -294,12 +309,24 @@ public class MainWindow : GadgetWindow<CpuSettings>
                 sec.Header.Inlines.Add(new Run($"{p.Threads} threads") { Foreground = Theme.White });
             }
 
-            sec.Stats.Inlines.Clear();
-            sec.Stats.Inlines.Add(new Run("Clock: ") { Foreground = Theme.White });
-            sec.Stats.Inlines.Add(new Run(p.EffMhz > 0 ? $"{p.EffMhz} MHz" : "—") { Foreground = Theme.Blue });
-            AppendCache(sec, "L1", p.L1Kb);
-            AppendCache(sec, "L2", p.L2Kb);
-            AppendCache(sec, "L3", p.L3Kb);
+            // base + turbo (spec-ish), clock highest + average (live), caches on their own lines (r13)
+            sec.BaseTurbo.Inlines.Clear();
+            sec.BaseTurbo.Inlines.Add(new Run("Base: ") { Foreground = Theme.White });
+            sec.BaseTurbo.Inlines.Add(new Run(Ghz(p.BaseMhz)) { Foreground = Theme.Blue });
+            sec.BaseTurbo.Inlines.Add(new Run("   Turbo: ") { Foreground = Theme.White });
+            sec.BaseTurbo.Inlines.Add(new Run(Ghz(p.TurboMhz)) { Foreground = Theme.Blue });
+
+            sec.Clock.Inlines.Clear();
+            sec.Clock.Inlines.Add(new Run("Clock: Highest: ") { Foreground = Theme.White });
+            sec.Clock.Inlines.Add(new Run(p.HighestMhz > 0 ? $"{p.HighestMhz} MHz" : "\u2014") { Foreground = Theme.Blue });
+            sec.Clock.Inlines.Add(new Run("  Average: ") { Foreground = Theme.White });
+            sec.Clock.Inlines.Add(new Run(p.AvgMhz > 0 ? $"{p.AvgMhz} MHz" : "\u2014") { Foreground = Theme.Blue });
+
+            sec.Cache.Inlines.Clear();
+            AppendCache(sec.Cache, "L1", p.L1Kb);
+            AppendCache(sec.Cache, "L2", p.L2Kb);
+            AppendCache(sec.Cache, "L3", p.L3Kb);
+            sec.Cache.Visibility = sec.Cache.Inlines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         // core rows: the flat socket-grouped core list maps onto the sections in order
@@ -335,12 +362,15 @@ public class MainWindow : GadgetWindow<CpuSettings>
         }
     }
 
-    private static void AppendCache(Section sec, string label, int kb)
+    private static string Ghz(uint mhz) => mhz > 0 ? $"{mhz / 1000.0:0.00} GHz" : "\u2014";
+
+    private static void AppendCache(TextBlock tb, string label, int kb)
     {
         string txt = CacheKb(kb);
         if (txt == null) return;
-        sec.Stats.Inlines.Add(new Run("  " + label + " ") { Foreground = Theme.White });
-        sec.Stats.Inlines.Add(new Run(txt) { Foreground = Theme.Blue });
+        tb.Inlines.Add(new Run(label + " ") { Foreground = Theme.White });
+        tb.Inlines.Add(new Run(txt) { Foreground = Theme.Blue });
+        tb.Inlines.Add(new Run("   ") { Foreground = Theme.White });
     }
 
     private bool _memBuilt;

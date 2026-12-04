@@ -39,6 +39,19 @@ public sealed class SpeedTest
         _cached = true;
         try
         {
+            // 1) alongside the gadget exe — drop speedtest.exe next to NetworkMeter.exe (r13)
+            try
+            {
+                var own = Path.GetDirectoryName(Environment.ProcessPath);
+                if (!string.IsNullOrEmpty(own))
+                {
+                    var local = Path.Combine(own, "speedtest.exe");
+                    if (File.Exists(local)) { _cachedCli = local; return local; }
+                }
+            }
+            catch { /* best effort */ }
+
+            // 2) anywhere on the user's PATH
             var path = Environment.GetEnvironmentVariable("PATH") ?? "";
             foreach (var raw in path.Split(Path.PathSeparator))
             {

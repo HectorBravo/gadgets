@@ -12,8 +12,8 @@ public class BaseSettings
     public double Scale { get; set; } = 1.0;
     /// Window opacity: 0.2 … 1.0 (the panel itself is fully opaque).
     public double Opacity { get; set; } = 1.0;
-    /// Gadgets are NOT always on top by default.
-    public bool AlwaysOnTop { get; set; } = false;
+    /// Gadgets are always on top by default (user request r13b — reverses the earlier default).
+    public bool AlwaysOnTop { get; set; } = true;
     /// Graph height in DIP (all gadgets that draw graphs).
     public double GraphHeight { get; set; } = 60;
 }

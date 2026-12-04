@@ -13,7 +13,7 @@ public static class Fmt
         double v = Math.Max(0, bytes);
         int u = 0;
         while (v >= 1024 && u < units.Length - 1) { v /= 1024; u++; }
-        return u <= 1 ? $"{v:0}{units[u]}" : $"{v:0.00}{units[u]}";
+        return u <= 1 ? $"{v:0} {units[u]}" : $"{v:0.00} {units[u]}";
     }
 
     /// <summary>"1.425MB/s", "0.000MB/s" (original drives-meter style).</summary>
@@ -23,7 +23,7 @@ public static class Fmt
         double v = Math.Max(0, bytesPerSec);
         int u = 0;
         while (v >= 1024 && u < units.Length - 1) { v /= 1024; u++; }
-        return u == 0 ? $"{v:0}{units[u]}" : $"{v:0.000}{units[u]}";
+        return u == 0 ? $"{v:0} {units[u]}" : $"{v:0.000} {units[u]}";
     }
 
     /// <summary>
@@ -64,7 +64,7 @@ public static class Fmt
             < 1000 => n.ToString("000.0"),
             _ => n.ToString("0000"),
         };
-        return text + suffix;
+        return text + " " + suffix;
     }
 
     /// <summary>"367.79Mbit/s", "0.059MB/s" (network meter mixed style).</summary>
@@ -75,7 +75,7 @@ public static class Fmt
         double v = bits;
         int u = 0;
         while (v >= 1000 && u < units.Length - 1) { v /= 1000; u++; }
-        return $"{v:0.00}{units[u]}";
+        return $"{v:0.00} {units[u]}";
     }
 
     /// <summary>Link speed from bits/s: "1Gbps", "100Mbps", "867Mbps" — full units in the
@@ -83,9 +83,9 @@ public static class Fmt
     public static string LinkSpeed(long bitsPerSec)
     {
         double v = Math.Max(0, bitsPerSec);
-        if (v >= 1_000_000_000) return $"{v / 1_000_000_000:0.##}Gbps";
-        if (v >= 1_000_000) return $"{v / 1_000_000:0.##}Mbps";
-        if (v > 0) return $"{v / 1_000:0.##}Kbps";
+        if (v >= 1_000_000_000) return $"{v / 1_000_000_000:0.##} Gbps";
+        if (v >= 1_000_000) return $"{v / 1_000_000:0.##} Mbps";
+        if (v > 0) return $"{v / 1_000:0.##} Kbps";
         return "0";
     }
 
@@ -94,10 +94,10 @@ public static class Fmt
     public static string LinkSpeedLong(long bitsPerSec)
     {
         double v = Math.Max(0, bitsPerSec);
-        if (v >= 1_000_000_000) return $"{v / 1_000_000_000:0.##}Gbps";
-        if (v >= 1_000_000) return $"{v / 1_000_000:0.##}Mbps";
-        if (v > 0) return $"{v / 1_000:0.##}Kbps";
-        return "0bps";
+        if (v >= 1_000_000_000) return $"{v / 1_000_000_000:0.##} Gbps";
+        if (v >= 1_000_000) return $"{v / 1_000_000:0.##} Mbps";
+        if (v > 0) return $"{v / 1_000:0.##} Kbps";
+        return "0 bps";
     }
 }
 
