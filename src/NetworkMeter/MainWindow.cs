@@ -18,6 +18,29 @@ public class MainWindow : GadgetWindow<NetSettings>
     private readonly Grid _extGrid = new();             // ⟳ + Ext IP line (r5f)
     private readonly TextBlock _extIpLine = new();
     private string? _prevExtShown;                      // change-detect for the blink (r8-e)
+
+    // External-IP country (r12b) — a line under the IP, blinks when it changes
+    private readonly TextBlock _countryLine = new();
+    private readonly Run _countryVal = new("---");        // value part (blink flashes the line)
+    private string? _prevCountry;
+
+    // Speed-test section (r12a) — below the External IP; runs speedtest.exe when on PATH
+    private readonly SpeedTest _speed = new();
+    private readonly StackPanel _spSection = new();
+    private readonly Run _spServer = new("---");
+    private readonly Run _spIsp = new("---");
+    private readonly Run _spIdle = new("---");
+    private readonly Run _spDown = new("---");
+    private readonly Run _spDownLat = new("---");
+    private readonly Run _spUp = new("---");
+    private readonly Run _spUpLat = new("---");
+    private readonly Run _spLoss = new("---");
+    private readonly Run _spLast = new("---");
+    private readonly TextBlock _spStatus = new();        // live progress while a test runs
+
+    // show/hide individual (per-interface) graphs toggle (r12d)
+    private readonly TextBlock _graphsToggle = new();
+
     private readonly TextBlock _totalUpVal = new();
     private readonly TextBlock _totalDownVal = new();
     private readonly StackPanel _ifRows = new();
@@ -103,6 +126,103 @@ public class MainWindow : GadgetWindow<NetSettings>
         Grid.SetColumn(_extIpLine, 1); extGrid.Children.Add(_extIpLine);
         root.Children.Add(extGrid);
 
+        // ── External-IP country (r12b) — a line under the IP, blinks when it changes ──
+        _countryLine.FontSize = Theme.Body;
+        _countryLine.Margin = new Thickness(0, 0, 0, 1);
+        _countryLine.Inlines.Add(new Run("Country: ") { Foreground = Theme.White });
+        _countryVal.Foreground = Theme.Blue;
+        _countryLine.Inlines.Add(_countryVal);
+        root.Children.Add(_countryLine);
+
+        // ── speed-test section (r12a) — below the External IP ──
+        _spSection.Margin = new Thickness(0, 3, 0, 1);
+        var spHdr = new TextBlock { Text = "Speed Test", Foreground = Theme.White, FontSize = Theme.Body, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 1) };
+        _spSection.Children.Add(spHdr);
+
+        // two clickable links: open speedtest.net in the browser, or run the local CLI.
+        // Plain TextBlocks (not Hyperlinks): a Hyperlink without NavigateUri renders disabled (r6g).
+        var spLinks = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 2) };
+        var runLink = new TextBlock
+        {
+            Text = "Run test",
+            Foreground = SpeedTest.IsAvailable ? Theme.Blue : Theme.Muted,   // greyed when the CLI is absent
+            FontSize = Theme.Body,
+            Cursor = Cursors.Hand,
+            ToolTip = SpeedTest.IsAvailable ? "Run speedtest.exe and show the results here" : "speedtest.exe not found on PATH",
+            Tag = "clickable",
+        };
+        runLink.MouseLeftButtonUp += (_, ev) =>
+        {
+            if (!SpeedTest.IsAvailable) { _spStatus.Text = "speedtest.exe not on PATH"; _spStatus.Visibility = Visibility.Visible; }
+            else if (!_speed.Start()) _spStatus.Text = "Already running…";
+            else _spStatus.Text = "Starting…";
+            _spStatus.Visibility = Visibility.Visible;
+            ev.Handled = true;
+        };
+        spLinks.Children.Add(runLink);
+        spLinks.Children.Add(new TextBlock { Text = "  ·  ", Foreground = Theme.Muted, FontSize = Theme.Body });
+        var webLink = new TextBlock
+        {
+            Text = "Test externally",
+            Foreground = Theme.Blue,
+            FontSize = Theme.Body,
+            Cursor = Cursors.Hand,
+            ToolTip = "Open speedtest.net in the default browser",
+            Tag = "clickable",
+        };
+        webLink.MouseLeftButtonUp += (_, ev) =>
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = "https://speedtest.net", UseShellExecute = true }); }
+            catch { }
+            ev.Handled = true;
+        };
+        spLinks.Children.Add(webLink);
+        _spSection.Children.Add(spLinks);
+
+        // live progress line (stage + %), shown only while a test runs
+        _spStatus.Foreground = Theme.Blue;
+        _spStatus.FontSize = Theme.Body;
+        _spStatus.Margin = new Thickness(0, 0, 0, 1);
+        _spStatus.Visibility = Visibility.Collapsed;
+        _spSection.Children.Add(_spStatus);
+
+        // result rows: label white, value light-blue (does NOT blink on change, r12a)
+        void Stat(string label, Run val)
+        {
+            var tb = new TextBlock { FontSize = Theme.Body, Margin = new Thickness(0, 0, 0, 0) };
+            tb.Inlines.Add(new Run(label) { Foreground = Theme.White });
+            val.Foreground = Theme.Blue;
+            tb.Inlines.Add(val);
+            _spSection.Children.Add(tb);
+        }
+        Stat("Server:  ", _spServer);
+        Stat("ISP:     ", _spIsp);
+        Stat("Idle:    ", _spIdle);
+        Stat("Download:", _spDown);
+        Stat("  lat:   ", _spDownLat);
+        Stat("Upload:  ", _spUp);
+        Stat("  lat:   ", _spUpLat);
+        Stat("Loss:    ", _spLoss);
+        Stat("Last test:", _spLast);
+        root.Children.Add(_spSection);
+
+        // ── show/hide individual per-interface graphs toggle (r12d) — above the first interface ──
+        _graphsToggle.FontSize = Theme.Body;
+        _graphsToggle.Foreground = Theme.Blue;
+        _graphsToggle.Cursor = Cursors.Hand;
+        _graphsToggle.Margin = new Thickness(0, 3, 0, 1);
+        _graphsToggle.Tag = "clickable";
+        _graphsToggle.Text = Cfg.Data.ShowInterfaceGraphs ? "Hide individual graphs" : "Show individual graphs";
+        _graphsToggle.MouseLeftButtonUp += (_, ev) =>
+        {
+            Cfg.Data.ShowInterfaceGraphs = !Cfg.Data.ShowInterfaceGraphs;
+            Cfg.Save();
+            _graphsToggle.Text = Cfg.Data.ShowInterfaceGraphs ? "Hide individual graphs" : "Show individual graphs";
+            _blockKey = "";               // force a block rebuild so the graphs show/hide now
+            ev.Handled = true;
+        };
+        root.Children.Add(_graphsToggle);
+
         // ── per-interface blocks ──
         _ifRows.Margin = new Thickness(0, 2, 0, 2);
         root.Children.Add(_ifRows);
@@ -124,6 +244,9 @@ public class MainWindow : GadgetWindow<NetSettings>
         _timer.Start();
 
         var updater = new UpdateNotifier<NetSettings>(this, new UpdateService("network-meter", "NetworkMeter.exe"));
+
+        // stop any in-flight speed test when the gadget closes (no orphaned CLI process)
+        Closed += (_, _) => _speed.Cancel();
     }
 
     /// <summary>Interfaces to show: null = auto (all up); otherwise the saved selection, in saved order (#c r5).</summary>
@@ -205,6 +328,23 @@ public class MainWindow : GadgetWindow<NetSettings>
         }
         else { _extGrid.Visibility = Visibility.Collapsed; _prevExtShown = null; }
 
+        // country line (r12b): under the External IP; blinks when the country changes
+        if (Cfg.Data.ShowExtIP)
+        {
+            string country = _extIp.Country;
+            _countryLine.Visibility = Visibility.Visible;
+            if (!string.Equals(country, _prevCountry, StringComparison.Ordinal))
+            {
+                if (_prevCountry != null) Blinker.Flash(_countryLine);
+                _countryVal.Text = country;
+                _prevCountry = country;
+            }
+        }
+        else { _countryLine.Visibility = Visibility.Collapsed; _prevCountry = null; }
+
+        // speed-test section (r12a): refresh the stored snapshot into the value Runs
+        RefreshSpeed();
+
         // rebuild interface blocks only when the set changed (#21)
         string key = string.Join(",", samples.Select(s => s.Id));
         if (key != _blockKey)
@@ -236,9 +376,10 @@ public class MainWindow : GadgetWindow<NetSettings>
         }
 
         double graphHeight = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
+        bool showGraphs = Cfg.Data.ShowInterfaceGraphs;   // r12d per-interface graph toggle
         foreach (var s in samples)
             if (_blocks.TryGetValue(s.Id, out var b) && perIf.TryGetValue(s.Id, out var h))
-                b.Update(s, Cfg.Data.SpeedUnit, h.tx, h.rx, cap, graphHeight, gmax > 0 ? gmax : null);
+                b.Update(s, Cfg.Data.SpeedUnit, h.tx, h.rx, cap, graphHeight, gmax > 0 ? gmax : null, showGraphs);
 
         // totals row: aggregate up/down over all shown interfaces (#new)
         _totalUpVal.Text = Fmt.RateU(Math.Max(0, _sampler.TxHist.Count > 0 ? _sampler.TxHist[_sampler.TxHist.Count - 1] : 0), Cfg.Data.SpeedUnit);
@@ -265,6 +406,43 @@ public class MainWindow : GadgetWindow<NetSettings>
         var r = new double[cap];
         Array.Copy(a, a.Length - cap, r, 0, cap);
         return r;
+    }
+
+    /// <summary>Copy the latest speed-test snapshot into the value Runs (r12a). Values that
+    /// haven't arrived yet (or when no test has ever run) stay "---". No blinking here by design.</summary>
+    private void RefreshSpeed()
+    {
+        var s = _speed.Snapshot();
+
+        _spServer.Text = s.Server ?? "---";
+        _spIsp.Text = s.Isp ?? "---";
+        _spIdle.Text = s.IdleMs is double idle ? idle.ToString("0.00") + " ms" : "---";
+        _spDown.Text = s.DownloadMbps is double dl ? dl.ToString("0.00") + " Mbps" : "---";
+        _spDownLat.Text = s.DownloadLatMs is double dlat ? dlat.ToString("0.00") + " ms" : "---";
+        _spUp.Text = s.UploadMbps is double ul ? ul.ToString("0.00") + " Mbps" : "---";
+        _spUpLat.Text = s.UploadLatMs is double ulat ? ulat.ToString("0.00") + " ms" : "---";
+        _spLoss.Text = s.LossPct is double loss ? loss.ToString("0.0") + "%" : "---";
+        _spLast.Text = s.LastRunAt is DateTime when ? when.ToString("dd-MM HH:mm") : "---";
+
+        if (s.Running)
+        {
+            string stage = s.Stage switch
+            {
+                "" => "Connecting…",
+                "latency" => "Latency…",
+                "download" => $"Download {s.Progress}%",
+                "upload" => $"Upload {s.Progress}%",
+                _ => "Running…",
+            };
+            _spStatus.Text = stage;
+            _spStatus.Visibility = Visibility.Visible;
+        }
+        else if (s.Error != null && !s.HasResult)
+        {
+            _spStatus.Text = s.Error;                 // surface a fatal CLI error (bad server, no net…)
+            _spStatus.Visibility = Visibility.Visible;
+        }
+        else _spStatus.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>One interface: name + adapter description, link/▲/▼ on one line with the
@@ -301,7 +479,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         private int _prevWifiCh;
         private string? _prevWifiBand;
 
-        public void Update(IfSample s, RateUnit unit, double[] txSeries, double[] rxSeries, int capSeconds, double graphHeight, double? sharedMax)
+        public void Update(IfSample s, RateUnit unit, double[] txSeries, double[] rxSeries, int capSeconds, double graphHeight, double? sharedMax, bool showGraphs)
         {
             // connection name (bold white) + adapter description below (muted, non bold) (#20, r6c)
             _nameLine.Text = s.Name;
@@ -365,6 +543,8 @@ public class MainWindow : GadgetWindow<NetSettings>
                 new("up", txSeries, Theme.Hex("#bfffb2")),
                 new("down", rxSeries, Theme.Hex("#ffe14d")),
             });
+            // r12d: honor the in-gadget "show/hide individual graphs" toggle
+            _graph.Visibility = showGraphs ? Visibility.Visible : Visibility.Collapsed;
 
             // blink 5 s on link up/down, link-speed change, or address appearing/changing (r8-e)
             string? ipNow = s.Up ? s.Ipv4 : null;      // "down" ⇒ treated as null ("—") so going down/up blinks

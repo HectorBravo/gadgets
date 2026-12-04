@@ -2,16 +2,27 @@ using System.Diagnostics;
 
 namespace HectorBravo.Gadgets.NetworkMeter;
 
-/// <summary>Fetches the machine-wide external IPv4 via a hidden PowerShell (api.ipify.org).</summary>
+/// <summary>
+/// Fetches the machine-wide external IPv4 (api.ipify.org) and, from it, the associated
+/// country (ip-api.com) via a hidden PowerShell. Both run in the background and are cached;
+/// the country is re-resolved only when the IP changes, so the UI can blink on change (r12b).
+/// </summary>
 public sealed class ExternalIp
 {
     private readonly object _lock = new();
     private string? _value;          // null = unknown, "n/a" = failed
+    private string? _country;        // null = unknown, "n/a" = failed
     private bool _fetching;
 
     public string Display
     {
         get { lock (_lock) return _value ?? "…"; }
+    }
+
+    /// <summary>Country of the external IP ("…" pending, "n/a" failed, else the name).</summary>
+    public string Country
+    {
+        get { lock (_lock) return _country ?? "…"; }
     }
 
     public bool Fetching { get { lock (_lock) return _fetching; } }
@@ -28,7 +39,11 @@ public sealed class ExternalIp
         Task.Run(() =>
         {
             string result = FetchBlocking();
-            lock (_lock) { _value = result; _fetching = false; }
+            // country follows the IP: only query the geo service when the address changed
+            string? country;
+            lock (_lock) country = (IsValidIpv4(result) && result == _value) ? _country : null;
+            if (country == null) country = IsValidIpv4(result) ? FetchCountryBlocking(result) : "n/a";
+            lock (_lock) { _value = result; _country = country; _fetching = false; }
         });
     }
 
@@ -49,6 +64,28 @@ public sealed class ExternalIp
             string stdout = p.StandardOutput.ReadToEnd().Trim();
             if (!p.WaitForExit(20000)) { try { p.Kill(); } catch { } return "n/a"; }
             return IsValidIpv4(stdout) ? stdout : "n/a";
+        }
+        catch { return "n/a"; }
+    }
+
+    /// <summary>Country name for the given public IPv4 (ip-api.com free endpoint).</summary>
+    private static string FetchCountryBlocking(string ip)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo("powershell.exe",
+                "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command " +
+                "\"try{$j=Invoke-RestMethod -UseBasicParsing -Uri 'http://ip-api.com/json/" + ip + "?fields=status,country' -TimeoutSec 15; if($j.status -eq 'success'){$j.country}}catch{exit 1}\"")
+            {
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            using var p = Process.Start(psi);
+            if (p == null) return "n/a";
+            string stdout = p.StandardOutput.ReadToEnd().Trim();
+            if (!p.WaitForExit(20000)) { try { p.Kill(); } catch { } return "n/a"; }
+            return string.IsNullOrEmpty(stdout) ? "n/a" : stdout;
         }
         catch { return "n/a"; }
     }
