@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 04-12-2026 18:03:28 | [T14: Round 12 — network speed-test (Ookla CLI live) + ext-IP country + per-interface graph toggle; drives rate line right-aligned like network + graph toggle; CPU L1/L2/L3 caches + per-processor sections with memory separated](#task-t14-round-12--network-speed-test-ookla-cli-live--ext-ip-country--per-interface-graph-toggle-drives-rate-line-right-aligned-like-network--graph-toggle-cpu-l1l2l3-caches--per-processor-sections-with-memory-separated) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">pending</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 0/12 | 0m | none |
 | 03-12-2026 06:06:17 | [T13: Round 11 — drives read/write icons hug values (Dock.Right), WireGuard adapter 2nd line via MSFT_NetAdapter (name+GUID), network options live-refresh (returned adapter un-greys, new tunnel selectable)](#task-t13-round-11--drives-readwrite-icons-hug-values-dockright-wireguard-adapter-2nd-line-via-msft_netadapter-nameguid-network-options-live-refresh-returned-adapter-un-greys-new-tunnel-selectable) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 20m | none |
 | 03-12-2026 04:10:00 | [T11: Round 8+9 — drives rates VERIFIED with live 10 GB copy (LogicalDisk-first), TickList drag oscillation fix, Wi-Fi per-GUID SSID/band, interface names left+fit-only font, IP dash when down, neutral scope, aggregated right-aligned, ext-IP blink, bin published](#task-t11-round-89--drives-rates-verified-with-live-10-gb-copy-logicaldisk-first-ticklist-drag-oscillation-fix-wi-fi-per-guid-ssidband-interface-names-leftfit-only-font-ip-dash-when-down-neutral-scope-aggregated-right-aligned-ext-ip-blink-bin-published) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 11/11 | 70m | none |
 | 03-12-2026 05:35:00 | [T12: Round 10 - update-line blink, network reorder persists, wifi channel, transient-iface memory](#task-t12-round-10--update-line-blink-network-reorder-persists-wifi-channel-transient-iface-memory) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 7/7 | 15m | none |
@@ -15,6 +16,42 @@
 > ✅ **6 completed task(s)** — [View completed tasks](#completed-tasks)
 
 ---
+
+## Task T14: Round 12 — network speed-test (Ookla CLI live) + ext-IP country + per-interface graph toggle; drives rate line right-aligned like network + graph toggle; CPU L1/L2/L3 caches + per-processor sections with memory separated
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 04-12-2026 18:03:28
+- **Last Updated**: 04-12-2026 19:04:00
+- **Time Spent**: 1h 0m
+- **Branch**: [`feat/ai-round-12`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-12)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Ookla CLI** (`speedtest.exe` 1.2.0.84 on user PATH at d:\destr0): captured the raw stdout stream to learn exactly when each value is printed (120 CR-updates). Format: `Server: <name> (id: N)` / `ISP: <isp>` / `Idle Latency: 3.97 ms (…)` then `Download: <x> Mbps [bar] <n>%   - latency: <y> ms` (CR-updating) → final `Download: <x> Mbps (data used …)` + `  <y> ms  (jitter …)`; same for Upload; then `Packet Loss: 0.0%`. Flags used: `--progress=yes --accept-license --accept-gdpr -f human-readable`. The CLI emits progress even when stdout is redirected (proven).
+  - Country: external IP via api.ipify.org (existing); country needs a geo provider → add a background fetch (ip-api.com/json/<ip> → country), TTL-cached with the IP, blink on change.
+  - Clickable links inside a gadget must set `Tag = "clickable"` (GadgetWindow.OnMouseDown→IsClickable lets the press through) and use `MouseLeftButtonUp` (Hyperlink needs NavigateUri or RequestNavigate never fires — see r6g note in code).
+  - **CRITICAL — live streaming**: the Ookla CLI refreshes progress with a **lone `\r`** (no `\n`). .NET `Process.BeginOutputReadLine`/`OutputDataReceived` only fires on `\n`/EOF, so a probe proved the event stream stayed EMPTY for the whole run — live progress would never reach the UI. Fix: `SpeedTest.cs` reads the raw `BaseStream` itself (`PumpStream`), decoding UTF-8 incrementally and splitting on BOTH `\r` and `\n`. (probe1 manual read streamed all ~108 updates; probe2 via OutputDataReceived got 0 → confirmed.)
+  - **CRITICAL — CPU caches per socket**: `GetLogicalProcessorInformationEx(RelationCache)` entry (elen=56). Verified offsets on the i7-12700K: `Level` @entry+8, `CacheSize` (bytes) @entry+12 (gave 49152/32768/1310720/26214400 → 48/32 KB, 1.25 MB, 25 MB ✓), `Type` @+16. The **GROUP_AFFINITY Mask is @entry+40 and Group @entry+48** — NOT @32/@40 (the earlier draft read mask@32 which is a constant `0x0001000000000000`, not the affinity). Reading @32 made every cache attribute to socket 0 → on the user's **dual Xeon** CPU1 would show no caches. Fixed to @40/@48 (guard elen>=50).
+
+### Subtasks / Plan
+
+- [x] 1 - Network Settings: ShowInterfaceGraphs flag (default on)
+- [x] 2 - ExternalIp: also resolve country (bg, TTL) + expose Country
+- [x] 3 - SpeedTest.cs: run Ookla CLI, parse live values + availability check (BaseStream reader for lone-\r)
+- [x] 4 - Network MainWindow: country line (blink), speed-test section (Server/ISP/Idle/Down+lat/Up+lat/Loss/Last + Run + speedtest.net links), interface-graph toggle above first interface
+- [x] 5 - Network IfBlock.Update: honor ShowInterfaceGraphs
+- [x] 6 - Drives MainWindow: read/write on ONE right-aligned line like network (per-drive + aggregate)
+- [x] 7 - Drives: interface/drive graph show/hide toggle above first drive
+- [x] 8 - CPU Sampler: per-socket cache sizes via GetLogicalProcessorInformationEx(RelationCache), affinity @40/@48 (fixed)
+- [x] 9 - CPU MainWindow: per-processor sections (counts+clock+caches) + memory separated into its own group
+- [x] 10 - build all 5 projects (0 errors, exit=0 each)
+- [x] 11 - render harness screenshots + compare to requests (cpu/drives/network all correct)
+- [x] 12 - publish framework-dependent exes to bin + smoke test + push + update log
+
+### Full Context Notes for AI Agents
+
+Gadget width const GadgetWindow.GadgetWidth=236. Theme: White labels, Blue values (#87cefa), Green/Yellow/Red ramp via Theme.Usage; Body font 13. Network gadget order in MainWindow ctor: header, [totals built later], extGrid(⟳+ExtIP), _ifRows, aggrHdr, totalsRow(▲▼ right), graph. Country + speed-test go BELOW extGrid. Drives rate style reference = network IfBlock._ratesLine (single TextBlock, HorizontalAlignment=Right, ▲green value ▼yellow value inline). CPU MainWindow layout (current): header, _cpuName(Viewbox), _procRows (one TextBlock/proc: counts), _speedLine (per-proc clock + MEM), _memRows (RAM/Commit/Swap via AddMemRow left+pct right), _coresHost (flat rows, global 1-based), graph. CPU rework: group per processor — each proc section = header line (name + P/E/T counts colored) + clock line + cache line (L1/L2/L3), then that proc's core rows (number within the section); RAM/Commit/Swap become their own "Memory" section (not under a proc). Core→socket via Sampler._socketMap; need Sampler to expose cores grouped by socket + per-socket caches. TickList.IsBusy used by network options live-refresh (r11). Render harness pattern: copy vis.csproj + Program.cs from an earlier ai_artifacts\*\vis folder into the session ai dir, `dotnet run -c Release` (it Show()s each window off-screen at Left=-32000 and RenderTargetBitmap to shots\*.png). Publish: `dotnet publish src\<p>\<p>.csproj -c Release -o src\<p>\bin\publish-fd -r win-x64 --self-contained false -p:PublishSingleFile=true`, copy exe to bin. PowerShell here mangles multi-command arrays + treats git stderr as error → run one self-contained command per call; git push verify via `git ls-remote origin <br>`.
 
 ## Task T13: Round 11 — drives read/write icons hug values (Dock.Right), WireGuard adapter 2nd line via MSFT_NetAdapter (name+GUID), network options live-refresh (returned adapter un-greys, new tunnel selectable)
 
