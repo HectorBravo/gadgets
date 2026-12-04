@@ -25,7 +25,7 @@
 - **Last Updated**: 04-12-2026 19:04:00
 - **Time Spent**: 1h 0m
 - **Branch**: [`feat/ai-round-12`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-12)
-- **Commit(s)**: pending
+- **Commit(s)**: [d375080](https://github.com/HectorBravo/gadgets/commit/d375080) (code); log [2e8b2ed](https://github.com/HectorBravo/gadgets/commit/2e8b2ed)
 - **Blockers**: none
 - **Findings & Notes**:
   - **Ookla CLI** (`speedtest.exe` 1.2.0.84 on user PATH at d:\destr0): captured the raw stdout stream to learn exactly when each value is printed (120 CR-updates). Format: `Server: <name> (id: N)` / `ISP: <isp>` / `Idle Latency: 3.97 ms (…)` then `Download: <x> Mbps [bar] <n>%   - latency: <y> ms` (CR-updating) → final `Download: <x> Mbps (data used …)` + `  <y> ms  (jitter …)`; same for Upload; then `Packet Loss: 0.0%`. Flags used: `--progress=yes --accept-license --accept-gdpr -f human-readable`. The CLI emits progress even when stdout is redirected (proven).
