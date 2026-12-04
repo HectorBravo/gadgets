@@ -10,8 +10,11 @@ public enum CoreKind { NormalCore, EfficientCore, Thread }
 /// belongs to and its 1-based number WITHIN that socket (r12 cpu-b: sections per processor).</summary>
 public record CoreStat(double Pct, uint ClockMhz, CoreKind Kind, int Socket, int Number);
 
-/// <summary>Per-processor (socket) summary for the header lines (r5f) incl. its cache sizes in KB (r12 cpu-a).</summary>
-public record ProcInfo(string Name, int PCores, int ECores, int Threads, uint EffMhz, int L1Kb, int L2Kb, int L3Kb);
+/// <summary>Per-processor (socket) summary for the header lines (r5f/r13): counts, live
+/// highest/average effective clock, spec base clock and an observed turbo/boost peak, and
+/// its cache sizes in KB (r12 cpu-a).</summary>
+public record ProcInfo(string Name, int PCores, int ECores, int Threads,
+    uint HighestMhz, uint AvgMhz, uint BaseMhz, uint TurboMhz, int L1Kb, int L2Kb, int L3Kb);
 
 public record Snapshot(
     double TotalPct,
@@ -85,6 +88,11 @@ public sealed class Sampler
 
     // socket → (L1 KB, L2 KB, L3 KB) from GetLogicalProcessorInformationEx(RelationCache), read once (r12 cpu-a)
     private readonly Dictionary<int, (int l1, int l2, int l3)> _cacheBySocket = new();
+
+    // per-socket base clock (MHz) from Win32_Processor.MaxClockSpeed, in socket order (r13 cpu-e)
+    private List<uint> _wmiBase = new();
+    // per-socket observed peak effective clock — a boost/turbo proxy (the max this socket reaches)
+    private readonly Dictionary<int, uint> _sockPeak = new();
 
     public readonly record struct CoreEntry(int Logical, CoreKind Kind);
 
@@ -180,11 +188,11 @@ public sealed class Sampler
     /// </summary>
     private List<ProcInfo> BuildProcInfo()
     {
-        var bySocket = new SortedDictionary<int, (int p, int e, int t, ulong mhzSum, int mhzN)>();
+        var bySocket = new SortedDictionary<int, (int p, int e, int t, ulong mhzSum, int mhzN, uint mhzMax)>();
         foreach (var en in _ordered)
         {
             int s = _socketMap.TryGetValue(en.Logical, out int v) ? v : 0;
-            var cur = bySocket.TryGetValue(s, out var sv) ? sv : (p: 0, e: 0, t: 0, mhzSum: 0UL, mhzN: 0);
+            var cur = bySocket.TryGetValue(s, out var sv) ? sv : (p: 0, e: 0, t: 0, mhzSum: 0UL, mhzN: 0, mhzMax: 0u);
             switch (en.Kind)
             {
                 case CoreKind.NormalCore: cur.p++; break;
@@ -192,7 +200,7 @@ public sealed class Sampler
                 default: cur.t++; break;
             }
             uint clk = en.Logical < _clockNow.Length ? _clockNow[en.Logical] : 0;
-            if (clk > 0) { cur.mhzSum += clk; cur.mhzN++; }
+            if (clk > 0) { cur.mhzSum += clk; cur.mhzN++; if (clk > cur.mhzMax) cur.mhzMax = clk; }
             bySocket[s] = cur;
         }
 
@@ -200,13 +208,23 @@ public sealed class Sampler
         int idx = 0;
         foreach (var (s, v) in bySocket)
         {
-            uint mhz = v.mhzN > 0 ? (uint)Math.Round((double)v.mhzSum / v.mhzN) : 0;
+            uint avg = v.mhzN > 0 ? (uint)Math.Round((double)v.mhzSum / v.mhzN) : 0;
+            uint peak = v.mhzMax;
+            uint baseMhz = idx < _wmiBase.Count && _wmiBase[idx] > 0 ? _wmiBase[idx] : 0;
+            // turbo = the highest effective clock this socket has reached (sticky), clamped to at
+            // least its spec base. The live per-core estimate is low at idle, so without the clamp
+            // "Turbo" could read below "Base". Windows exposes no per-core turbo without a kernel
+            // driver, so this is the best available estimate (r13 cpu-e).
+            uint observed = _sockPeak.TryGetValue(s, out uint prev) ? Math.Max(prev, peak) : peak;
+            _sockPeak[s] = observed;
+            uint turbo = baseMhz > 0 ? Math.Max(observed, baseMhz) : observed;
+            if (baseMhz == 0) baseMhz = peak;
             var c = _cacheBySocket.TryGetValue(s, out var cv) ? cv : (l1: 0, l2: 0, l3: 0);
-            list.Add(new ProcInfo($"CPU{idx}", v.p, v.e, v.t, mhz, c.l1, c.l2, c.l3));
+            list.Add(new ProcInfo($"CPU{idx}", v.p, v.e, v.t, peak, avg, baseMhz, turbo, c.l1, c.l2, c.l3));
             idx++;
         }
         if (list.Count == 0)
-            list.Add(new ProcInfo("CPU0", _nCpu, 0, 0, _clockMhz, 0, 0, 0));
+            list.Add(new ProcInfo("CPU0", _nCpu, 0, 0, _clockMhz, _clockMhz, _clockMhz, _clockMhz, 0, 0, 0));
         return list;
     }
 
@@ -250,6 +268,59 @@ public sealed class Sampler
     /// layouts. One NUMA node per socket is the norm (dual Xeon → nodes 0/1).
     /// </summary>
     private void BuildSocketMap()
+    {
+        _socketMap.Clear();
+        // Preferred: RelationProcessorPackage = one entry per physical socket, independent of
+        // BIOS NUMA on/off. NUMA alone collapsed a dual Xeon to a single node (r13 cpu-c — only
+        // CPU0 showed); the package relation is the authoritative socket discriminator.
+        BuildSocketMapPackage();
+        if (_socketMap.Count == 0) BuildSocketMapNuma();   // fallback for anything unusual
+    }
+
+    /// <summary>logical → socket via GetLogicalProcessorInformationEx(RelationProcessorPackage=3).
+    /// Each entry payload (@8) is a GROUP_AFFINITY { Mask u64 @8, Group u16 @16 }; entries come
+    /// in socket order, so entry k → socket k (this covers sockets beyond two as well).</summary>
+    private void BuildSocketMapPackage()
+    {
+        try
+        {
+            const int RelationProcessorPackage = 3;
+            int size = 0;
+            GetLogicalProcessorInformationEx(RelationProcessorPackage, IntPtr.Zero, ref size);
+            if (size <= 0) return;
+            IntPtr buf = Marshal.AllocHGlobal(size);
+            try
+            {
+                if (!GetLogicalProcessorInformationEx(RelationProcessorPackage, buf, ref size)) return;
+                int pos = 0, pkg = 0;
+                while (pos + 8 <= size)
+                {
+                    IntPtr e = buf + pos;
+                    uint elen = (uint)Marshal.ReadInt32(e, 4);
+                    if (elen < 24 || pos + elen > size) break;
+
+                    ulong mask = unchecked((ulong)Marshal.ReadInt64(e, 8));
+                    int grp = (ushort)Marshal.ReadInt16(e, 16);
+                    if (grp != 0xFFFF)
+                        for (int b = 0; b < 64; b++)
+                            if ((mask & (1UL << b)) != 0)
+                            {
+                                int gi = grp * 64 + b;
+                                if (gi < _nCpu) _socketMap[gi] = pkg;
+                            }
+                    pkg++;
+                    pos += (int)elen;
+                }
+            }
+            finally { Marshal.FreeHGlobal(buf); }
+        }
+        catch { _socketMap.Clear(); }
+    }
+
+    /// <summary>Fallback: logical → socket via GetLogicalProcessorInformationEx(RelationNumaNode)
+    /// (r6b). Entry payload (@8): NodeNumber u32, GroupCount u32, then GROUP_AFFINITY array
+    /// {u64 Mask, u16 Group, pad}. One NUMA node per socket is the norm on BIOSes where it's on.</summary>
+    private void BuildSocketMapNuma()
     {
         try
         {
@@ -576,21 +647,36 @@ public sealed class Sampler
         Task.Run(() =>
         {
             var names = new List<string>();
+            var baseClocks = new List<uint>();
             try
             {
-                using var q = new ManagementObjectSearcher("SELECT Name FROM Win32_Processor");
+                using var q = new ManagementObjectSearcher("SELECT Name, MaxClockSpeed FROM Win32_Processor");
                 foreach (ManagementObject o in q.Get())
-                    try { names.Add(Convert.ToString(o["Name"])?.Trim() ?? ""); } catch { }
+                {
+                    try { names.Add(Convert.ToString(o["Name"])?.Trim() ?? ""); } catch { names.Add(""); }
+                    uint bc = 0;
+                    try { bc = Convert.ToUInt32(o["MaxClockSpeed"]); } catch { }
+                    baseClocks.Add(bc);
+                }
             }
             catch { /* stay nameless */ }
+
+            // per-socket base clock (MHz) in WMI/socket order (r13 cpu-e)
+            if (baseClocks.Any(b => b > 0)) _wmiBase = baseClocks;
 
             names.RemoveAll(n => n.Length == 0);
             if (names.Count > 0)
             {
-                var distinct = names.Distinct().ToList();
-                _procNames = distinct.Count == 1
-                    ? (names.Count > 1 ? $"{distinct[0]}  ×{names.Count}" : distinct[0])
-                    : string.Join("  +  ", distinct);
+                // strip the trailing "@ <freq>" clause (shown separately now) and drop the old
+                // "×N" duplication marker the user objected to (r13 cpu-e)
+                static string Clean(string n)
+                {
+                    int at = n.IndexOf('@');
+                    if (at >= 0) n = n.Substring(0, at);
+                    return n.Trim();
+                }
+                var distinct = names.Select(Clean).Distinct().ToList();
+                _procNames = string.Join("  +  ", distinct);
             }
             Volatile.Write(ref _namesPending, 0);
         });

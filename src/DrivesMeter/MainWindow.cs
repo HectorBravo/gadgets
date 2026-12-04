@@ -159,14 +159,17 @@ public class MainWindow : GadgetWindow<DrivesSettings>
                 b.Update(d, _sampler.HistFor(d.Letter), Cfg.Data);
         }
 
-        // aggregate values row
+        // aggregate values row + graph — hidden when only one drive is shown (r13 drives-a)
+        bool showAgg = samples.Count > 1;
+        _aggrRow.Visibility = showAgg ? Visibility.Visible : Visibility.Collapsed;
+
         double ar = Math.Max(0, _sampler.AggrReadHist.Count > 0 ? _sampler.AggrReadHist[_sampler.AggrReadHist.Count - 1] : 0);
         double aw = Math.Max(0, _sampler.AggrWriteHist.Count > 0 ? _sampler.AggrWriteHist[_sampler.AggrWriteHist.Count - 1] : 0);
         _aggrReadVal.Text = Fmt.RateU(ar, Cfg.Data.ReadWriteUnit);
         _aggrWriteVal.Text = Fmt.RateU(aw, Cfg.Data.ReadWriteUnit);
 
         // aggregate graph: reads (green) + writes (yellow) — trimmed to the history length (#g r4/#18)
-        if (Cfg.Data.ShowGraph)
+        if (Cfg.Data.ShowGraph && showAgg)
         {
             _graph.Visibility = Visibility.Visible;
             int cap = HistCap();
