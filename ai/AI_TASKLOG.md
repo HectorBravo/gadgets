@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 05-12-2026 02:26:57 | [T15: Round 13 — defaults (opacity 100% / always-on-top true), value+unit spacing; CPU per-socket sections via RelationProcessorPackage (dual/multi-CPU fix) with base+turbo, clock highest/avg, caches line, memory above the core bars; network speed-test icon rows + Test Ext. header + single-interface aggregate off + Wi-Fi auto show/hide; drives single-drive aggregate off; speedtest from exe folder](#task-t15-round-13--defaults-cpu-per-socket-multi-cpu-fix-networkdrives-polish) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 14/14 | 45m | bin copy blocked by the user's 4 running instances |
 | 04-12-2026 18:03:28 | [T14: Round 12 — network speed-test (Ookla CLI live) + ext-IP country + per-interface graph toggle; drives rate line right-aligned like network + graph toggle; CPU L1/L2/L3 caches + per-processor sections with memory separated](#task-t14-round-12--network-speed-test-ookla-cli-live--ext-ip-country--per-interface-graph-toggle-drives-rate-line-right-aligned-like-network--graph-toggle-cpu-l1l2l3-caches--per-processor-sections-with-memory-separated) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 1h 0m | none |
 | 03-12-2026 06:06:17 | [T13: Round 11 — drives read/write icons hug values (Dock.Right), WireGuard adapter 2nd line via MSFT_NetAdapter (name+GUID), network options live-refresh (returned adapter un-greys, new tunnel selectable)](#task-t13-round-11--drives-readwrite-icons-hug-values-dockright-wireguard-adapter-2nd-line-via-msft_netadapter-nameguid-network-options-live-refresh-returned-adapter-un-greys-new-tunnel-selectable) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 20m | none |
 | 03-12-2026 04:10:00 | [T11: Round 8+9 — drives rates VERIFIED with live 10 GB copy (LogicalDisk-first), TickList drag oscillation fix, Wi-Fi per-GUID SSID/band, interface names left+fit-only font, IP dash when down, neutral scope, aggregated right-aligned, ext-IP blink, bin published](#task-t11-round-89--drives-rates-verified-with-live-10-gb-copy-logicaldisk-first-ticklist-drag-oscillation-fix-wi-fi-per-guid-ssidband-interface-names-leftfit-only-font-ip-dash-when-down-neutral-scope-aggregated-right-aligned-ext-ip-blink-bin-published) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 11/11 | 70m | none |
@@ -16,6 +17,47 @@
 > ✅ **6 completed task(s)** — [View completed tasks](#completed-tasks)
 
 ---
+
+## Task T15: Round 13 — defaults, CPU per-socket (multi-CPU fix), network/drives polish
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> (all code done, builds clean, render-verified; awaiting user desktop test)
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 05-12-2026 02:26:57
+- **Last Updated**: 05-12-2026 02:26:57
+- **Time Spent**: 45m
+- **Branch**: [`feat/ai-round-13`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-13)
+- **Commit(s)**: pending
+- **Blockers**: copying the new exes into `D:\Repos\gadgets\bin\` is blocked — the user's own 4 running gadget instances (`CpuMeter 30108`, `NetworkMeter 824`, `DrivesMeter 43632`, `DigitalClock 44504`) all run **from** `bin\*.exe` and lock them. Per the kill-only-your-own rule they were NOT stopped. The fresh framework-dependent exes are staged in each `src\<p>\bin\publish-fd\<p>.exe`.
+
+### Findings & Notes
+- Global defaults: `Config.cs` `Opacity` was already `1.0`; `AlwaysOnTop` flipped `false → true` (reverses the round-1 "not on top by default" per the user's change of mind).
+- Value+unit spacing done centrally in `Fmt.cs` (Bytes/Rate/RateU/BitRate/LinkSpeed/LinkSpeedLong now put a space before the unit).
+- **Dual/multi-CPU "only CPU0" root cause**: socket attribution used `RelationNumaNode`, which collapses a dual socket to one node when BIOS NUMA is off/interleaved. Fixed to `RelationProcessorPackage` (one entry per physical package; payload `GROUP_AFFINITY {Mask @8, Group @16}`), NUMA kept as fallback. Downstream per-section grouping is already N-general (CPU0/CPU1/…/CPUn).
+- CPU clock model: per-socket **Highest** (max `_clockNow`) + **Average** (mean) + **Base** (`Win32_Processor.MaxClockSpeed`, per socket) + **Turbo** clamped to `max(observed-peak, base)` — Windows exposes no per-core turbo without a kernel driver, so turbo is the best available estimate.
+- CPU layout: per-processor info blocks (Header / Base+Turbo / Clock highest+avg / L1+L2+L3, all wrap-enabled so the clock line no longer clips), then the **Memory** section, then all core bars grouped per processor (numbered within the socket, P blue / H white / E green).
+- Network speed-test regrouped: header row "Speed Test   Run test · Test Ext."; a `▲ up ▲green / ▼ down ▼yellow` line (icons not words); a `ping: ◦ idle - ▲ upLat - ▼ downLat` line; a `Loss: … Last: <dd MMM HH:mm>` line. No blinking on these by design.
+- Network aggregate header+totals+graph wrapped in `_aggSection`, hidden when ≤1 interface (`r13 net-d`). Wi-Fi adapters auto-managed in `ResolveSelected` (kept if up, dropped if down, auto-added on join).
+- Drives: `_aggrRow` + aggregate graph hidden when ≤1 drive (`showAgg = samples.Count > 1`).
+- `SpeedTest.CliPath()` now also checks the running exe's folder (`Environment.ProcessPath`) before PATH.
+
+### Subtasks / Plan
+- [x] 1 - Config: AlwaysOnTop default true (opacity already 1.0)
+- [x] 2 - Fmt: space between value and unit (all helpers)
+- [x] 3 - Sampler: RelationProcessorPackage socket map (+ NUMA fallback) — dual/multi-CPU fix
+- [x] 4 - Sampler: per-socket Highest/Average/Base/Turbo + per-socket base via WMI MaxClockSpeed; strip "@ xGHz" / "×N" from names
+- [x] 5 - MainWindow(CPU): info blocks (Base/Turbo, Clock highest+avg, caches own line) + memory above bars + grouped bars
+- [x] 6 - MainWindow(CPU): wrap the info lines so the clock line can't clip (render fix)
+- [x] 7 - Turbo clamp to ≥ base (render showed turbo < base at idle)
+- [x] 8 - Network speed-test section: header+links line, icon up/down line, ping line, Loss+Last line, date format
+- [x] 9 - Network `_aggSection` hidden when ≤1 interface
+- [x] 10 - Network `ResolveSelected`: Wi-Fi auto show/hide
+- [x] 11 - Drives aggregate hidden when ≤1 drive
+- [x] 12 - SpeedTest: also look for speedtest.exe beside the gadget exe
+- [x] 13 - build all 5 (0 errors) + render harness screenshots (cpu/network/drives/opts all correct)
+- [x] 14 - publish framework-dependent exes to each publish-fd; bin copy blocked (see Blockers)
+
+### Full Context Notes for AI Agents
+Gadget width const `GadgetWindow.GadgetWidth=236`; Theme: White labels, Blue `#87cefa` values, Green/Yellow/Red ramp via `Theme.Usage`, `Theme.Body=13`. CPU render (i7-12700K, verified PNG): model line clean; `CPU0  8 P-cores, 4 E-cores, 8 threads`; `Base: 3,60 GHz   Turbo: …`; `Clock: Highest: 2832 MHz  Average: 1764 MHz` (wraps); `L1 64 KB  L2 2 MB  L3 25 MB`; Memory (Speed/RAM/Commit/Swap, right-aligned %) ABOVE the core bars; bars `P 1, H 2, P 3, H 4 … E 17-20`. To re-render: session harness `c:\temp\ai_artifacts\20261205_141500_round13-verify` (vis.csproj globs current src, `dotnet bin\Release\net8.0-windows\vis.dll shots`, pumps 12 s). Publish: `dotnet publish src\<p>\<p>.csproj -c Release -o src\<p>\bin\publish-fd -r win-x64 --self-contained false -p:PublishSingleFile=true`; if `obj\GadgetCore.dll` is locked run `dotnet build-server shutdown` then retry. Next step once user closes the 4 instances: copy the 4 publish-fd exes over `bin\` and smoke-test (launch → alive → kill own PIDs), then update this log to done with the real hash.
 
 ## Task T14: Round 12 — network speed-test (Ookla CLI live) + ext-IP country + per-interface graph toggle; drives rate line right-aligned like network + graph toggle; CPU L1/L2/L3 caches + per-processor sections with memory separated
 
