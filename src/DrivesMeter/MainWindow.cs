@@ -19,6 +19,9 @@ public class MainWindow : GadgetWindow<DrivesSettings>
     private readonly TextBlock _aggrWriteVal = new();
     private readonly LineGraph _graph = new();
 
+    // show/hide individual per-drive graphs toggle (r12b)
+    private readonly TextBlock _graphsToggle = new();
+
     // per-drive blocks cached by letter — updated in place, rebuilt only when the set changes (#21)
     private readonly Dictionary<string, DriveBlock> _blocks = new();
     private string _blockKey = "";
@@ -52,25 +55,39 @@ public class MainWindow : GadgetWindow<DrivesSettings>
 
         root.Children.Add(header);
 
+        // ── show/hide individual per-drive graphs toggle (r12b) — above the first drive ──
+        _graphsToggle.FontSize = Theme.Body;
+        _graphsToggle.Foreground = Theme.Blue;
+        _graphsToggle.Cursor = System.Windows.Input.Cursors.Hand;
+        _graphsToggle.Margin = new Thickness(0, 3, 0, 1);
+        _graphsToggle.Tag = "clickable";
+        _graphsToggle.Text = Cfg.Data.ShowPerDriveGraph ? "Hide individual graphs" : "Show individual graphs";
+        _graphsToggle.MouseLeftButtonUp += (_, ev) =>
+        {
+            Cfg.Data.ShowPerDriveGraph = !Cfg.Data.ShowPerDriveGraph;
+            Cfg.Save();
+            _graphsToggle.Text = Cfg.Data.ShowPerDriveGraph ? "Hide individual graphs" : "Show individual graphs";
+            _blockKey = "";               // force a rebuild so the graphs show/hide now
+            ev.Handled = true;
+        };
+        root.Children.Add(_graphsToggle);
+
         // ── per-drive blocks ──
         _driveRows.Margin = new Thickness(0, 4, 0, 2);
         root.Children.Add(_driveRows);
 
         // ── aggregate reads/writes values (#D3 + r5d + r6b): an "Aggregated" header and
-        //    ▲ read + ▼ write on ONE line, values right-aligned within their halves (r6c) ──
+        //    ▲ read + ▼ write on ONE line, clustered at the right edge like the network
+        //    rates row (drives-a r12) ──
         _aggrRow.RowDefinitions.Add(new RowDefinition());
         _aggrRow.RowDefinitions.Add(new RowDefinition());
         var aggrHdr = new TextBlock { Text = "Aggregated", Foreground = Theme.White, FontSize = Theme.Body, FontWeight = FontWeights.Bold };
         Grid.SetRow(aggrHdr, 0); _aggrRow.Children.Add(aggrHdr);
-        var aggrVals = new Grid();
-        aggrVals.ColumnDefinitions.Add(new ColumnDefinition());
-        aggrVals.ColumnDefinitions.Add(new ColumnDefinition());
+        var aggrVals = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         _aggrReadVal.Foreground = Theme.Green;     // read → green (#D7)
         _aggrWriteVal.Foreground = Theme.Yellow;   // write → yellow (#D7)
-        var aggrLeft = MakeRateCell("\u25B2", _aggrReadVal);
-        Grid.SetColumn(aggrLeft, 0); aggrVals.Children.Add(aggrLeft);
-        var aggrRight = MakeRateCell("\u25BC", _aggrWriteVal);
-        Grid.SetColumn(aggrRight, 1); aggrVals.Children.Add(aggrRight);
+        aggrVals.Children.Add(MakeRateCell("\u25B2", _aggrReadVal));
+        aggrVals.Children.Add(MakeRateCell("\u25BC", _aggrWriteVal));
         Grid.SetRow(aggrVals, 1); _aggrRow.Children.Add(aggrVals);
         _aggrRow.Margin = new Thickness(0, 2, 0, 1);
         root.Children.Add(_aggrRow);
@@ -245,17 +262,14 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             Grid.SetColumn(_bar, 1); totalRow.Children.Add(_bar);
             Root.Children.Add(totalRow);
 
-            // read/write line (green ▲ reads / yellow ▼ writes — #D7), rates right-aligned (r6c)
-            var rwGrid = new Grid { Margin = new Thickness(0, 1, 0, 0) };
-            rwGrid.ColumnDefinitions.Add(new ColumnDefinition());
-            rwGrid.ColumnDefinitions.Add(new ColumnDefinition());
+            // read/write line (green ▲ reads / yellow ▼ writes — #D7), clustered at the right
+            // edge like the network per-interface rates row (drives-a r12)
+            var rwLine = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 1, 0, 0) };
             _readVal.Foreground = Theme.Green;
             _writeVal.Foreground = Theme.Yellow;
-            var readCell = MakeRateCell("\u25B2", _readVal);
-            Grid.SetColumn(readCell, 0); rwGrid.Children.Add(readCell);
-            var writeCell = MakeRateCell("\u25BC", _writeVal);
-            Grid.SetColumn(writeCell, 1); rwGrid.Children.Add(writeCell);
-            Root.Children.Add(rwGrid);
+            rwLine.Children.Add(MakeRateCell("\u25B2", _readVal));
+            rwLine.Children.Add(MakeRateCell("\u25BC", _writeVal));
+            Root.Children.Add(rwLine);
 
             // per-drive graph (#D2)
             _graph = new LineGraph

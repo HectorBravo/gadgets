@@ -17,6 +17,9 @@ public class NetSettings : BaseSettings
     /// <summary>Show the external IP line (#N5 — printed before the first interface).</summary>
     public bool ShowExtIP { get; set; } = true;
 
+    /// <summary>Show the per-interface graphs (in-gadget clickable toggle, r12d; default on).</summary>
+    public bool ShowInterfaceGraphs { get; set; } = true;
+
     /// <summary>Unit for both upload and download (#N2).</summary>
     public RateUnit SpeedUnit { get; set; } = RateUnit.Auto;
 

@@ -6,11 +6,12 @@ namespace HectorBravo.Gadgets.CpuMeter;
 /// <summary>What a logical processor is: normal/P core, efficient core, or a thread (SMT sibling).</summary>
 public enum CoreKind { NormalCore, EfficientCore, Thread }
 
-/// <summary>One core row: live % usage, effective clock (MHz) and its class.</summary>
-public record CoreStat(double Pct, uint ClockMhz, CoreKind Kind);
+/// <summary>One core row: live % usage, effective clock (MHz), its class, the socket it
+/// belongs to and its 1-based number WITHIN that socket (r12 cpu-b: sections per processor).</summary>
+public record CoreStat(double Pct, uint ClockMhz, CoreKind Kind, int Socket, int Number);
 
-/// <summary>Per-processor (socket) summary for the header lines (r5f).</summary>
-public record ProcInfo(string Name, int PCores, int ECores, int Threads, uint EffMhz);
+/// <summary>Per-processor (socket) summary for the header lines (r5f) incl. its cache sizes in KB (r12 cpu-a).</summary>
+public record ProcInfo(string Name, int PCores, int ECores, int Threads, uint EffMhz, int L1Kb, int L2Kb, int L3Kb);
 
 public record Snapshot(
     double TotalPct,
@@ -82,6 +83,9 @@ public sealed class Sampler
     // logical processor → socket (from the NUMA-node relation; 0 for all when absent — r6b)
     private readonly Dictionary<int, int> _socketMap = new();
 
+    // socket → (L1 KB, L2 KB, L3 KB) from GetLogicalProcessorInformationEx(RelationCache), read once (r12 cpu-a)
+    private readonly Dictionary<int, (int l1, int l2, int l3)> _cacheBySocket = new();
+
     public readonly record struct CoreEntry(int Logical, CoreKind Kind);
 
     /// <summary>Display order of cores: each P-core then its threads, P groups first, then E groups.</summary>
@@ -125,13 +129,25 @@ public sealed class Sampler
         RefreshNamesAsync();
 
         var cores = new CoreStat[_ordered.Count];
-        for (int i = 0; i < _ordered.Count; i++)
+        // group by socket: emit cores socket-by-socket (ascending), preserving the
+        // P→its-threads→E order within each socket, numbered 1-based WITHIN the socket (r12 cpu-b)
+        int outIdx = 0;
+        var socketOrder = _ordered
+            .Select(en => _socketMap.TryGetValue(en.Logical, out int v) ? v : 0)
+            .Distinct().OrderBy(x => x);
+        foreach (int sock in socketOrder)
         {
-            int li = _ordered[i].Logical;
-            cores[i] = new CoreStat(
-                li < pcts.Length ? pcts[li] : 0,
-                li < _clockNow.Length ? _clockNow[li] : 0,
-                _ordered[i].Kind);
+            int num = 0;
+            foreach (var en in _ordered)
+            {
+                int s = _socketMap.TryGetValue(en.Logical, out int v) ? v : 0;
+                if (s != sock) continue;
+                int li = en.Logical;
+                cores[outIdx++] = new CoreStat(
+                    li < pcts.Length ? pcts[li] : 0,
+                    li < _clockNow.Length ? _clockNow[li] : 0,
+                    en.Kind, sock, ++num);
+            }
         }
 
         // ── RAM + commit (GlobalMemoryStatusEx; commit = used/limit of the whole charge) ──
@@ -185,11 +201,12 @@ public sealed class Sampler
         foreach (var (s, v) in bySocket)
         {
             uint mhz = v.mhzN > 0 ? (uint)Math.Round((double)v.mhzSum / v.mhzN) : 0;
-            list.Add(new ProcInfo($"CPU{idx}", v.p, v.e, v.t, mhz));
+            var c = _cacheBySocket.TryGetValue(s, out var cv) ? cv : (l1: 0, l2: 0, l3: 0);
+            list.Add(new ProcInfo($"CPU{idx}", v.p, v.e, v.t, mhz, c.l1, c.l2, c.l3));
             idx++;
         }
         if (list.Count == 0)
-            list.Add(new ProcInfo("CPU0", _nCpu, 0, 0, _clockMhz));
+            list.Add(new ProcInfo("CPU0", _nCpu, 0, 0, _clockMhz, 0, 0, 0));
         return list;
     }
 
@@ -275,6 +292,70 @@ public sealed class Sampler
         catch { _socketMap.Clear(); }
     }
 
+    /// <summary>
+    /// Per-socket cache sizes (r12 cpu-a) via GetLogicalProcessorInformationEx(RelationCache=2).
+    /// CACHE_RELATIONSHIP payload (@ entry base), verified on Windows 11 24H2 (elen=56):
+    /// Level u8 @8, LineSize u16 @10, CacheSize (bytes) u32 @12, CacheType u32 @16,
+    /// GROUP_AFFINITY { Mask u64 @32, Group u16 @40 }. The cache is attributed to the socket of
+    /// the first logical processor in its affinity mask (group 0xFFFF means a single group → 0).
+    /// </summary>
+    private void BuildCacheMap()
+    {
+        _cacheBySocket.Clear();
+        try
+        {
+            const int RelationCache = 2;
+            int size = 0;
+            GetLogicalProcessorInformationEx(RelationCache, IntPtr.Zero, ref size);
+            if (size <= 0) return;
+            IntPtr buf = Marshal.AllocHGlobal(size);
+            try
+            {
+                if (!GetLogicalProcessorInformationEx(RelationCache, buf, ref size)) return;
+                int pos = 0;
+                while (pos + 8 <= size)
+                {
+                    IntPtr e = buf + pos;
+                    uint elen = (uint)Marshal.ReadInt32(e, 4);
+                    if (elen < 40 || pos + elen > size) break;   // need through the affinity Mask @32
+
+                    byte level = Marshal.ReadByte(e, 8);
+                    int cacheBytes = Marshal.ReadInt32(e, 12);   // CacheSize — verified @12, not @20
+                    int kb = cacheBytes / 1024;
+
+                    // socket of this cache = socket of the first logical processor in its mask.
+                    // GROUP_AFFINITY in the EX form sits at entry+40: Mask (u64) @40, Group (u16)
+                    // @48 — verified on Win11 24H2 i7-12700K (the per-core affinity varies 3,C,30…
+                    // at @40 while @32 is a constant and therefore NOT the affinity). (r12 fix)
+                    int socket = 0;
+                    if (elen >= 50)
+                    {
+                        ulong mask = unchecked((ulong)Marshal.ReadInt64(e, 40));
+                        int grp = (ushort)Marshal.ReadInt16(e, 48);
+                        if (grp == 0xFFFF) grp = 0;   // single-group systems encode the group as 0xFFFF
+                        for (int b = 0; b < 64; b++)
+                            if ((mask & (1UL << b)) != 0)
+                            {
+                                int gi = grp * 64 + b;
+                                if (_socketMap.TryGetValue(gi, out int sv)) socket = sv;
+                                break;
+                            }
+                    }
+
+                    var cur = _cacheBySocket.TryGetValue(socket, out var cv) ? cv : (l1: 0, l2: 0, l3: 0);
+                    if (level == 1 && kb > cur.l1) cur.l1 = kb;
+                    else if (level == 2 && kb > cur.l2) cur.l2 = kb;
+                    else if (level == 3 && kb > cur.l3) cur.l3 = kb;
+                    _cacheBySocket[socket] = cur;
+
+                    pos += (int)elen;
+                }
+            }
+            finally { Marshal.FreeHGlobal(buf); }
+        }
+        catch { _cacheBySocket.Clear(); }
+    }
+
     private void EnsureTopology()
     {
         if (_kinds.Length == _nCpu && _ordered.Count == _nCpu) return;
@@ -284,6 +365,7 @@ public sealed class Sampler
         for (int i = 0; i < _nCpu; i++) { _kinds[i] = CoreKind.NormalCore; _baseClock[i] = 0; }
 
         BuildSocketMap();
+        BuildCacheMap();
 
         const int RelationProcessorCore = 0;
         var groups = new List<(List<int> cpus, int eff)>();   // eff: -1 = unknown

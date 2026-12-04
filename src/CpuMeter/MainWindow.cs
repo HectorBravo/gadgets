@@ -20,14 +20,23 @@ public class MainWindow : GadgetWindow<CpuSettings>
     // dynamic UI parts
     private readonly TextBlock _totalPct = new();
     private readonly TextBlock _cpuName = new();              // processor model line (r6d)
-    private readonly StackPanel _procRows = new();      // one line per processor: cores/threads (r5f)
-    private readonly TextBlock _speedLine = new();      // effective clock per processor + memory speed
-    private readonly StackPanel _memRows = new();
-    private readonly Grid _coresHost = new();
+    private readonly StackPanel _sectionsHost = new();       // one section per processor (r12 cpu-b)
+    private readonly StackPanel _memSection = new();         // separate memory section (r12 cpu-b)
+    private readonly StackPanel _memRows = new();            // RAM/Commit/Swap rows inside the memory section
+    private readonly TextBlock _memSpeed = new();            // MEM MHz, belongs to memory (not a CPU) (r12 cpu-b)
     private readonly LineGraph _graph = new();
 
-    // reused per-core row visuals (rebuilt only when the core count changes)
-    private List<(TextBlock idx, UsageBar bar, TextBlock mhz, TextBlock pct)> _rows = new();
+    /// <summary>One processor's visual section: header (name + counts), a clock+cache stats line,
+    /// then that processor's core rows (numbered within the socket). Rebuilt only when the topology changes.</summary>
+    private sealed class Section
+    {
+        public int ProcOrdinal;                              // index into Snapshot.Procs (ascending socket)
+        public TextBlock Header = new();
+        public TextBlock Stats = new();
+        public readonly List<(TextBlock idx, UsageBar bar, TextBlock mhz, TextBlock pct)> Rows = new();
+    }
+    private readonly List<Section> _sections = new();
+    private string _sectionsSig = "";
 
     public MainWindow() : base("CpuMeter", new ConfigStore<CpuSettings>("CpuMeter"))
     {
@@ -80,19 +89,21 @@ public class MainWindow : GadgetWindow<CpuSettings>
             Margin = new Thickness(0, 1, 0, 0),
         };
         root.Children.Add(nameBox);
-        _procRows.Margin = new Thickness(0, 1, 0, 0);
-        root.Children.Add(_procRows);
-        _speedLine.FontSize = Theme.Body;
-        _speedLine.Margin = new Thickness(0, 1, 0, 4);
-        root.Children.Add(_speedLine);
 
-        // ── RAM/swap rows ──
-        _memRows.Margin = new Thickness(0, 0, 0, 4);
-        root.Children.Add(_memRows);
+        // ── per-processor sections (r12 cpu-b): each processor is its own block (name +
+        //    counts + clock + caches + its core rows). Memory is its OWN section below. ──
+        _sectionsHost.Margin = new Thickness(0, 2, 0, 2);
+        root.Children.Add(_sectionsHost);
 
-        // ── per-core rows ──
-        _coresHost.Margin = new Thickness(0, 0, 0, 2);
-        root.Children.Add(_coresHost);
+        // ── separate memory section (r12 cpu-b) ──
+        var memHdr = new TextBlock { Text = "Memory", Foreground = Theme.White, FontSize = Theme.Body, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 2, 0, 0) };
+        _memSection.Children.Add(memHdr);
+        _memSpeed.FontSize = Theme.Body;
+        _memSpeed.Margin = new Thickness(0, 1, 0, 0);
+        _memSection.Children.Add(_memSpeed);
+        _memSection.Children.Add(_memRows);            // RAM/Commit/Swap rows live under the memory header
+        _memSection.Margin = new Thickness(0, 2, 0, 4);
+        root.Children.Add(_memSection);
 
         // ── total history graph ──
         _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
@@ -119,56 +130,12 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
     public void InvalidateMemRows() => _memBuilt = false;
 
-    private bool _procRowsBuilt;
-
-    /// <summary>Header lines (r5f/r6d): processor model, per-processor core/thread counts,
-    /// then effective clocks + MEM.</summary>
+    /// <summary>Model-name line only (r6d) — per-processor sections handle counts/clock/caches.</summary>
     private void UpdateProcLines(Snapshot s)
     {
         // processor model line (appears once WMI has answered — usually the 1st tick)
         string names = _sampler.ProcessorNames;
         if (names.Length > 0 && _cpuName.Text != names) _cpuName.Text = names;
-
-        if (!_procRowsBuilt || _procRows.Children.Count != s.Procs.Count)
-        {
-            _procRows.Children.Clear();
-            for (int i = 0; i < s.Procs.Count; i++)
-                _procRows.Children.Add(new TextBlock { FontSize = Theme.Body, Margin = new Thickness(0, 1, 0, 0) });
-            _procRowsBuilt = true;
-        }
-
-        for (int i = 0; i < s.Procs.Count && i < _procRows.Children.Count; i++)
-        {
-            var p = s.Procs[i];
-            var row = (TextBlock)_procRows.Children[i];
-            row.Inlines.Clear();
-            row.Inlines.Add(new Run(p.Name + ": ") { Foreground = Theme.White });
-            row.Inlines.Add(new Run($"{p.PCores} P-cores") { Foreground = Theme.Blue });
-            if (p.ECores > 0)
-            {
-                row.Inlines.Add(new Run(", ") { Foreground = Theme.White });
-                row.Inlines.Add(new Run($"{p.ECores} E-cores") { Foreground = Theme.Green });
-            }
-            if (p.Threads > 0)
-            {
-                row.Inlines.Add(new Run(", ") { Foreground = Theme.White });
-                row.Inlines.Add(new Run($"{p.Threads} threads") { Foreground = Theme.White });
-            }
-        }
-
-        _speedLine.Inlines.Clear();
-        for (int i = 0; i < s.Procs.Count; i++)
-        {
-            var p = s.Procs[i];
-            if (i > 0) _speedLine.Inlines.Add(new Run("  ") { Foreground = Theme.White });
-            _speedLine.Inlines.Add(new Run(p.Name + ": ") { Foreground = Theme.White });
-            _speedLine.Inlines.Add(new Run(p.EffMhz > 0 ? $"{p.EffMhz} MHz" : "—") { Foreground = Theme.Blue });
-        }
-        if (s.MemMhz > 0)
-        {
-            _speedLine.Inlines.Add(new Run("  MEM: ") { Foreground = Theme.White });
-            _speedLine.Inlines.Add(new Run($"{s.MemMhz} MHz") { Foreground = Theme.Blue });
-        }
     }
 
     private void Refresh()
@@ -180,39 +147,21 @@ public class MainWindow : GadgetWindow<CpuSettings>
         _totalPct.Foreground = Theme.Usage(s.TotalPct / 100);
         UpdateProcLines(s);
 
+        // per-processor sections (name/counts/clock/caches + that processor's core rows)
+        BuildOrUpdateSections(s);
+
+        // memory section speed line (MEM MHz now lives under Memory, not a CPU — r12 cpu-b)
+        _memSpeed.Inlines.Clear();
+        if (s.MemMhz > 0)
+        {
+            _memSpeed.Inlines.Add(new Run("Speed: ") { Foreground = Theme.White });
+            _memSpeed.Inlines.Add(new Run($"{s.MemMhz} MHz") { Foreground = Theme.Blue });
+            _memSpeed.Visibility = Visibility.Visible;
+        }
+        else _memSpeed.Visibility = Visibility.Collapsed;
+
         // RAM/swap rows are rebuilt only when their visibility toggles (cheap otherwise)
         RebuildMemRows(s);
-
-        // per-core rows: [P12] bar  mhz  pct% — created once, updated in place (#21)
-        if (_rows.Count != s.Cores.Count) RebuildCoreRows(s.Cores.Count);
-        for (int i = 0; i < s.Cores.Count; i++)
-        {
-            var c = s.Cores[i];
-            var row = _rows[i];
-
-            // index chip: kind letter + row number (P light blue, H white — r5a; E green).
-            // ordering is P-core, its threads, next P-core… then E-cores (original gadget order) (#P3)
-            char kindChar = c.Kind switch
-            {
-                CoreKind.EfficientCore => 'E',
-                CoreKind.Thread => 'H',
-                _ => 'P',
-            };
-            Brush kindBrush = c.Kind switch
-            {
-                CoreKind.EfficientCore => Theme.Green,
-                CoreKind.Thread => Theme.White,
-                _ => Theme.Blue,
-            };
-            row.idx.Inlines.Clear();
-            row.idx.Inlines.Add(new Run(kindChar + " ") { Foreground = kindBrush, FontWeight = FontWeights.Bold });
-            row.idx.Inlines.Add(new Run($"{i + 1}") { Foreground = kindBrush });   // the number shares the kind color (#a r4)
-
-            row.bar.Fraction = c.Pct / 100.0;
-            row.mhz.Text = c.ClockMhz > 0 ? $"{c.ClockMhz}" : "—";       // effective clock, right of the bar (#P2)
-            row.pct.Text = $"{c.Pct:0}%";
-            row.pct.Foreground = Theme.Usage(c.Pct / 100);               // percent keeps the ramp
-        }
 
         // graph history (ring buffer trimmed to the configured capacity — #18)
         int cap = Math.Clamp((int)Cfg.Data.HistorySeconds, 30, _totalHist.Capacity);
@@ -228,41 +177,170 @@ public class MainWindow : GadgetWindow<CpuSettings>
         _graph.SetSeries(new List<Series> { new("total", snap, Theme.Hex("#bfffb2")) });
     }
 
-    private void RebuildCoreRows(int count)
+    /// <summary>Human cache size (KB → "1 MB" when whole MB, else "512 KB").</summary>
+    private static string CacheKb(int kb)
     {
-        _coresHost.Children.Clear();
-        _rows.Clear();
-        for (int i = 0; i < count; i++)
+        if (kb <= 0) return null;
+        if (kb % 1024 == 0) return (kb / 1024) + " MB";
+        if (kb >= 1024) return (kb / 1024.0).ToString("0.#") + " MB";
+        return kb + " KB";
+    }
+
+    /// <summary>Structure signature: per-processor counts + cache sizes + core socket/kind
+    /// sequence (NOT clocks — those are live and must not force a rebuild).</summary>
+    private static string StructureSig(Snapshot s)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var p in s.Procs)
+            sb.Append(p.Name).Append(',').Append(p.PCores).Append(',').Append(p.ECores).Append(',')
+              .Append(p.Threads).Append(',').Append(p.L1Kb).Append(',').Append(p.L2Kb).Append(',').Append(p.L3Kb).Append('|');
+        foreach (var c in s.Cores)
+            sb.Append(c.Socket).Append(':').Append((int)c.Kind).Append(';');
+        return sb.ToString();
+    }
+
+    /// <summary>Rebuild only when the topology is (re)learned; then always refresh the live parts.</summary>
+    private void BuildOrUpdateSections(Snapshot s)
+    {
+        string sig = StructureSig(s);
+        if (sig != _sectionsSig) { _sectionsSig = sig; RebuildSections(s); }
+        UpdateSections(s);
+    }
+
+    private void RebuildSections(Snapshot s)
+    {
+        _sectionsHost.Children.Clear();
+        _sections.Clear();
+        int globalBar = 0;
+
+        // group the socket-contiguous core list into runs (one per processor)
+        var groups = new List<(int socket, List<CoreStat> cores)>();
+        foreach (var c in s.Cores)
         {
-            // compact rows (r5e): small fonts, no vertical margins — many-core machines stay short
-            var rowGrid = new Grid { Margin = new Thickness(0) };
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });   // P 12 / H 12 / E 12
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition());                                 // bar (widest possible)
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });       // MHz (right beside %)
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });    // pct
-
-            var idx = new TextBlock { Foreground = Theme.White, FontSize = 11, FontFamily = Theme.Mono, VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(idx, 0); rowGrid.Children.Add(idx);
-
-            var bar = new UsageBar
-            {
-                Height = 7,
-                Margin = new Thickness(2, 2, 5, 2),
-                Color = Theme.CoreColors[i % Theme.CoreColors.Length],
-            };
-            Grid.SetColumn(bar, 1); rowGrid.Children.Add(bar);
-
-            var mhz = new TextBlock { FontSize = 11, Foreground = Theme.White, Margin = new Thickness(0, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(mhz, 2); rowGrid.Children.Add(mhz);
-
-            var pct = new TextBlock { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(pct, 3); rowGrid.Children.Add(pct);
-
-            _coresHost.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            Grid.SetRow(rowGrid, i);
-            _coresHost.Children.Add(rowGrid);
-            _rows.Add((idx, bar, mhz, pct));
+            if (groups.Count > 0 && groups[^1].socket == c.Socket) groups[^1].cores.Add(c);
+            else groups.Add((c.Socket, new List<CoreStat> { c }));
         }
+
+        int ordinal = 0;
+        foreach (var grp in groups)
+        {
+            var sec = new Section { ProcOrdinal = ordinal };
+            sec.Header.FontSize = Theme.Body;
+            sec.Header.Margin = new Thickness(0, 3, 0, 0);
+            sec.Stats.FontSize = Theme.Body;
+            sec.Stats.Margin = new Thickness(0, 0, 0, 1);
+            sec.Stats.TextWrapping = TextWrapping.Wrap;
+
+            var root = new StackPanel();
+            root.Children.Add(sec.Header);
+            root.Children.Add(sec.Stats);
+
+            var rowsHost = new Grid();
+            foreach (var c in grp.cores)
+            {
+                var rowGrid = new Grid { Margin = new Thickness(0) };
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition());
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+
+                var idx = new TextBlock { Foreground = Theme.White, FontSize = 11, FontFamily = Theme.Mono, VerticalAlignment = VerticalAlignment.Center };
+                Grid.SetColumn(idx, 0); rowGrid.Children.Add(idx);
+
+                var bar = new UsageBar { Height = 7, Margin = new Thickness(2, 2, 5, 2), Color = Theme.CoreColors[globalBar % Theme.CoreColors.Length] };
+                globalBar++;
+                Grid.SetColumn(bar, 1); rowGrid.Children.Add(bar);
+
+                var mhz = new TextBlock { FontSize = 11, Foreground = Theme.White, Margin = new Thickness(0, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center };
+                Grid.SetColumn(mhz, 2); rowGrid.Children.Add(mhz);
+
+                var pct = new TextBlock { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+                Grid.SetColumn(pct, 3); rowGrid.Children.Add(pct);
+
+                rowsHost.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                Grid.SetRow(rowGrid, sec.Rows.Count);
+                rowsHost.Children.Add(rowGrid);
+                sec.Rows.Add((idx, bar, mhz, pct));
+            }
+            root.Children.Add(rowsHost);
+
+            _sectionsHost.Children.Add(root);
+            _sections.Add(sec);
+            ordinal++;
+        }
+    }
+
+    /// <summary>Live update: each processor's header (name + P/E/threads), clock + cache stats,
+    /// and its core rows (P light-blue / H white / E green, numbered within the socket).</summary>
+    private void UpdateSections(Snapshot s)
+    {
+        for (int i = 0; i < _sections.Count; i++)
+        {
+            var sec = _sections[i];
+            if (i >= s.Procs.Count) continue;
+            var p = s.Procs[i];
+
+            sec.Header.Inlines.Clear();
+            sec.Header.Inlines.Add(new Run(p.Name + "  ") { Foreground = Theme.White, FontWeight = FontWeights.Bold });
+            sec.Header.Inlines.Add(new Run($"{p.PCores} P-cores") { Foreground = Theme.Blue });
+            if (p.ECores > 0)
+            {
+                sec.Header.Inlines.Add(new Run(", ") { Foreground = Theme.White });
+                sec.Header.Inlines.Add(new Run($"{p.ECores} E-cores") { Foreground = Theme.Green });
+            }
+            if (p.Threads > 0)
+            {
+                sec.Header.Inlines.Add(new Run(", ") { Foreground = Theme.White });
+                sec.Header.Inlines.Add(new Run($"{p.Threads} threads") { Foreground = Theme.White });
+            }
+
+            sec.Stats.Inlines.Clear();
+            sec.Stats.Inlines.Add(new Run("Clock: ") { Foreground = Theme.White });
+            sec.Stats.Inlines.Add(new Run(p.EffMhz > 0 ? $"{p.EffMhz} MHz" : "—") { Foreground = Theme.Blue });
+            AppendCache(sec, "L1", p.L1Kb);
+            AppendCache(sec, "L2", p.L2Kb);
+            AppendCache(sec, "L3", p.L3Kb);
+        }
+
+        // core rows: the flat socket-grouped core list maps onto the sections in order
+        int si = 0, ri = 0;
+        for (int ci = 0; ci < s.Cores.Count && si < _sections.Count; ci++)
+        {
+            var c = s.Cores[ci];
+            var sec = _sections[si];
+            while (si < _sections.Count - 1 && ri >= sec.Rows.Count) { si++; ri = 0; sec = _sections[si]; }
+            if (ri >= sec.Rows.Count) break;
+            var row = sec.Rows[ri++];
+
+            char kindChar = c.Kind switch
+            {
+                CoreKind.EfficientCore => 'E',
+                CoreKind.Thread => 'H',
+                _ => 'P',
+            };
+            Brush kindBrush = c.Kind switch
+            {
+                CoreKind.EfficientCore => Theme.Green,
+                CoreKind.Thread => Theme.White,
+                _ => Theme.Blue,
+            };
+            row.idx.Inlines.Clear();
+            row.idx.Inlines.Add(new Run(kindChar + " ") { Foreground = kindBrush, FontWeight = FontWeights.Bold });
+            row.idx.Inlines.Add(new Run($"{c.Number}") { Foreground = kindBrush });   // number within the processor (r12 cpu-b)
+
+            row.bar.Fraction = c.Pct / 100.0;
+            row.mhz.Text = c.ClockMhz > 0 ? $"{c.ClockMhz}" : "—";
+            row.pct.Text = $"{c.Pct:0}%";
+            row.pct.Foreground = Theme.Usage(c.Pct / 100);
+        }
+    }
+
+    private static void AppendCache(Section sec, string label, int kb)
+    {
+        string txt = CacheKb(kb);
+        if (txt == null) return;
+        sec.Stats.Inlines.Add(new Run("  " + label + " ") { Foreground = Theme.White });
+        sec.Stats.Inlines.Add(new Run(txt) { Foreground = Theme.Blue });
     }
 
     private bool _memBuilt;
