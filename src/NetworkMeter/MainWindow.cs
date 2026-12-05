@@ -75,6 +75,11 @@ public class MainWindow : GadgetWindow<NetSettings>
     private DateTime _lastExtIpPoll = DateTime.MinValue;
     private static readonly TimeSpan ExtIpPollInterval = TimeSpan.FromMinutes(5);
 
+    // r20 net-c: delayed re-fetch schedule after a link transition (+3 s, +8 s, +20 s)
+    private DateTime? _extIpRetryAt;
+    private int _extIpRetryStep;
+    private static readonly int[] ExtIpRetryDelaySec = { 3, 8, 20 };
+
     public MainWindow() : base("NetworkMeter", new ConfigStore<NetSettings>("NetworkMeter"))
     {
         Title = "Network";
@@ -396,18 +401,27 @@ public class MainWindow : GadgetWindow<NetSettings>
         foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
             if (ni.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Loopback)
                 allNow[ni.Id] = ni.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up;
+        bool linkChanged = false;
         foreach (var (id, up) in allNow)
         {
-            if (_prevLink.TryGetValue(id, out bool prev) && prev != up) _extIp.RefreshForced();
+            if (_prevLink.TryGetValue(id, out bool prev) && prev != up) linkChanged = true;
             _prevLink[id] = up;
         }
         foreach (var k in _prevLink.Keys.ToList())
         {
             if (!allNow.ContainsKey(k))
             {
-                if (_prevLink[k]) _extIp.RefreshForced();   // vanished while up ⇒ went down
+                if (_prevLink[k]) linkChanged = true;       // vanished while up ⇒ went down
                 _prevLink.Remove(k);
             }
+        }
+        if (linkChanged)
+        {
+            // immediate re-fetch + the delayed schedule below (restarts on every change,
+            // so a bestia → bestia_full switch mid-retry still gets its full +3/+8/+20 s)
+            _extIp.RefreshForced();
+            _extIpRetryStep = 0;
+            _extIpRetryAt = DateTime.Now.AddSeconds(ExtIpRetryDelaySec[0]);
         }
 
         // r19 net-c: also re-check the external IP every 5 minutes (silent re-routes)
@@ -415,6 +429,19 @@ public class MainWindow : GadgetWindow<NetSettings>
         {
             _lastExtIpPoll = DateTime.Now;
             _extIp.RefreshForced();
+        }
+
+        // r20 net-c: DELAYED re-fetches after a link change. A tunnel switch (bestia →
+        // bestia_full) takes a couple of seconds to establish routes/DNS, so an immediate
+        // fetch can still observe the OLD exit (or fail). On every transition we re-fetch
+        // now and then again at +3 s, +8 s and +20 s — catching the settled exit IP.
+        if (_extIpRetryAt != null && DateTime.Now >= _extIpRetryAt.Value)
+        {
+            _extIp.RefreshForced();
+            _extIpRetryStep++;
+            _extIpRetryAt = _extIpRetryStep < ExtIpRetryDelaySec.Length
+                ? DateTime.Now.AddSeconds(ExtIpRetryDelaySec[_extIpRetryStep])
+                : null;
         }
 
         // history window (samples = seconds) — needed by the low-traffic filter below
@@ -427,8 +454,11 @@ public class MainWindow : GadgetWindow<NetSettings>
         if (Cfg.Data.FilterLowTraffic)
             samples = samples.Where(x => _sampler.MeetsTrafficThreshold(x.Id, cap)).ToList();
 
-        // the aggregate group only makes sense with more than one interface (r13 net-d)
-        _aggSection.Visibility = samples.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        // the aggregate group only makes sense with more than one interface (r13 net-d) —
+        // r20: ALSO when the individual graphs are hidden and only one interface is shown,
+        // otherwise the gadget would have no graph at all.
+        bool showGraphs = Cfg.Data.ShowInterfaceGraphs;   // r12d per-interface graph toggle
+        _aggSection.Visibility = (samples.Count > 1 || !showGraphs) ? Visibility.Visible : Visibility.Collapsed;
 
         // watchdog (#19): if the sampler tick did not advance, re-baseline and keep going
         if (_sampler.Tick == _lastTick)
@@ -538,7 +568,6 @@ public class MainWindow : GadgetWindow<NetSettings>
         }
 
         double graphHeight = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
-        bool showGraphs = Cfg.Data.ShowInterfaceGraphs;   // r12d per-interface graph toggle
         foreach (var s in samples)
             if (_blocks.TryGetValue(s.Id, out var b) && perIf.TryGetValue(s.Id, out var h))
                 b.Update(s, Cfg.Data.SpeedUnit, h.tx, h.rx, cap, graphHeight, showGraphs);

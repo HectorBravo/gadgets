@@ -195,8 +195,10 @@ public class MainWindow : GadgetWindow<DrivesSettings>
                 b.Update(d, _sampler.HistFor(d.Letter), Cfg.Data);
         }
 
-        // aggregate values row + graph — hidden when only one drive is shown (r13 drives-a)
-        bool showAgg = shown.Count > 1;
+        // aggregate values row + graph — hidden when only one drive is shown (r13 drives-a) —
+        // r20: ALSO when the per-drive graphs are hidden and only one drive is shown,
+        // otherwise the gadget would have no graph at all (same rule as the network meter).
+        bool showAgg = shown.Count > 1 || !Cfg.Data.ShowPerDriveGraph;
         _aggrRow.Visibility = showAgg ? Visibility.Visible : Visibility.Collapsed;
 
         double ar = Math.Max(0, _sampler.AggrReadHist.Count > 0 ? _sampler.AggrReadHist[_sampler.AggrReadHist.Count - 1] : 0);
