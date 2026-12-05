@@ -14,6 +14,11 @@ public sealed class ExternalIp
     private string? _country;        // null = unknown, "n/a" = failed
     private bool _fetching;
     private bool _forced;            // a RefreshForced() arrived while a fetch was in flight
+    private DateTime? _lastChange;   // r19 net-a: when the external IP last changed (first fetch counts)
+
+    /// <summary>When the external IPv4 last changed to a different valid address (or the
+    /// first time one was obtained). Null until the first successful fetch (r19 net-a).</summary>
+    public DateTime? LastChange { get { lock (_lock) return _lastChange; } }
 
     /// <summary>What the gadget prints: "…" while unknown, "No connection" when the fetch
     /// failed (no internet / VPN blackhole), else the IPv4 (r18 net-b).</summary>
@@ -59,6 +64,10 @@ public sealed class ExternalIp
                 bool again;
                 lock (_lock)
                 {
+                    // r19 net-a: stamp the change time whenever the address becomes a
+                    // DIFFERENT valid IPv4 (first successful fetch included). A failed
+                    // fetch ("n/a") is not a change — the last known address stands.
+                    if (IsValidIpv4(result) && result != _value) _lastChange = DateTime.Now;
                     _value = result; _country = country;
                     again = _forced; _forced = false;
                     _fetching = !again;

@@ -19,6 +19,11 @@ public class MainWindow : GadgetWindow<NetSettings>
     private readonly TextBlock _extIpLine = new();
     private string? _prevExtShown;                      // change-detect for the blink (r8-e)
 
+    // "Last Change <dd MMM yyyy HH:mm:ss>" line under the External IP (r19 net-a)
+    private readonly TextBlock _lastChangeLine = new();
+    private readonly Run _lastChangeVal = new("---");
+    private DateTime? _prevLastChange;
+
     // External-IP country (r12b) — a line under the IP, blinks when it changes
     private readonly TextBlock _countryLine = new();
     private readonly Run _countryVal = new("---");        // value part (blink flashes the line)
@@ -59,8 +64,16 @@ public class MainWindow : GadgetWindow<NetSettings>
     // external IP fetcher (background, cached — never blocks the UI thread)
     private readonly ExternalIp _extIp = new();
 
-    // per-interface link-state memory (r18 net-b): a transition forces an ext-IP re-fetch
+    // per-interface link-state memory (r18 net-b): a transition forces an ext-IP re-fetch.
+    // r19 net-c: tracks ALL adapters (not just the selected ones) so a VPN like bestia
+    // changes the external IP even when it is not part of the saved selection.
     private readonly Dictionary<string, bool> _prevLink = new();
+
+    // r19 net-c: the external IP is also re-checked every 5 minutes, regardless of
+    // link changes (a silent re-route — e.g. a tunnel exiting through another node —
+    // would otherwise go unnoticed).
+    private DateTime _lastExtIpPoll = DateTime.MinValue;
+    private static readonly TimeSpan ExtIpPollInterval = TimeSpan.FromMinutes(5);
 
     public MainWindow() : base("NetworkMeter", new ConfigStore<NetSettings>("NetworkMeter"))
     {
@@ -138,6 +151,15 @@ public class MainWindow : GadgetWindow<NetSettings>
         _countryVal.Foreground = Theme.Blue;
         _countryLine.Inlines.Add(_countryVal);
         root.Children.Add(_countryLine);
+
+        // ── "Last Change <date>" line (r19 net-a) — under the country, shows when the
+        //    external IP last changed (first fetch counts). Value in blue, label white. ──
+        _lastChangeLine.FontSize = Theme.Body;
+        _lastChangeLine.Margin = new Thickness(0, 0, 0, 1);
+        _lastChangeLine.Inlines.Add(new Run("Last Change ") { Foreground = Theme.White });
+        _lastChangeVal.Foreground = Theme.Blue;
+        _lastChangeLine.Inlines.Add(_lastChangeVal);
+        root.Children.Add(_lastChangeLine);
 
         // ── speed-test section (r12a) — below the External IP ──
         _spSection.Margin = new Thickness(0, 3, 0, 1);
@@ -244,7 +266,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         var spLossLine = new TextBlock { FontSize = Theme.Body };
         spLossLine.Inlines.Add(new Run("Loss ") { Foreground = Theme.White });
         spLossLine.Inlines.Add(_spLoss);
-        spLossLine.Inlines.Add(new Run("   Last ") { Foreground = Theme.White });
+        spLossLine.Inlines.Add(new Run("   Last test ") { Foreground = Theme.White });
         spLossLine.Inlines.Add(_spLast);
         _spSection.Children.Add(spLossLine);
         root.Children.Add(_spSection);
@@ -259,7 +281,10 @@ public class MainWindow : GadgetWindow<NetSettings>
         _filterToggle.Margin = new Thickness(0, 1, 0, 1);
         _filterToggle.ToolTip = "Hide interfaces without traffic: shown only when at least 2 seconds inside the history window exceed 2 KB/s";
         string GraphsTxt() => Cfg.Data.ShowInterfaceGraphs ? "Hide individual graphs" : "Show individual graphs";
-        string FilterTxt() => Cfg.Data.FilterLowTraffic ? "Filter low traffic" : "No low-traffic filter";
+        // r19 net-d: the label describes the CURRENT state, not the action — when the
+        // filter is OFF (all traffic shown) it offers "Filter low traffic"; once ON it
+        // reads "No low-traffic filter" (i.e. nothing is being filtered out).
+        string FilterTxt() => Cfg.Data.FilterLowTraffic ? "No low-traffic filter" : "Filter low traffic";
         _graphsToggle.Text = GraphsTxt();
         _filterToggle.Text = FilterTxt();
         _graphsToggle.MouseLeftButtonUp += (_, ev) =>
@@ -362,15 +387,35 @@ public class MainWindow : GadgetWindow<NetSettings>
         var selected = ResolveSelected();
         var samples = _sampler.Sample(selected);
 
-        // r18 net-b: a link going up/down can change the external IP (a VPN connecting or
-        // dropping re-routes the machine) — force an immediate re-fetch on any transition.
-        foreach (var s in samples)
+        // r18 net-b / r19 net-c: a link going up/down can change the external IP (a VPN
+        // connecting or dropping re-routes the machine) — force an immediate re-fetch on
+        // ANY transition. r19: track ALL adapters (not just the selected ones) so a VPN
+        // like bestia triggers even when it is not part of the saved selection, and treat
+        // an adapter that VANISHED (WireGuard-style transient) as going down.
+        var allNow = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+            if (ni.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Loopback)
+                allNow[ni.Id] = ni.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up;
+        foreach (var (id, up) in allNow)
         {
-            if (_prevLink.TryGetValue(s.Id, out bool prev) && prev != s.Up) _extIp.RefreshForced();
-            _prevLink[s.Id] = s.Up;
+            if (_prevLink.TryGetValue(id, out bool prev) && prev != up) _extIp.RefreshForced();
+            _prevLink[id] = up;
         }
-        foreach (var k in _prevLink.Keys.Where(k => !samples.Any(s => s.Id == k)).ToList())
-            _prevLink.Remove(k);
+        foreach (var k in _prevLink.Keys.ToList())
+        {
+            if (!allNow.ContainsKey(k))
+            {
+                if (_prevLink[k]) _extIp.RefreshForced();   // vanished while up ⇒ went down
+                _prevLink.Remove(k);
+            }
+        }
+
+        // r19 net-c: also re-check the external IP every 5 minutes (silent re-routes)
+        if (DateTime.Now - _lastExtIpPoll >= ExtIpPollInterval)
+        {
+            _lastExtIpPoll = DateTime.Now;
+            _extIp.RefreshForced();
+        }
 
         // history window (samples = seconds) — needed by the low-traffic filter below
         int cap = Math.Clamp((int)Cfg.Data.HistorySeconds, 30, 600);
@@ -445,8 +490,22 @@ public class MainWindow : GadgetWindow<NetSettings>
                 _countryVal.Text = country;
                 _prevCountry = country;
             }
+
+            // "Last Change" line (r19 net-a): blinks whenever the stamp updates
+            _lastChangeLine.Visibility = Visibility.Visible;
+            DateTime? lc = _extIp.LastChange;
+            if (lc != _prevLastChange)
+            {
+                if (_prevLastChange != null) Blinker.Flash(_lastChangeLine);
+                _lastChangeVal.Text = lc is DateTime t ? FmtLastChange(t) : "---";
+                _prevLastChange = lc;
+            }
         }
-        else { _countryLine.Visibility = Visibility.Collapsed; _prevCountry = null; }
+        else
+        {
+            _countryLine.Visibility = Visibility.Collapsed; _prevCountry = null;
+            _lastChangeLine.Visibility = Visibility.Collapsed; _prevLastChange = null;
+        }
 
         // speed-test section (r12a): refresh the stored snapshot into the value Runs
         RefreshSpeed();
@@ -510,6 +569,16 @@ public class MainWindow : GadgetWindow<NetSettings>
         if (!string.IsNullOrEmpty(month))
             month = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(month);
         return d.ToString("dd ") + month + d.ToString(" HH:mm");
+    }
+
+    /// <summary>"dd MMM yyyy HH:mm:ss" with the month title-cased (r19 net-a: the
+    /// "Last Change 06 Dic 2026 18:33:21" line under the external IP).</summary>
+    private static string FmtLastChange(DateTime d)
+    {
+        string month = d.ToString("MMM");
+        if (!string.IsNullOrEmpty(month))
+            month = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(month);
+        return d.ToString("dd ") + month + d.ToString(" yyyy HH:mm:ss");
     }
 
     private static double[] Trim(double[] a, int cap)

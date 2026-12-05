@@ -83,7 +83,10 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         _filterToggle.Margin = new Thickness(0, 1, 0, 1);
         _filterToggle.Tag = "clickable";
         _filterToggle.ToolTip = "Hide drives without activity: shown only when at least 2 seconds inside the history window exceed 2 KB/s";
-        string FilterTxt() => Cfg.Data.FilterLowTraffic ? "Filter low traffic" : "No low-traffic filter";
+        // r19 drives-a: same state-label convention as the network meter — "Filter low
+        // traffic" while the filter is OFF (everything shown), "No low-traffic filter"
+        // once it is ON.
+        string FilterTxt() => Cfg.Data.FilterLowTraffic ? "No low-traffic filter" : "Filter low traffic";
         _filterToggle.Text = FilterTxt();
         _filterToggle.MouseLeftButtonUp += (_, ev) =>
         {
