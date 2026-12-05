@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 05-12-2026 23:55:00 | [T20: Round 18 — ext-IP "No connection" + link-transition forced refresh; drives KB/s↔icon gap; CPU 2/3+1/3 bars, thread clocks removed, honest idle clock model (parked=0%, ~40 MHz floor, sticky nominal detection), stale-clock fixes](#task-t20-round-18--ext-ip-no-connection--link-transition-forced-refresh-drives-kbsicon-gap-cpu-2313-bars-thread-clocks-removed-honest-idle-clock-model) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 8/8 | 10m | none |
 | 05-12-2026 13:04:08 | [T19: Round 17 — network aggregate excludes virtual/VPN adapters; low-traffic filter redesigned (≥2 s over 2 KB/s inside the history window, network + drives); toggles split into two lines; per-graph own maximum; SPD speed-test prefix; orange ext-IP link; clock title/date/seconds; CPU wider bars + true-clock fix (PDH instance parsing + VBS detection) + Ark 12700K 3.6/4.9](#task-t19-round-17--network-aggregate-excludes-virtualvpn-adapters-low-traffic-filter-redesign-per-graph-maxima-spd-prefix-clock-titledateseconds-cpu-true-clock-fix) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 9/9 | 8m | none |
 | 05-12-2026 08:00:00 | [T18: Round 16 — CPU per-socket header colours + PDH true clocks + Ark rated base/turbo (12700K) + 3:1 load/clock bars + 0→turbo scale + instant registry name; graphs 10s time-gridlines; orange clickable affordances everywhere](#task-t18-round-16--cpu-per-socket-header-colours--pdh-true-clocks--ark-rated-baseturbo-12700k--31-loadclock-bars--0turbo-scale--instant-registry-name-graphs-10s-time-gridlines-orange-clickable-affordances-everywhere) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/7 | 60m | none |
 | 05-12-2026 07:22:16 | [T17: Round 15 — dual/multi-CPU socket split (RelationProcessorPackage affinity offset 32/40, verified live+synthetic), remove label colons across gadgets, P/E CLK single line, network adapter 2nd-line regression (WMI timeout + refresh de-block + 60s retry)](#task-t17-round-15--dualmulti-cpu-socket-split-relationprocessorpackage-affinity-offset-3240-verified-livesynthetic-remove-label-colons-across-gadgets-pe-clk-single-line-network-adapter-2nd-line-regression-wmi-timeout--refresh-de-block--60s-retry) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 45m | none |
@@ -21,6 +22,41 @@
 > ✅ **6 completed task(s)** — [View completed tasks](#completed-tasks)
 
 ---
+## Task T20: Round 18 — ext-IP "No connection" + link-transition refresh; drives gap; CPU bar split + honest clocks
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 05-12-2026 23:55:00
+- **Last Updated**: 05-12-2026 24:05:00
+- **Time Spent**: 10m
+- **Branch**: [`feat/ai-round-14`](https://github.com/hectorbravo/gadgets/tree/feat/ai-round-14)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Virtual/real adapter detection (question answered)**: `NetworkSampler.IsVirtual()` classifies by (1) `NetworkInterfaceType` — Tunnel = VPN (WireGuard/Tailscale/NordLynx/OpenVPN/TAP verified on this box), Loopback; (2) name/description keywords — VMware, Virtual, TAP, Bluetooth, Wi-Fi Direct, etc. **VMware VMnet adapters ARE virtual** (host software switch, not a physical NIC) — excluded from the aggregate; the user asked whether they should be: they should NOT be counted as physical, but the user can still select them per-interface. The aggregate sums physical-only (Ethernet/Wireless80211 without virtual keywords).
+  - **net-b**: `ExternalIp.Display` prints "No connection" on fetch failure (was "n/a"); `RefreshForced()` re-fetches even mid-flight (pending flag, loop-after-complete); MainWindow tracks `_prevLink` per interface and calls `RefreshForced()` on any up↔down transition (VPN connect/drop changes the external IP).
+  - **drives-a**: rate icon cells now carry `Margin(8,0,3,0)` — the visible "KB/s ␣ ␣ ▼" gap matching the network meter.
+  - **cpu-a**: thread rows show NO clock number and NO clock bar (`Kind == Thread` → `mhz.Text = ""`, `cfrac = 0`); physical rows keep them.
+  - **cpu-b**: three root causes fixed: (1) parked logicals (busyDelta ≤ 0) now report 0% instead of freezing the last %; (2) idle clock floor 800/600 → 40 MHz (CoreTemp shows tens of MHz on idle/parked, even <100 MHz here and single digits on the Xeon); (3) stale-clock bugs — PDH nominal detection made STICKY (`_pdhNominal` never applies PDH again once proven nominal under VBS) + `_pdhApplied` wipe + removed the 500 ms clock throttle so clock always matches the current tick's load (render forensics showed a 0%-row with 2757 MHz from a skipped update).
+  - **cpu-c**: bar split changed 3/4+1/4 → **2/3 + 1/3** (`2*`/`1*` star columns) with a 2px gap between the bars (both bars have Margin 2 left/right).
+  - **cpu-d (kernel driver)**: answered — a signed kernel driver CAN read APERF/MPERF MSRs (the CoreTemp method) but requires: test-signing enabled (reboot, `bcdedit /set testsigning on`) OR a purchased EV cert + attestation-signing pipeline; admin to load; C code compiled via WDK. Not shipped because it needs user decisions + admin; offered as a next step.
+  - Renders verified (`shots18c`): CPU rows consistent (idle ~648/1023/1255, busy 3255, 0% rows low), threads no clock; drives gap visible.
+  - Published FD exes swapped into `bin\` (SHA256-match: CpuMeter 650 KB 1B43BDBD, NetworkMeter 662 KB A839386F, DrivesMeter 325 KB 58965787, DigitalClock 321 KB 97E82252); 8 s launch-survive smoke 4/4 (own PIDs only).
+
+### Subtasks / Plan
+
+- [x] 1 — Answer: how virtual/real is detected; VMware = virtual (already excluded).
+- [x] 2 — ExternalIp: "No connection" + RefreshForced; MainWindow link-transition tracking.
+- [x] 3 — Drives: icon gap margin.
+- [x] 4 — CPU: 2/3+1/3 bars + gap; thread clocks removed.
+- [x] 5 — CPU: parked=0%, 40 MHz floor, sticky nominal, no throttle.
+- [x] 6 — Answer kernel-driver question.
+- [x] 7 — Build + render verify + publish/swap + smoke.
+- [x] 8 — Log + commit/push.
+
+### Full Context Notes for AI Agents
+
+Round 18. Same repo layout as T19 notes. Key facts: `ExternalIp` Display/Country now map "n/a" → "No connection"/"—"; forced refresh uses a `_forced` flag + loop. CPU sampler: `_pdhNominal` sticky; `pcts[i]=0` when busyDelta≤0; `RefreshClocks` no throttle (id=40 floor, sqrt climb); MainWindow thread rows blank. Bar columns `2*`/`1*`. The dual-Xeon rated frequencies still await the exact model from the user. If the user wants true APERF/MPERF, the next step is a test-signed kernel driver (needs user approval + admin + WDK).
 
 ## Task T19: Round 17 — network aggregate excludes virtual/VPN adapters, low-traffic filter redesign, per-graph maxima, SPD prefix, clock title/date/seconds, CPU true-clock fix
 
