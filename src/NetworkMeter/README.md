@@ -3,20 +3,40 @@
 Shows one block per selected network adapter, top to bottom:
 
 - **Adapter name** (+ negotiated link speed, e.g. "1Gbps link")
-- **Int. IP** — the adapter's internal IPv4 (and "(down)" when offline)
-- **▲ TX / ▼ RX** rates (Mbit/s and MB/s)
-- An auto-scaled two-line graph of TX (yellow) and RX (green) history
+- **IP** — the adapter's internal IPv4 ("—" when the link is down)
+- **Link** speed (right-aligned; "Down" in red when the cable goes away)
+- Wi-Fi line (SSID · channel, band right-aligned) when wireless
+- **Private/Public** scope (left) and **▲ up / ▼ down** rates (right)
+- An auto-scaled two-line graph of up (green) and down (yellow) history — each
+  graph has its OWN maximum, never a shared ceiling
 
-At the bottom, a machine-wide **Ext. IP** line with a **⟳** refresh button; the
-external IP is fetched from api.ipify.org and refreshed automatically at the
-interval set in Options.
+Above the adapters:
+
+- **External IP** line (orange link — click opens myip.com), showing "No connection"
+  when there is no internet. It re-fetches on every link up/down transition (with
+  delayed retries at +3/+8/+20 s so VPN/tunnel switches settle), every 5 minutes,
+  and on demand (⟳).
+- **Country** line with the country's **flag emoji** (e.g. "Spain 🇪🇸").
+- **Last Change** line — when the external IP last changed
+  ("Last Change 06 Dic 2026 18:33:21"); blinks on every update, including the
+  first value after gadget start.
+- **Speed Test** section — Run test / Test Externally links, live ▲/▼ rates with
+  the `SPD` prefix, ping, loss and last-test timestamp.
+- Orange toggles: **Hide/Show individual graphs** and **Filter low traffic**
+  (an interface is shown only when ≥2 different seconds inside the history window
+  exceed 2 KB/s).
+
+The aggregate graph sums PHYSICAL adapters only — VPN/tunnel/virtual adapters
+(WireGuard, Tailscale, VMware, …) are excluded so a tunneled connection never
+double-counts the traffic.
 
 Right-click anywhere for the common menu: **Always on top**, **Scale**
 (100–200%), **Opacity** (20–100%), **Options…**, **Exit**. Settings persist in
 `%APPDATA%\NetworkMeter\config.json`.
 
 Options → **Interfaces**: pick Auto (all connected adapters) or specific ones.
-Options → **General**: graph height, history length, external-IP refresh interval.
+Options → **General**: graph height, history length, external-IP refresh interval,
+low-traffic filter.
 
 ## Build
 

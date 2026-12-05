@@ -27,6 +27,15 @@ public class MainWindow : GadgetWindow<CpuSettings>
     private readonly TextBlock _memSpeed = new();            // MEM MHz, belongs to memory (not a CPU) (r12 cpu-b)
     private readonly LineGraph _graph = new();
 
+    // ── GadgetPerf driver guidance (r21) ──
+    // A blinking orange line under the model name, shown ONLY while the true-clock
+    // driver is not live: it tells the user what is missing and, on click, runs the
+    // fix elevated (installer script / `bcdedit testsigning on`). Re-checked every
+    // 30 s so a reboot or manual install clears it without restarting the gadget.
+    private readonly TextBlock _driverLine = new();
+    private DriverStatus _lastDriverStatus = (DriverStatus)(-1);
+    private DateTime _driverCheckAt = DateTime.MinValue;
+
     /// <summary>One processor's visual section: header (name + counts), a clock+cache stats line,
     /// then that processor's core rows (numbered within the socket). Rebuilt only when the topology changes.</summary>
     private sealed class Section
@@ -94,6 +103,15 @@ public class MainWindow : GadgetWindow<CpuSettings>
         };
         root.Children.Add(nameBox);
 
+        // ── driver guidance line (r21): hidden while the true-clock driver is live ──
+        _driverLine.FontSize = 11;
+        _driverLine.TextWrapping = TextWrapping.Wrap;
+        _driverLine.Margin = new Thickness(0, 2, 0, 0);
+        _driverLine.Cursor = System.Windows.Input.Cursors.Hand;
+        _driverLine.MouseLeftButtonUp += (_, _) => DriverLineClicked();
+        _driverLine.Visibility = Visibility.Collapsed;
+        root.Children.Add(_driverLine);
+
         // ── per-processor info blocks (r13): name+counts, base/turbo, clock highest/avg, caches ──
         _procHost.Margin = new Thickness(0, 2, 0, 2);
         root.Children.Add(_procHost);
@@ -148,6 +166,9 @@ public class MainWindow : GadgetWindow<CpuSettings>
     private void Refresh()
     {
         var s = _sampler.Sample();
+
+        // driver guidance (r21): re-check every 30 s; blink + notify on state change
+        CheckDriverStatus(force: false);
 
         // header: total % keeps the green/yellow/red ramp (user clarification)
         _totalPct.Text = $"{s.TotalPct:0}%";
@@ -426,6 +447,90 @@ public class MainWindow : GadgetWindow<CpuSettings>
     }
 
     private static string Ghz(uint mhz) => mhz > 0 ? $"{mhz / 1000.0:0.00} GHz" : "\u2014";
+
+    // ── GadgetPerf driver guidance (r21) ──────────────────────────────────────
+
+    /// <summary>Re-checks the driver state at most every 30 s (or immediately when
+    /// <paramref name="force"/>). On a state change: blink the guidance line and, the
+    /// FIRST time a problem is seen in this session, pop a one-time notification.</summary>
+    private void CheckDriverStatus(bool force)
+    {
+        if (!force && DateTime.Now - _driverCheckAt < TimeSpan.FromSeconds(30)) return;
+        _driverCheckAt = DateTime.Now;
+
+        DriverStatus st = DriverStatusChecker.Check();
+        if (st == _lastDriverStatus) { ApplyDriverLine(st); return; }
+
+        bool firstProblem = st != DriverStatus.Ok && _lastDriverStatus != DriverStatus.Ok && _lastDriverStatus != (DriverStatus)(-1);
+        _lastDriverStatus = st;
+        ApplyDriverLine(st);
+        if (st != DriverStatus.Ok && !firstProblem)
+            DriverNotification.Show(this, st, DriverStatusChecker.TestSigningEnabled(), DriverStatusChecker.FindInstaller());
+    }
+
+    /// <summary>Paints the guidance line for the current state (collapsed when Ok).</summary>
+    private void ApplyDriverLine(DriverStatus st)
+    {
+        if (st == DriverStatus.Ok)
+        {
+            _driverLine.Visibility = Visibility.Collapsed;
+            return;
+        }
+        _driverLine.Inlines.Clear();
+        string text = st switch
+        {
+            DriverStatus.NotInstalled =>
+                "True per-core clocks need the GadgetPerf driver — click to install (admin required, reboot after)",
+            _ => DriverStatusChecker.TestSigningEnabled()
+                ? "GadgetPerf installed — a REBOOT is required to activate true per-core clocks (click for details)"
+                : "GadgetPerf installed but test signing is off — click to enable it (admin, reboot after)",
+        };
+        _driverLine.Inlines.Add(new Run(text) { Foreground = Theme.Orange });
+        _driverLine.Visibility = Visibility.Visible;
+        Blinker.Flash(_driverLine);
+    }
+
+    /// <summary>Click on the guidance line: run the matching fix elevated.</summary>
+    private void DriverLineClicked()
+    {
+        DriverStatus st = DriverStatusChecker.Check();
+        if (st == DriverStatus.Ok) return;
+
+        if (st == DriverStatus.NotInstalled)
+        {
+            string? script = DriverStatusChecker.FindInstaller();
+            if (script == null)
+            {
+                MessageBox.Show(this,
+                    "Install-GadgetPerf.ps1 was not found next to the gadget or in the repo.\n" +
+                    "Copy driver\\Install-GadgetPerf.ps1 + driver\\GadgetPerf.c from the repository " +
+                    "next to CpuMeter.exe and click again.",
+                    "GadgetPerf driver", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            DriverStatusChecker.RunElevated("powershell.exe",
+                $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\"");
+            return;
+        }
+
+        // installed but inactive
+        if (!DriverStatusChecker.TestSigningEnabled())
+        {
+            DriverStatusChecker.RunElevated("bcdedit.exe", "/set testsigning on");
+            MessageBox.Show(this,
+                "Test signing enabled.\n\nREBOOT now to load the GadgetPerf driver — " +
+                "true per-core clocks activate automatically after the reboot.",
+                "GadgetPerf driver", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        else
+        {
+            MessageBox.Show(this,
+                "The GadgetPerf service is registered and test signing is ON, but the driver " +
+                "has not loaded yet.\n\nReboot the computer; the service starts automatically " +
+                "(sc.exe query GadgetPerf should then show RUNNING).",
+                "GadgetPerf driver", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
 
     /// <summary>r16 cpu-a: one distinct header colour per processor socket (never white).</summary>
     private static readonly Brush[] SocketPalette =

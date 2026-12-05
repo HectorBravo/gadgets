@@ -509,10 +509,11 @@ public class MainWindow : GadgetWindow<NetSettings>
         }
         else { _extGrid.Visibility = Visibility.Collapsed; _prevExtShown = null; }
 
-        // country line (r12b): under the External IP; blinks when the country changes
+        // country line (r12b): under the External IP; blinks when the country changes.
+        // r21: the value now carries the flag emoji ("Spain 🇪🇸").
         if (Cfg.Data.ShowExtIP)
         {
-            string country = _extIp.Country;
+            string country = _extIp.CountryWithFlag;
             _countryLine.Visibility = Visibility.Visible;
             if (!string.Equals(country, _prevCountry, StringComparison.Ordinal))
             {
@@ -521,12 +522,14 @@ public class MainWindow : GadgetWindow<NetSettings>
                 _prevCountry = country;
             }
 
-            // "Last Change" line (r19 net-a): blinks whenever the stamp updates
+            // "Last Change" line (r19 net-a): blinks whenever the stamp updates — INCLUDING
+            // the first stamp after gadget start (r21: the IP and country lines flash when
+            // their first value arrives; this line must do the same, not stay silent).
             _lastChangeLine.Visibility = Visibility.Visible;
             DateTime? lc = _extIp.LastChange;
             if (lc != _prevLastChange)
             {
-                if (_prevLastChange != null) Blinker.Flash(_lastChangeLine);
+                if (_prevLastChange != null || lc != null) Blinker.Flash(_lastChangeLine);
                 _lastChangeVal.Text = lc is DateTime t ? FmtLastChange(t) : "---";
                 _prevLastChange = lc;
             }
