@@ -260,29 +260,30 @@ public class MainWindow : GadgetWindow<CpuSettings>
             var rowsHost = new Grid();
             foreach (var c in grp.cores)
             {
-                // columns (r16 cpu-b): idx | load bar (3/4 of the bar space) | clock bar
-                // (1/4) | MHz | %. The narrow clock bar plus the fixed MHz column keep the
-                // clock number tight against the usage percentage.
+                // columns (r17 cpu-b): idx | load bar (3/4 of the bar space) | clock bar
+                // (1/4) | MHz | %. The number columns were slimmed and the MHz value
+                // right-aligned so the bars are WIDER and the clock number sits tight
+                // against the usage percentage.
                 var rowGrid = new Grid { Margin = new Thickness(0) };
-                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
                 rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
                 rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
-                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
 
                 var idx = new TextBlock { Foreground = Theme.White, FontSize = 11, FontFamily = Theme.Mono, VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetColumn(idx, 0); rowGrid.Children.Add(idx);
 
                 // load bar — 3/4 of the previous 7px height (r14 cpu-a)
-                var load = new UsageBar { Height = 5, Margin = new Thickness(2, 2, 4, 2), Color = Theme.CoreColors[globalBar % Theme.CoreColors.Length] };
+                var load = new UsageBar { Height = 5, Margin = new Thickness(2, 2, 2, 2), Color = Theme.CoreColors[globalBar % Theme.CoreColors.Length] };
                 globalBar++;
                 Grid.SetColumn(load, 1); rowGrid.Children.Add(load);
 
                 // new clock bar — shows where the core's live clock sits between base and turbo
-                var clock = new UsageBar { Height = 5, Margin = new Thickness(0, 2, 4, 2), Color = Theme.Hex("#3a6ea5") };
+                var clock = new UsageBar { Height = 5, Margin = new Thickness(0, 2, 2, 2), Color = Theme.Hex("#3a6ea5") };
                 Grid.SetColumn(clock, 2); rowGrid.Children.Add(clock);
 
-                var mhz = new TextBlock { FontSize = 11, Foreground = Theme.White, Margin = new Thickness(0, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center };
+                var mhz = new TextBlock { FontSize = 11, Foreground = Theme.White, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetColumn(mhz, 3); rowGrid.Children.Add(mhz);
 
                 var pct = new TextBlock { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };

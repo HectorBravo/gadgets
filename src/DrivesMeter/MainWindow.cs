@@ -22,6 +22,9 @@ public class MainWindow : GadgetWindow<DrivesSettings>
     // show/hide individual per-drive graphs toggle (r12b)
     private readonly TextBlock _graphsToggle = new();
 
+    // "Filter low traffic" toggle on its OWN line right below the graphs toggle (r17 drives-a)
+    private readonly TextBlock _filterToggle = new();
+
     // per-drive blocks cached by letter — updated in place, rebuilt only when the set changes (#21)
     private readonly Dictionary<string, DriveBlock> _blocks = new();
     private string _blockKey = "";
@@ -72,6 +75,26 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             ev.Handled = true;
         };
         root.Children.Add(_graphsToggle);
+
+        // ── "Filter low traffic" toggle — second line, right below the graphs toggle (r17 drives-a) ──
+        _filterToggle.FontSize = Theme.Body;
+        _filterToggle.Foreground = Theme.Orange;      // clickable affordance (r16 global-c)
+        _filterToggle.Cursor = System.Windows.Input.Cursors.Hand;
+        _filterToggle.Margin = new Thickness(0, 1, 0, 1);
+        _filterToggle.Tag = "clickable";
+        _filterToggle.ToolTip = "Hide drives without activity: shown only when at least 2 seconds inside the history window exceed 2 KB/s";
+        string FilterTxt() => Cfg.Data.FilterLowTraffic ? "Filter low traffic" : "No low-traffic filter";
+        _filterToggle.Text = FilterTxt();
+        _filterToggle.MouseLeftButtonUp += (_, ev) =>
+        {
+            Cfg.Data.FilterLowTraffic = !Cfg.Data.FilterLowTraffic;
+            Cfg.Save();
+            _filterToggle.Text = FilterTxt();
+            _blockKey = "";               // force a rebuild so the hiding applies now
+            Refresh();
+            ev.Handled = true;
+        };
+        root.Children.Add(_filterToggle);
 
         // ── per-drive blocks ──
         _driveRows.Margin = new Thickness(0, 4, 0, 2);
@@ -138,14 +161,23 @@ public class MainWindow : GadgetWindow<DrivesSettings>
     {
         var samples = _sampler.Sample(ActiveSlots());
 
+        // low-traffic filter (r17 drives-b — same rule as the network meter): a drive is
+        // shown only when its max read/write exceeded 2 KB/s in at least 2 different seconds
+        // inside the history window; no history yet ⇒ hidden until the rule is met. The
+        // aggregate rings keep sampling EVERY selected drive either way.
+        int cap = HistCap();
+        var shown = Cfg.Data.FilterLowTraffic
+            ? samples.Where(s => _sampler.MeetsTrafficThreshold(s.Letter, cap)).ToList()
+            : samples;
+
         // rebuild the drive blocks only when the selected set (or graph mode) changed
-        string key = string.Join(",", samples.Select(s => s.Letter)) + "|" + Cfg.Data.ShowPerDriveGraph;
+        string key = string.Join(",", shown.Select(s => s.Letter)) + "|" + Cfg.Data.ShowPerDriveGraph;
         if (key != _blockKey)
         {
             _blockKey = key;
             _driveRows.Children.Clear();
             _blocks.Clear();
-            foreach (var d in samples)
+            foreach (var d in shown)
             {
                 var b = new DriveBlock(d.Letter);
                 _blocks[d.Letter] = b;
@@ -154,14 +186,14 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         }
 
         // update the cached blocks in place (#21)
-        foreach (var d in samples)
+        foreach (var d in shown)
         {
             if (_blocks.TryGetValue(d.Letter, out var b))
                 b.Update(d, _sampler.HistFor(d.Letter), Cfg.Data);
         }
 
         // aggregate values row + graph — hidden when only one drive is shown (r13 drives-a)
-        bool showAgg = samples.Count > 1;
+        bool showAgg = shown.Count > 1;
         _aggrRow.Visibility = showAgg ? Visibility.Visible : Visibility.Collapsed;
 
         double ar = Math.Max(0, _sampler.AggrReadHist.Count > 0 ? _sampler.AggrReadHist[_sampler.AggrReadHist.Count - 1] : 0);
@@ -173,7 +205,6 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         if (Cfg.Data.ShowGraph && showAgg)
         {
             _graph.Visibility = Visibility.Visible;
-            int cap = HistCap();
             _graph.Capacity = cap;
             _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
             _graph.SetSeries(new List<Series>
