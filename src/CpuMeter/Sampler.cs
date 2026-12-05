@@ -174,8 +174,14 @@ public sealed class Sampler
         EnsureTopology();
         EnsureNameImmediate();      // registry name shows instantly at startup (r16 cpu-e)
         ResolveKnownFrequencies();  // rated Ark base/turbo when the model matches (r17 cpu-f)
-        RefreshClocks(now);         // load-curve fallback: idle ≈800/600 → class target (r17 cpu-c)
-        RefreshTrueClocks(now);     // true per-logical MHz via PDH — skipped when nominal (VBS)
+        RefreshDriverClocks(now);   // r20 cpu-a: APERF/MPERF kernel driver — TRUE per-core
+                                    // effective clock (the CoreTemp method). When active it
+                                    // owns _clockNow; PDH/heuristic are skipped.
+        if (!_driverActive)
+        {
+            RefreshClocks(now);         // load-curve fallback: idle ≈40 MHz → class target
+            RefreshTrueClocks(now);     // true per-logical MHz via PDH — skipped when nominal (VBS)
+        }
         RefreshNamesAsync();
 
         // Per (socket, side) aggregates — base (registry ~MHz), live highest/average effective
@@ -722,6 +728,30 @@ public sealed class Sampler
             _pfAt = DateTime.Now;
             Volatile.Write(ref _pfPending, 0);
         });
+    }
+
+    // ── r20 cpu-a: GadgetPerf kernel driver (APERF/MPERF MSRs — the CoreTemp method) ──
+    // When the signed driver is present and readable, its per-logical effective MHz
+    // takes over _clockNow and the PDH/heuristic paths are skipped. Until the driver
+    // answers (pre-test-signing reboot, absent driver), the existing fallbacks run.
+    private readonly GadgetPerfClient _gperf = new();
+    private bool _driverActive;
+    private DateTime _gperfAt = DateTime.MinValue;
+
+    private void RefreshDriverClocks(DateTime now)
+    {
+        if (_clockNow.Length == 0) return;
+        if (now - _gperfAt < TimeSpan.FromMilliseconds(400)) return;
+        _gperfAt = now;
+
+        if (!_gperf.TryRead(out var mhz) || mhz.Length == 0)
+        {
+            _driverActive = false;
+            return;
+        }
+        _driverActive = true;
+        for (int i = 0; i < mhz.Length && i < _clockNow.Length; i++)
+            _clockNow[i] = mhz[i];
     }
 
     /// <summary>Per-logical clock fallback (r17 cpu-c, r18 cpu-b): a LOAD-CURVE estimate used
