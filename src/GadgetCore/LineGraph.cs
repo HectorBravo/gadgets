@@ -130,6 +130,17 @@ public class LineGraph : FrameworkElement
         int cap = Capacity > 0 ? Math.Max(Capacity, n) : n;
         if (cap < 2) cap = 2;
 
+        // vertical greyed-blue lines every 10 seconds of plotted time (r16 global-b):
+        // 1 sample = 1 second, so slot k sits at w·k/(cap−1) for every 10th second.
+        if (cap >= 20)
+        {
+            for (int k = 10; k < cap; k += 10)
+            {
+                double gx = w * k / (double)(cap - 1);
+                if (gx > 1 && gx < w - 1) dc.DrawLine(Theme.TimeGridPen, new Point(gx, 1), new Point(gx, h - 1));
+            }
+        }
+
         foreach (var s in _series)
         {
             var pts = s.Samples;

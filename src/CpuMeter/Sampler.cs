@@ -1,4 +1,5 @@
-﻿using System.Management;
+﻿using System.Diagnostics;
+using System.Management;
 using System.Runtime.InteropServices;
 
 namespace HectorBravo.Gadgets.CpuMeter;
@@ -101,6 +102,9 @@ public sealed class Sampler
     // P- and E-cores are never mixed into one number (r14 cpu-b/c). Key = socket*2 + (side?1:0).
     private readonly Dictionary<int, uint> _sidePeak = new();
 
+    // true when rated (Ark/CPUID) base/turbo values override the registry-derived ones (r16 cpu-f)
+    private bool _useRated;
+
     public readonly record struct CoreEntry(int Logical, CoreKind Kind, bool ESide);
 
     /// <summary>Live per (socket, class-side) aggregate used to build ProcInfo + the per-core
@@ -152,7 +156,9 @@ public sealed class Sampler
         _prevAt = now;
 
         EnsureTopology();
-        RefreshClocks(now);
+        EnsureNameImmediate();      // registry name shows instantly at startup (r16 cpu-e)
+        RefreshClocks(now);         // load-scaled fallback
+        RefreshTrueClocks(now);     // true per-logical MHz via PDH (r16 cpu-c/g)
         RefreshNamesAsync();
 
         // Per (socket, side) aggregates — base (registry ~MHz), live highest/average effective
@@ -175,6 +181,28 @@ public sealed class Sampler
             sideAgg[key] = a;
         }
 
+        // Rated (Intel Ark) base+turbo override the registry-derived values when a
+        // known chip matches (r16 cpu-f); unknown chips fall back to registry base
+        // + observed peak as before.
+        _useRated = false;
+        var model = ProcessorNames;
+        (string Match, uint PBase, uint PTurbo, uint EBase, uint ETurbo) known = default;
+        bool hasKnown = false;
+        foreach (var k in KnownFrequencies)
+            if (model.Contains(k.Match, StringComparison.OrdinalIgnoreCase)) { known = k; hasKnown = true; break; }
+
+        if (hasKnown)
+        {
+            _useRated = true;
+            foreach (int key in sideAgg.Keys.ToList())
+            {
+                var a = sideAgg[key];
+                if ((key & 1) == 0) { a.BaseMhz = known.PBase; a.Peak = Math.Max(a.Peak, known.PTurbo); }
+                else               { a.BaseMhz = known.EBase; a.Peak = Math.Max(a.Peak, known.ETurbo); }
+                sideAgg[key] = a;
+            }
+        }
+
         var cores = new CoreStat[_ordered.Count];
         // group by socket: emit cores socket-by-socket (ascending), preserving the
         // P→its-threads→E order within each socket, numbered 1-based WITHIN the socket (r12 cpu-b)
@@ -192,7 +220,10 @@ public sealed class Sampler
                 int li = en.Logical;
                 int key = sock * 2 + (en.ESide ? 1 : 0);
                 var a = sideAgg.TryGetValue(key, out var av) ? av : default;
-                uint coreBase = li < _baseClock.Length && _baseClock[li] > 0 ? _baseClock[li] : a.BaseMhz;
+                // with rated frequencies in play the side aggregate base wins over the
+                // per-logical registry value (the registry is uniform/wrong for E-cores)
+                uint coreBase = _useRated ? a.BaseMhz
+                    : li < _baseClock.Length && _baseClock[li] > 0 ? _baseClock[li] : a.BaseMhz;
                 uint turbo = Math.Max(a.Peak, coreBase);
                 cores[outIdx++] = new CoreStat(
                     li < pcts.Length ? pcts[li] : 0,
@@ -701,12 +732,92 @@ public sealed class Sampler
     /// <summary>HKLM\...\HardwareDescription\Processor ~MHz (base clock, always available).</summary>
     private static uint ReadBaseClockMhz() => ReadClockMhzKey("~MHz");
 
+    // ── true per-logical-CPU effective MHz via PDH (r16 cpu-c/g) ──────────────
+    // "Processor Information\Processor Frequency" is the APERF/MPERF-derived live
+    // frequency per logical processor — the same number CoreTemp shows. Instance
+    // names are "(group,cpu)"; the global logical index is group*64 + cpu.
+    private Dictionary<int, PerformanceCounter>? _freqPdh;
+    private DateTime _pdhAt = DateTime.MinValue;
+
+    private void RefreshTrueClocks(DateTime now)
+    {
+        if (now - _pdhAt < TimeSpan.FromMilliseconds(900)) return;
+        _pdhAt = now;
+
+        if (_freqPdh == null)
+        {
+            var map = new Dictionary<int, PerformanceCounter>();
+            try
+            {
+                foreach (var inst in new PerformanceCounterCategory("Processor Information").GetInstanceNames())
+                {
+                    if (inst.Length < 5 || inst[0] != '(') continue;            // skip "_Total"
+                    var parts = inst.Substring(1, inst.Length - 2).Split(',');
+                    if (parts.Length != 2) continue;
+                    if (!int.TryParse(parts[0], out int g) || !int.TryParse(parts[1], out int c)) continue;
+                    int gi = g * 64 + c;
+                    if (gi < 0 || gi >= _nCpu) continue;
+                    try { map[gi] = new PerformanceCounter("Processor Information", "Processor Frequency", inst, readOnly: true); }
+                    catch { /* instance gone */ }
+                }
+            }
+            catch { /* category unavailable → keep the load-scaled fallback */ }
+            _freqPdh = map;
+        }
+
+        if (_freqPdh.Count == 0) return;
+        foreach (var kv in _freqPdh)
+        {
+            try
+            {
+                double v = kv.Value.NextValue();
+                if (v > 0 && kv.Key < _clockNow.Length) _clockNow[kv.Key] = (uint)Math.Round(v);
+            }
+            catch { /* counter reset with the topology — next tick re-reads */ }
+        }
+    }
+
+    // ── rated base/turbo frequencies (r16 cpu-f) ──────────────────────────────
+    // The driver-free CPUID leaf 0x16 cannot be emitted from managed code (no
+    // OpCodes.Cpuid) and Hyper-V/VBS masks it anyway, so rated values come from
+    // the Intel Ark table below; everything else falls back to registry base +
+    // observed peak.
+
+    /// <summary>Intel Ark rated frequencies for chips whose CPUID leaf 0x16 is masked
+    /// (Hyper-V/VBS). P base/turbo + E base/turbo in MHz. Extend as verified.</summary>
+    private static readonly (string Match, uint PBase, uint PTurbo, uint EBase, uint ETurbo)[] KnownFrequencies =
+    {
+        ("12700K", 3700, 4900, 2700, 3600),   // i7-12700K — Ark: P 3.70/4.90, E 2.70/3.60
+    };
+
     // ── processor model name(s) via WMI — fetched once in the background (r6d) ──
     private string _procNames = "";
     private int _namesPending;
 
-    /// <summary>e.g. "Intel(R) Core(TM) i7-12700K" or "Intel(R) Xeon(R) Gold … ×2".</summary>
-    public string ProcessorNames => _procNames;
+    /// <summary>e.g. "Intel(R) Core(TM) i7-12700K" or "Intel(R) Xeon(R) Gold … ×2".
+    /// Falls back to the registry name so the model line shows IMMEDIATELY at startup
+    /// instead of waiting for the (slow) WMI query (r16 cpu-e).</summary>
+    public string ProcessorNames => _procNames.Length > 0 ? _procNames : _regName;
+
+    private string _regName = "";
+
+    private void EnsureNameImmediate()
+    {
+        if (_regName.Length > 0) return;
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                @"HARDWARE\DESCRIPTION\System\CentralProcessor\0");
+            if (key?.GetValue("ProcessorNameString") is string s)
+            {
+                int at = s.IndexOf('@');
+                if (at >= 0) s = s.Substring(0, at);
+                s = s.Trim();
+                if (s.Length > 0) _regName = s;
+            }
+        }
+        catch { /* optional */ }
+    }
 
     private void RefreshNamesAsync()
     {

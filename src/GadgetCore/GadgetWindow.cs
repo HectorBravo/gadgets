@@ -109,7 +109,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         _checkBtn = new TextBlock
         {
             Text = "\u27F3",
-            Foreground = Theme.Blue,
+            Foreground = Theme.Orange,             // clickable affordances are orange (r16 global-c)
             FontSize = 11,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 6, 0),
