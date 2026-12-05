@@ -32,10 +32,12 @@ public class MainWindow : GadgetWindow<CpuSettings>
     private sealed class Section
     {
         public TextBlock Header = new();
-        public TextBlock BaseTurbo = new();
-        public TextBlock Clock = new();
+        public TextBlock BaseTurbo = new();     // per-class base + turbo (r14 cpu-c)
+        public TextBlock PClock = new();        // "P CLK High: … Avg: …" (blue)
+        public TextBlock EClock = new();        // "E CLK High: … Avg: …" (green)
         public TextBlock Cache = new();
-        public readonly List<(TextBlock idx, UsageBar bar, TextBlock mhz, TextBlock pct)> Rows = new();
+        // each core row: index chip, load bar (thinner), clock bar (base→turbo), MHz text, %
+        public readonly List<(TextBlock idx, UsageBar load, UsageBar clock, TextBlock mhz, TextBlock pct)> Rows = new();
     }
     private readonly List<Section> _sections = new();
     private string _sectionsSig = "";
@@ -231,52 +233,61 @@ public class MainWindow : GadgetWindow<CpuSettings>
         {
             var sec = new Section();
 
-            // ── info block: name+counts, base/turbo, clock highest/avg, caches ──
+            // ── info block: name+counts, per-class base/turbo, P/E clock lines, caches ──
             sec.Header.FontSize = Theme.Body;
             sec.BaseTurbo.FontSize = Theme.Body;
-            sec.Clock.FontSize = Theme.Body;
+            sec.PClock.FontSize = Theme.Body;
+            sec.EClock.FontSize = Theme.Body;
             sec.Cache.FontSize = Theme.Body;
-            // the clock line ("Highest:" + "Average:") can exceed the fixed gadget width →
-            // wrap instead of clipping at the right edge (r13 cpu-d)
+            // the clock lines ("High:" + "Avg:") can exceed the fixed gadget width → wrap, not clip
             sec.Header.TextWrapping = TextWrapping.Wrap;
             sec.BaseTurbo.TextWrapping = TextWrapping.Wrap;
-            sec.Clock.TextWrapping = TextWrapping.Wrap;
+            sec.PClock.TextWrapping = TextWrapping.Wrap;
+            sec.EClock.TextWrapping = TextWrapping.Wrap;
             sec.Cache.TextWrapping = TextWrapping.Wrap;
             var info = new StackPanel { Margin = new Thickness(0, 3, 0, 0) };
             info.Children.Add(sec.Header);
             info.Children.Add(sec.BaseTurbo);
-            info.Children.Add(sec.Clock);
+            info.Children.Add(sec.PClock);
+            info.Children.Add(sec.EClock);
             info.Children.Add(sec.Cache);
             _procHost.Children.Add(info);
 
             // ── that processor's core bars (grouped together, kept below the memory block) ──
+            // columns: index chip | load bar (thinner, 3/4) | clock bar (base→turbo) | MHz | %
             var barsPanel = new StackPanel();
             var rowsHost = new Grid();
             foreach (var c in grp.cores)
             {
                 var rowGrid = new Grid { Margin = new Thickness(0) };
-                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
                 rowGrid.ColumnDefinitions.Add(new ColumnDefinition());
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
                 rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
 
                 var idx = new TextBlock { Foreground = Theme.White, FontSize = 11, FontFamily = Theme.Mono, VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetColumn(idx, 0); rowGrid.Children.Add(idx);
 
-                var bar = new UsageBar { Height = 7, Margin = new Thickness(2, 2, 5, 2), Color = Theme.CoreColors[globalBar % Theme.CoreColors.Length] };
+                // load bar — 3/4 of the previous 7px height (r14 cpu-a)
+                var load = new UsageBar { Height = 5, Margin = new Thickness(2, 2, 4, 2), Color = Theme.CoreColors[globalBar % Theme.CoreColors.Length] };
                 globalBar++;
-                Grid.SetColumn(bar, 1); rowGrid.Children.Add(bar);
+                Grid.SetColumn(load, 1); rowGrid.Children.Add(load);
+
+                // new clock bar — shows where the core's live clock sits between base and turbo
+                var clock = new UsageBar { Height = 5, Margin = new Thickness(0, 2, 4, 2), Color = Theme.Hex("#3a6ea5") };
+                Grid.SetColumn(clock, 2); rowGrid.Children.Add(clock);
 
                 var mhz = new TextBlock { FontSize = 11, Foreground = Theme.White, Margin = new Thickness(0, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center };
-                Grid.SetColumn(mhz, 2); rowGrid.Children.Add(mhz);
+                Grid.SetColumn(mhz, 3); rowGrid.Children.Add(mhz);
 
                 var pct = new TextBlock { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-                Grid.SetColumn(pct, 3); rowGrid.Children.Add(pct);
+                Grid.SetColumn(pct, 4); rowGrid.Children.Add(pct);
 
                 rowsHost.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 Grid.SetRow(rowGrid, sec.Rows.Count);
                 rowsHost.Children.Add(rowGrid);
-                sec.Rows.Add((idx, bar, mhz, pct));
+                sec.Rows.Add((idx, load, clock, mhz, pct));
             }
             barsPanel.Children.Add(rowsHost);
             _barsHost.Children.Add(barsPanel);
@@ -297,30 +308,60 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
             sec.Header.Inlines.Clear();
             sec.Header.Inlines.Add(new Run(p.Name + "  ") { Foreground = Theme.White, FontWeight = FontWeights.Bold });
+            // header order (r14 cpu-d): P-cores, then threads, then E-cores
             sec.Header.Inlines.Add(new Run($"{p.PCores} P-cores") { Foreground = Theme.Blue });
-            if (p.ECores > 0)
-            {
-                sec.Header.Inlines.Add(new Run(", ") { Foreground = Theme.White });
-                sec.Header.Inlines.Add(new Run($"{p.ECores} E-cores") { Foreground = Theme.Green });
-            }
             if (p.Threads > 0)
             {
                 sec.Header.Inlines.Add(new Run(", ") { Foreground = Theme.White });
                 sec.Header.Inlines.Add(new Run($"{p.Threads} threads") { Foreground = Theme.White });
             }
+            if (p.ECores > 0)
+            {
+                sec.Header.Inlines.Add(new Run(", ") { Foreground = Theme.White });
+                sec.Header.Inlines.Add(new Run($"{p.ECores} E-cores") { Foreground = Theme.Green });
+            }
 
-            // base + turbo (spec-ish), clock highest + average (live), caches on their own lines (r13)
+            // per-class base + max turbo (r14 cpu-b/c): P line then E line (E only if present).
+            // NOTE: Windows reports ONE base clock (registry ~MHz is uniform on hybrid chips, and
+            // Win32_Processor has a single MaxClockSpeed), so the E-core base/turbo cannot be read
+            // from user mode without a kernel driver. When the E side is indistinguishable from the
+            // P side we show "—" rather than repeat a wrong number (see pending question in the log).
             sec.BaseTurbo.Inlines.Clear();
-            sec.BaseTurbo.Inlines.Add(new Run("Base: ") { Foreground = Theme.White });
-            sec.BaseTurbo.Inlines.Add(new Run(Ghz(p.BaseMhz)) { Foreground = Theme.Blue });
-            sec.BaseTurbo.Inlines.Add(new Run("   Turbo: ") { Foreground = Theme.White });
-            sec.BaseTurbo.Inlines.Add(new Run(Ghz(p.TurboMhz)) { Foreground = Theme.Blue });
+            sec.BaseTurbo.Inlines.Add(new Run("P Base ") { Foreground = Theme.White });
+            sec.BaseTurbo.Inlines.Add(new Run(Ghz(p.PBaseMhz)) { Foreground = Theme.Blue });
+            sec.BaseTurbo.Inlines.Add(new Run("  P Turbo ") { Foreground = Theme.White });
+            sec.BaseTurbo.Inlines.Add(new Run(Ghz(p.PTurboMhz)) { Foreground = Theme.Blue });
+            if (p.ECores > 0)
+            {
+                bool eKnown = p.EBaseMhz > 0 && p.EBaseMhz != p.PBaseMhz;
+                sec.BaseTurbo.Inlines.Add(new LineBreak());
+                sec.BaseTurbo.Inlines.Add(new Run("E Base ") { Foreground = Theme.White });
+                sec.BaseTurbo.Inlines.Add(new Run(eKnown ? Ghz(p.EBaseMhz) : "\u2014") { Foreground = Theme.Green });
+                sec.BaseTurbo.Inlines.Add(new Run("  E Turbo ") { Foreground = Theme.White });
+                sec.BaseTurbo.Inlines.Add(new Run(eKnown ? Ghz(p.ETurboMhz) : "\u2014") { Foreground = Theme.Green });
+            }
 
-            sec.Clock.Inlines.Clear();
-            sec.Clock.Inlines.Add(new Run("Clock: Highest: ") { Foreground = Theme.White });
-            sec.Clock.Inlines.Add(new Run(p.HighestMhz > 0 ? $"{p.HighestMhz} MHz" : "\u2014") { Foreground = Theme.Blue });
-            sec.Clock.Inlines.Add(new Run("  Average: ") { Foreground = Theme.White });
-            sec.Clock.Inlines.Add(new Run(p.AvgMhz > 0 ? $"{p.AvgMhz} MHz" : "\u2014") { Foreground = Theme.Blue });
+            // live highest / average effective clock per class on their own lines (r14 cpu-c).
+            // "P CLK"/"E CLK" carry the class colour, exactly like the matching core rows below.
+            sec.PClock.Inlines.Clear();
+            sec.PClock.Inlines.Add(new Run("P CLK ") { Foreground = Theme.Blue, FontWeight = FontWeights.Bold });
+            sec.PClock.Inlines.Add(new Run("High: ") { Foreground = Theme.White });
+            sec.PClock.Inlines.Add(new Run(p.PHighestMhz > 0 ? $"{p.PHighestMhz} MHz" : "\u2014") { Foreground = Theme.Blue });
+            sec.PClock.Inlines.Add(new Run("  Avg: ") { Foreground = Theme.White });
+            sec.PClock.Inlines.Add(new Run(p.PAvgMhz > 0 ? $"{p.PAvgMhz} MHz" : "\u2014") { Foreground = Theme.Blue });
+            sec.PClock.Visibility = Visibility.Visible;
+
+            if (p.ECores > 0)
+            {
+                sec.EClock.Inlines.Clear();
+                sec.EClock.Inlines.Add(new Run("E CLK ") { Foreground = Theme.Green, FontWeight = FontWeights.Bold });
+                sec.EClock.Inlines.Add(new Run("High: ") { Foreground = Theme.White });
+                sec.EClock.Inlines.Add(new Run(p.EHighestMhz > 0 ? $"{p.EHighestMhz} MHz" : "\u2014") { Foreground = Theme.Green });
+                sec.EClock.Inlines.Add(new Run("  Avg: ") { Foreground = Theme.White });
+                sec.EClock.Inlines.Add(new Run(p.EAvgMhz > 0 ? $"{p.EAvgMhz} MHz" : "\u2014") { Foreground = Theme.Green });
+                sec.EClock.Visibility = Visibility.Visible;
+            }
+            else sec.EClock.Visibility = Visibility.Collapsed;
 
             sec.Cache.Inlines.Clear();
             AppendCache(sec.Cache, "L1", p.L1Kb);
@@ -355,7 +396,12 @@ public class MainWindow : GadgetWindow<CpuSettings>
             row.idx.Inlines.Add(new Run(kindChar + " ") { Foreground = kindBrush, FontWeight = FontWeights.Bold });
             row.idx.Inlines.Add(new Run($"{c.Number}") { Foreground = kindBrush });   // number within the processor (r12 cpu-b)
 
-            row.bar.Fraction = c.Pct / 100.0;
+            row.load.Fraction = c.Pct / 100.0;
+
+            // clock bar (r14 cpu-a): where the live clock sits between base and turbo for this class
+            double span = c.TurboMhz > c.BaseMhz ? c.TurboMhz - c.BaseMhz : 0;
+            row.clock.Fraction = span > 0 ? Math.Clamp((c.ClockMhz - c.BaseMhz) / span, 0, 1) : 0;
+
             row.mhz.Text = c.ClockMhz > 0 ? $"{c.ClockMhz}" : "—";
             row.pct.Text = $"{c.Pct:0}%";
             row.pct.Foreground = Theme.Usage(c.Pct / 100);

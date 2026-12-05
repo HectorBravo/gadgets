@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 05-12-2026 04:06:14 | [T16: Round 14 — CPU thinner bars + per-core clock bar (base→turbo), per-side P/E base+turbo, P/E clock lines, header order; network low-traffic filter + speed-test text/order/date](#task-t16-round-14--cpu-thinner-bars--per-core-clock-bar-baseturbo-pe-split-baseturboclk-lines-cpu-header-order-network-low-traffic-filter--speed-test-textorderdate) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 30m | none |
 | 05-12-2026 02:26:57 | [T15: Round 13 — defaults (opacity 100% / always-on-top true), value+unit spacing; CPU per-socket sections via RelationProcessorPackage (dual/multi-CPU fix) with base+turbo, clock highest/avg, caches line, memory above the core bars; network speed-test icon rows + Test Ext. header + single-interface aggregate off + Wi-Fi auto show/hide; drives single-drive aggregate off; speedtest from exe folder](#task-t15-round-13--defaults-cpu-per-socket-multi-cpu-fix-networkdrives-polish) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 14/14 | 50m | none |
 | 04-12-2026 18:03:28 | [T14: Round 12 — network speed-test (Ookla CLI live) + ext-IP country + per-interface graph toggle; drives rate line right-aligned like network + graph toggle; CPU L1/L2/L3 caches + per-processor sections with memory separated](#task-t14-round-12--network-speed-test-ookla-cli-live--ext-ip-country--per-interface-graph-toggle-drives-rate-line-right-aligned-like-network--graph-toggle-cpu-l1l2l3-caches--per-processor-sections-with-memory-separated) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 1h 0m | none |
 | 03-12-2026 06:06:17 | [T13: Round 11 — drives read/write icons hug values (Dock.Right), WireGuard adapter 2nd line via MSFT_NetAdapter (name+GUID), network options live-refresh (returned adapter un-greys, new tunnel selectable)](#task-t13-round-11--drives-readwrite-icons-hug-values-dockright-wireguard-adapter-2nd-line-via-msft_netadapter-nameguid-network-options-live-refresh-returned-adapter-un-greys-new-tunnel-selectable) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 20m | none |
@@ -15,6 +16,63 @@
 | 02-12-2026 23:25:51 | [T7: Round 4 — icons in taskbar+exe, wifi icon, fonts, snap edges, graphs, tick-lists](#task-t7-round-4--icons-in-taskbar-exe-wifi-icon-fonts-snap-edges-graphs-tick-lists) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 10m | none |
 
 > ✅ **6 completed task(s)** — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T16: Round 14 — CPU thinner bars + per-core clock bar (base→turbo), P/E split base+turbo+clk lines, CPU header order; network low-traffic filter + speed-test text/order/date
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 05-12-2026 04:06:14
+- **Last Updated**: 05-12-2026 04:36:30
+- **Time Spent**: 30m
+- **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - CPU (a): core rows now `[idx][load bar 3/4 width][new clock bar base→turbo][MHz][%]`; the clock bar's fill maps the live effective clock between that core's class Base and its observed Turbo, coloured by class (P blue / H white / E green).
+  - CPU (b/c): per-side (P-side incl. its threads, vs E-side) Base from registry `~MHz` and per-side observed turbo (sticky peak effective clock) so P and E numbers are never mixed. Header now prints per-class `Base`/`Turbo`, then two clock lines `P CLK High/Avg` (blue) and `E CLK High/Avg` (green, only when E-cores present). The old `@ 2.50GHz x2` suffix was removed from the model-name line.
+  - CPU (d): header order switched to P-cores → threads → E-cores.
+  - NOTE (b limitation): Windows exposes no per-core max-turbo without a kernel driver, so "Turbo" is the observed boost peak per class — tracks real boost but may differ from the Intel spec figure. Flagged as a pending confirmation below.
+  - Network (a): new `FilterLowTraffic` setting (default true) — Sampler keeps a per-interface rolling max up/down over the last 2 min and flags `LowTraffic`; the gadget hides those while keeping them checked in options. Aggregate/totals still include them (independent ring), only the per-interface display is filtered.
+  - Network (b/c/d/e): `Ping:` capitalised with space-separated values (no `-`); speed-test rates now ▼down then ▲up; `Test Ext.` → `Test Externally`; `Last:` month title-cased ("Dic").
+  - All 5 projects build 0 errors; render harness captured cpu/network/opts confirming the new layout.
+  - `bin\` refreshed with framework-dependent exes (04:33–04:34), all SHA256-equal to `publish-fd`; launch-and-survive smoke test passed (only my own PIDs started/stopped).
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- [ ] (05-12-2026 04:06:14) CPU max-turbo: Windows exposes no per-core max-turbo without a kernel driver, so "Turbo" stays the sticky observed peak effective clock per class (P-side / E-side). The value will track actual boost but may not equal the Intel spec number. OK, or should I drop the turbo label and only show Base + live Highest/Avg?
+- [ ] (05-12-2026 04:06:14) "Test Externally" now needs a wider row than "Test Ext." — if it doesn't fit at the fixed gadget width, is it OK to wrap the Speed Test header links onto their own line?
+- [ ] (05-12-2026 04:06:14) Network low-traffic filter: threshold 2 KB/s over the last 2 minutes. Should hidden-but-selected interfaces also be counted in the aggregate graph/totals, or excluded while hidden? (I'm excluding them from display but they stay checked in options.)
+
+**Confirmed (user provided):**
+
+- None yet.
+
+### Subtasks / Plan
+
+- [x] 1 - Sampler: CoreEntry/CoreStat add Side (P-side vs E-side); per-side sticky peak turbo + base from registry `~MHz`; ProcInfo gains PBase/PTurbo/PCount/PHighest/PAvg + EBase/ETurbo/ECount/EHighest/EAvg (completed)
+- [x] 2 - MainWindow(CPU): row `[idx][thinner load bar][new clock bar base→turbo][mhz][pct]`; clock bar colour matches the class (completed)
+- [x] 3 - MainWindow(CPU): header order → P-cores, threads, E-cores (completed)
+- [x] 4 - MainWindow(CPU): BaseTurbo line shows per-class Base/Turbo; replace single Clock line with `P CLK High/Avg` (blue) + `E CLK High/Avg` (green, E only if present) (completed)
+- [x] 5 - Settings(Network): `FilterLowTraffic` (default true) (completed)
+- [x] 6 - Sampler(Network): per-interface last-2-min max up/down → LowTraffic flag on IfSample (completed)
+- [x] 7 - MainWindow(Network): hide LowTraffic interfaces when the filter is on (keep them checked in options) (completed)
+- [x] 8 - MainWindow(Network): "Ping:" capitalised, no `-` separators; swap down/up order in the speed-test rates + ping lines (completed)
+- [x] 9 - MainWindow(Network): "Test Ext." → "Test Externally" (completed)
+- [x] 10 - MainWindow(Network): `Last:` month title-cased ("Dic" not "dic") (completed)
+- [x] 11 - Build all 5 + render harness screenshots (cpu/network/opts) (completed, 0 errors)
+- [x] 12 - publish FD exes to bin + smoke test + finalise log (completed)
+
+### Full Context Notes for AI Agents
+
+Round 14. Repo `D:\Repos\gadgets`, solution under `src\`: GadgetCore + CpuMeter + DrivesMeter + NetworkMeter + DigitalClock (net8.0-windows WPF). Width const `GadgetWindow.GadgetWidth=236`. Theme: White labels, Blue `#87cefa` values, Green/Yellow usage; per-core colours P=Blue H=White E=Green (r13). Build: `dotnet build src\<p>\<p>.csproj -c Release --nologo` (filter `: error`). If `obj\GadgetCore.dll` locked run `dotnet build-server shutdown`. Publish FD single-file: `dotnet publish src\<p>\<p>.csproj -c Release -o src\<p>\bin\publish-fd -r win-x64 --self-contained false -p:PublishSingleFile=true`. bin copy needs the user's running gadgets closed (they lock bin\*.exe) — use the rename-`.old` trick if needed; never kill the user's processes. Render harness: copy a prior `vis.csproj` (globs current `src\`), `dotnet bin\Release\net8.0-windows\vis.dll shots`, pumps 12 s, writes pngs.
+
+CPU key files: `src\CpuMeter\Sampler.cs` (CoreEntry record struct ~L97, CoreStat ~L11, ProcInfo ~L16, Sample() per-core emit ~L139-159, BuildProcInfo ~L189, registry `~MHz` per logical `_baseClock[]` ~L536-552, ordered P-then-threads-then-E ~L522-528), `src\CpuMeter\MainWindow.cs` (Section class ~L32, RebuildSections row grid ~L254-281 columns idx34|bar|mhz|pct34, UpdateSections ~L290). Core load bar is `UsageBar` (src\GadgetCore\UsageBar.cs, Fraction 0..1, OnRender dark track+fill).
+
+Network key files: `src\NetworkMeter\Sampler.cs` (IfSample record L7, per-interface rings `_ifHist` + `HistFor` L38, Sample() L48), `src\NetworkMeter\MainWindow.cs` (speed-test section L138-243: spRatesLine ▲up ▼down L213-218, spPingLine L224-232, spLossLine Last L237-242, RefreshSpeed() L475 date `dd MMM HH:mm` L487; ResolveSelected L291, Refresh() L336 block rebuild L411), `src\NetworkMeter\Settings.cs` (add FilterLowTraffic), `src\NetworkMeter\OptionsWindow.cs` (Misc tab L162 add the checkbox). Aggregate/totals use `_sampler.TxHist/RxHist` (aggregate over selected, independent of display filter). The user culture renders `MMM` as lowercase "dic" → must TitleCase.
 
 ---
 

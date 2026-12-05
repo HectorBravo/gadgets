@@ -168,7 +168,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         spLinks.Children.Add(new TextBlock { Text = "  ·  ", Foreground = Theme.Muted, FontSize = Theme.Body });
         var webLink = new TextBlock
         {
-            Text = "Test Ext.",
+            Text = "Test Externally",                 // full label now (r14 net-c)
             Foreground = Theme.Blue,
             FontSize = Theme.Body,
             Cursor = Cursors.Hand,
@@ -206,29 +206,30 @@ public class MainWindow : GadgetWindow<NetSettings>
         spIspLine.Inlines.Add(_spIsp);
         _spSection.Children.Add(spIspLine);
 
-        // upload (▲ green) + download (▼ yellow) on one line — icons instead of words, for
-        // consistency with the per-interface and aggregate rate rows
+        // download (▼ yellow) + upload (▲ green) on one line — icons not words; download first
+        // now (r14 net-d). Only the speed-test block is re-ordered; per-interface rows keep ▲up ▼down.
         _spUp.Foreground = Theme.Green;
         _spDown.Foreground = Theme.Yellow;
         var spRatesLine = new TextBlock { FontSize = Theme.Body };
-        spRatesLine.Inlines.Add(new Run("\u25B2 ") { Foreground = Theme.Green });
-        spRatesLine.Inlines.Add(_spUp);
-        spRatesLine.Inlines.Add(new Run("   \u25BC ") { Foreground = Theme.Yellow });
+        spRatesLine.Inlines.Add(new Run("\u25BC ") { Foreground = Theme.Yellow });
         spRatesLine.Inlines.Add(_spDown);
+        spRatesLine.Inlines.Add(new Run("   \u25B2 ") { Foreground = Theme.Green });
+        spRatesLine.Inlines.Add(_spUp);
         _spSection.Children.Add(spRatesLine);
 
-        // ping: idle latency (◦ blue) - latency during upload (▲ green) - during download (▼ yellow)
+        // Ping line (r14 net-b/d): "Ping:" capitalised, values separated by spaces only (no "-")
+        // so it fits one line; download latency now precedes upload latency to match the rate order.
         _spIdle.Foreground = Theme.Blue;
         _spUpLat.Foreground = Theme.Green;
         _spDownLat.Foreground = Theme.Yellow;
         var spPingLine = new TextBlock { FontSize = Theme.Body };
-        spPingLine.Inlines.Add(new Run("ping: ") { Foreground = Theme.White });
-        spPingLine.Inlines.Add(new Run("\u25CB ") { Foreground = Theme.Blue });
+        spPingLine.Inlines.Add(new Run("Ping: ") { Foreground = Theme.White });
+        spPingLine.Inlines.Add(new Run("\u25CB ") { Foreground = Theme.Blue });        // idle
         spPingLine.Inlines.Add(_spIdle);
-        spPingLine.Inlines.Add(new Run(" - \u25B2 ") { Foreground = Theme.Green });
-        spPingLine.Inlines.Add(_spUpLat);
-        spPingLine.Inlines.Add(new Run(" - \u25BC ") { Foreground = Theme.Yellow });
+        spPingLine.Inlines.Add(new Run("  \u25BC ") { Foreground = Theme.Yellow });    // latency during download
         spPingLine.Inlines.Add(_spDownLat);
+        spPingLine.Inlines.Add(new Run("  \u25B2 ") { Foreground = Theme.Green });     // latency during upload
+        spPingLine.Inlines.Add(_spUpLat);
         _spSection.Children.Add(spPingLine);
 
         // Loss + Last test on one line (space after each label; date "dd MMM HH:mm" in RefreshSpeed)
@@ -337,6 +338,11 @@ public class MainWindow : GadgetWindow<NetSettings>
     {
         var selected = ResolveSelected();
         var samples = _sampler.Sample(selected);
+
+        // low-traffic filter (r14 net-a): hide interfaces that stayed under 2 KB/s for 2 min; the
+        // sampler keeps sampling every selected adapter, so one returns automatically once it moves.
+        if (Cfg.Data.FilterLowTraffic)
+            samples = samples.Where(x => !x.LowTraffic).ToList();
 
         // the aggregate group only makes sense with more than one interface (r13 net-d)
         _aggSection.Visibility = samples.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -462,6 +468,16 @@ public class MainWindow : GadgetWindow<NetSettings>
         });
     }
 
+    /// <summary>Last speed-test timestamp "dd MMM HH:mm" with the month title-cased in the
+    /// current culture (r14 net-e: Spanish culture renders "dic" — the user wants "Dic").</summary>
+    private static string FmtLastRun(DateTime d)
+    {
+        string month = d.ToString("MMM");
+        if (!string.IsNullOrEmpty(month))
+            month = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(month);
+        return d.ToString("dd ") + month + d.ToString(" HH:mm");
+    }
+
     private static double[] Trim(double[] a, int cap)
     {
         if (a.Length <= cap) return a;
@@ -484,7 +500,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         _spUp.Text = s.UploadMbps is double ul ? ul.ToString("0.00") + " Mbps" : "---";
         _spUpLat.Text = s.UploadLatMs is double ulat ? ulat.ToString("0.00") + " ms" : "---";
         _spLoss.Text = s.LossPct is double loss ? loss.ToString("0.0") + "%" : "---";
-        _spLast.Text = s.LastRunAt is DateTime when ? when.ToString("dd MMM HH:mm") : "---";
+        _spLast.Text = s.LastRunAt is DateTime when ? FmtLastRun(when) : "---";
 
         if (s.Running)
         {

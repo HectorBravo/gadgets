@@ -161,6 +161,8 @@ public class OptionsWindow : OptionsWindowBase
         // Misc tab
         var mp = new StackPanel { Margin = new Thickness(12) };
         mp.Children.Add(Check("Show external IP line", cfg.Data.ShowExtIP, v => { cfg.Data.ShowExtIP = v; cfg.Save(); }));
+        mp.Children.Add(Check("Filter little to none traffic", cfg.Data.FilterLowTraffic, v => { cfg.Data.FilterLowTraffic = v; cfg.Save(); }));
+        mp.Children.Add(Hint("When on, an interface whose peak upload/download stayed under 2 KB/s for the last 2 minutes is hidden from the gadget, and reappears automatically as soon as it carries more. It stays enabled in the Interfaces list."));
         AddTab("Misc", mp);
 
         FinalizeSize();
