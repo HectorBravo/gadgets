@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 06-12-2026 03:29:02 | [T24: Round 22 — real flag IMAGE (embedded flagcdn PNGs via LFS) + orange Google-Maps country link; bestia_full ext-IP fix via default-route fingerprint (route table changes without link transitions); CPU driver popup rework (no auto-notification, "Activate real clock metering" line flashes FOREVER, one-click INSTALL)](#task-t24-round-22--real-flag-image-embedded-flagcdn-pngs-via-lfs--orange-googlemaps-country-link-bestiafull-ext-ip-fix-via-default-route-fingerprint-route-table-changes-without-link-transitions-cpu-driver-popup-rework) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 6/7 | 30m | user reboot to activate driver |
 | 06-12-2026 01:45:00 | [T23: Round 21 — Last Change blinks on first stamp; country flag emoji (ip-api countryCode → regional indicators); GadgetPerf driver guidance line + one-time notification window in CpuMeter (install/enable-testsigning/reboot guidance, 30 s re-check); docs updated (root README, CpuMeter README, NetworkMeter README, new driver/README.md); driver files staged in bin\driver\; PowerShell quoting bug in the country fetch fixed](#task-t23-round-21--last-change-blinks-on-first-stamp-country-flag-emoji-ip-api-countrycode--regional-indicators-gadgetperf-driver-guidance-line--one-time-notification-window-in-cpumeter) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/8 | 25m | user reboot to activate driver |
 | 06-12-2026 01:11:00 | [T22: Round 20 — signed APERF/MPERF kernel driver built+signed+installed (test-signing on, reboot pending); GadgetPerfClient in CpuMeter (driver > PDH > heuristic); ext-IP delayed re-fetch (+3/+8/+20 s) for tunnel switches; single-interface aggregate shown when individual graphs hidden (network + drives)](#task-t22-round-20--signed-aperfmperr-kernel-driver-builtsignedinstalled-test-signing-on-reboot-pending-gadgetperfclient-in-cpumeter-driver--pdh--heuristic-ext-ip-delayed-re-fetch-3820-s-for-tunnel-switches-single-interface-aggregate-shown-when-individual) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/8 | 15m | user reboot to activate driver |
 | 06-12-2026 00:25:00 | [T21: Round 19 — ext-IP "Last Change" line + all-adapter link tracking (bestia bug) + 5-min poll; "Last test" label; filter labels un-inverted (net+drives); CPU signed APERF/MPERF driver requested (awaiting toolchain approval)](#task-t21-round-19--ext-ip-last-change-line--all-adapter-link-tracking-bestia-bug--5-min-poll-last-test-label-filter-labels-un-inverted-netdrives-cpu-signed-aperfmperr-driver-requested-awaiting-toolchain-approval) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 12m | resolved by T22 |
@@ -23,6 +24,42 @@
 | 02-12-2026 23:25:51 | [T7: Round 4 — icons in taskbar+exe, wifi icon, fonts, snap edges, graphs, tick-lists](#task-t7-round-4--icons-in-taskbar-exe-wifi-icon-fonts-snap-edges-graphs-tick-lists) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 10m | none |
 
 > ✅ **6 completed task(s)** — [View completed tasks](#completed-tasks)
+---
+## Task T24: Round 22 — real flag image + Google Maps link; bestia_full route-fingerprint fix; driver popup rework
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 06-12-2026 03:29:02
+- **Last Updated**: 06-12-2026 04:00:00
+- **Time Spent**: 30m
+- **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
+- **Commit(s)**: pending
+- **Blockers**: none (driver activation still needs the user's reboot)
+- **Findings & Notes**:
+  - **net-a (real flag + maps link)**: regional-indicator emoji replaced with REAL flag PNGs — 195 flagcdn.com w40 images (~54 KB) in `src\NetworkMeter\Flags\`, embedded via `<EmbeddedResource>` (NOT `<Resource>` — WPF Resource items pack into `.g.resources` and are NOT enumerable as manifest resources; that was the bug that made flags render Collapsed). Resource names are FULL PATHS (`RootNS.Flags.es.png`) → code = segment after the LAST dot. `Flags.cs` builds a frozen BitmapImage cache on first use; GB→gb-eng, unknown→UN flag. Country line: white "Country " label + 20×13 flag Image + orange country name; whole line clickable (`Tag="clickable"`) → `https://www.google.com/maps/place/<country>` in the default browser. `ExternalIp.CountryWithFlag`/`FlagEmoji` removed; new `CountryCode` property.
+  - **net-c (bestia_full root cause)**: live probe — toggling bestia→bestia_full produces NO OperationalStatus transition (both tunnels stay Up); what changes is the DEFAULT-ROUTE table (bestia_full gets Nexthop 0.0.0.0). New `DefaultRouteFingerprint()` in Network MainWindow runs `route.exe print` (read-only, no elevation), fingerprints the 0.0.0.0/0 rows; a change triggers the same forced re-fetch + (+3/+8/+20 s) schedule as a link transition. NOTE: the BCL has NO IsDefaultRoute/NextHop on GatewayIPAddressInformation — that compile error is why route.exe is used.
+  - **cpu-b**: `DriverNotification.Show` auto-popup REMOVED from `CheckDriverStatus` — the flashing line is the only automatic affordance (user request).
+  - **cpu-c**: new `Blinker.FlashForever`/`StopFlashing` (RepeatBehavior.Forever, 0.36 s half-cycle); guidance line flashes indefinitely; `StopFlashing` + Collapsed when DriverStatus.Ok.
+  - **cpu-d**: line text now "Activate real clock metering — click for details…"; click opens the reworked popup: explains APERF/MPERF = CoreTemp method, ONE **INSTALL** button runs `Install-GadgetPerf.ps1` elevated (it already does cert+build+sign+testsigning+service in one click); when testsigning=ON the popup offers **REBOOT** (`shutdown /r /t 5`); no auto-dismiss (user opened it on purpose). Gadget keeps fallback clocks meanwhile.
+  - **git-lfs**: repo `.gitattributes` already had `*.png filter=lfs diff=lfs merge=lfs -text`; `git lfs install --local` run (v3.8.1) — the 195 flag PNGs commit as LFS pointers automatically (user requirement).
+  - **Editor gotcha (again)**: `editor` insert_line JOINED line 44/45 (last string literal lost) — had to repair via ReadAllLines/WriteAllLines; verify after multi-chunk writes.
+  - Render-verified: flag VISIBLE 20×13 next to "Spain", orange value; CPU guidance line shows "Activate real clock metering — installed, a REBOOT is required (click for details)".
+  - Live probes: exit IP 176.86.74.66 = Spain (bestia_full IS routing now); ip-api/ipify/ifconfig all agree; the ExternalIp fetch path works (probe2/probe3).
+
+### Subtasks / Plan
+
+- [x] 1 — Embed 195 flag PNGs (flagcdn w40) + Flags.cs lookup (EmbeddedResource, full-path key parsing).
+- [x] 2 — Country line: flag image + orange clickable Google Maps link.
+- [x] 3 — bestia_full: default-route fingerprint → forced ext-IP re-fetch + retry schedule.
+- [x] 4 — CPU: remove auto notification; guidance line flashes forever; "Activate real clock metering" text.
+- [x] 5 — CPU: one-click INSTALL popup (reboot button when testsigning on).
+- [x] 6 — Build 0 errors ×5, render-verified (flag + line), publish FD + swap bin + smoke.
+- [ ] 7 — User reboot → driver RUNNING → verify true per-core clocks vs CoreTemp.
+
+### Full Context Notes for AI Agents
+
+> Round 22. Flags: `src\NetworkMeter\Flags.cs` — csproj MUST use `<EmbeddedResource Include="Flags\**\*.png" />` (Resource packs into .g.resources, invisible to GetManifestResourceNames); resource name = `HectorBravo.Gadgets.NetworkMeter.Flags.<code>.png`; code = substring after LAST '.'; gb-eng→ENG mapping; GB falls back to ENG then UN. Country line fields: `_countryLine` (Tag=clickable, MouseLeftButtonUp→OpenCountryMaps), `_countryFlag` (Image 20×13), `_countryVal` (orange Run); rebuild trigger = country OR code change; `_prevCountryCode` reset with `_prevCountry` when ShowExtIP off. Route fingerprint: `DefaultRouteFingerprint()` static in Network MainWindow — route.exe print, lines starting "0.0.0.0 ", cols[2] joined with ';'; compared against `_prevDefaultRoutes` (first non-empty baseline skipped; empty→skip). Blinker.FlashForever/StopFlashing in GadgetCore. CpuMeter: CheckDriverStatus no longer calls DriverNotification (only line repaint on state change); DriverLineClicked → DriverNotification.Show popup (INSTALL elevated powershell -File installer; REBOOT shutdown /r /t 5; no timer). Install-GadgetPerf.ps1 unchanged (one-click: cert+build+sign+testsigning+sc create). LFS: .gitattributes `*.png` → lfs; hooks installed via `git lfs install --local`. After user reboot: `sc query GadgetPerf` = RUNNING, guidance line auto-hides (30 s re-check), clocks match CoreTemp. Dual-Xeon Ark values still pending from user.
+
 ---
 ## Task T23: Round 21 — Last Change blink on start, country flag emoji, driver guidance + notification, docs
 
