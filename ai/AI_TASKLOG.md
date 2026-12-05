@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 06-12-2026 00:25:00 | [T21: Round 19 — ext-IP "Last Change" line + all-adapter link tracking (bestia bug) + 5-min poll; "Last test" label; filter labels un-inverted (net+drives); CPU signed APERF/MPERF driver requested (awaiting toolchain approval)](#task-t21-round-19--ext-ip-last-change-line--all-adapter-link-tracking-bestia-bug--5-min-poll-last-test-label-filter-labels-un-inverted-netdrives-cpu-signed-aperfmperr-driver-requested-awaiting-toolchain-approval) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/6 | 12m | cpu-a: WDK/VS install approval |
 | 05-12-2026 23:55:00 | [T20: Round 18 — ext-IP "No connection" + link-transition forced refresh; drives KB/s↔icon gap; CPU 2/3+1/3 bars, thread clocks removed, honest idle clock model (parked=0%, ~40 MHz floor, sticky nominal detection), stale-clock fixes](#task-t20-round-18--ext-ip-no-connection--link-transition-forced-refresh-drives-kbsicon-gap-cpu-2313-bars-thread-clocks-removed-honest-idle-clock-model) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 8/8 | 10m | none |
 | 05-12-2026 13:04:08 | [T19: Round 17 — network aggregate excludes virtual/VPN adapters; low-traffic filter redesigned (≥2 s over 2 KB/s inside the history window, network + drives); toggles split into two lines; per-graph own maximum; SPD speed-test prefix; orange ext-IP link; clock title/date/seconds; CPU wider bars + true-clock fix (PDH instance parsing + VBS detection) + Ark 12700K 3.6/4.9](#task-t19-round-17--network-aggregate-excludes-virtualvpn-adapters-low-traffic-filter-redesign-per-graph-maxima-spd-prefix-clock-titledateseconds-cpu-true-clock-fix) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 9/9 | 8m | none |
 | 05-12-2026 08:00:00 | [T18: Round 16 — CPU per-socket header colours + PDH true clocks + Ark rated base/turbo (12700K) + 3:1 load/clock bars + 0→turbo scale + instant registry name; graphs 10s time-gridlines; orange clickable affordances everywhere](#task-t18-round-16--cpu-per-socket-header-colours--pdh-true-clocks--ark-rated-baseturbo-12700k--31-loadclock-bars--0turbo-scale--instant-registry-name-graphs-10s-time-gridlines-orange-clickable-affordances-everywhere) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/7 | 60m | none |
@@ -22,6 +23,39 @@
 > ✅ **6 completed task(s)** — [View completed tasks](#completed-tasks)
 
 ---
+## Task T21: Round 19 — ext-IP Last Change line, all-adapter link tracking, 5-min poll, Last test label, filter labels un-inverted; CPU signed driver requested
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 06-12-2026 00:25:00
+- **Last Updated**: 06-12-2026 00:37:00
+- **Time Spent**: 12m
+- **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
+- **Commit(s)**: pending
+- **Blockers**: cpu-a — WDK/VS Build Tools install + test-signing reboot needs user approval
+- **Findings & Notes**:
+  - **net-a**: `ExternalIp.LastChange` stamped on every DIFFERENT valid IPv4 (first fetch included; failed fetch is not a change). New "Last Change dd MMM yyyy HH:mm:ss" line (month title-cased → "06 Dic 2026 00:24:36") under the Country line, blinks on update, hidden with ShowExtIP.
+  - **net-b**: speed-test label "Last" → "Last test".
+  - **net-c (bestia bug root cause)**: r18 tracked link transitions only over `samples` = SELECTED interfaces; bestia_full (WireGuard) not in the saved selection ⇒ its up/down was never seen ⇒ no forced re-fetch. FIXED: track ALL adapters via GetAllNetworkInterfaces each tick (loopback excluded); an adapter that VANISHES while up (transient Wintun) counts as down ⇒ forced re-fetch. PLUS a 5-minute periodic forced re-fetch (silent re-routes). NOTE from live probe: adapter "bestia" currently has ONLY LAN routes (192.168.1.0/24, 10.20.10.0/24 — no 0.0.0.0/0) and the current exit IP is UAE (176.205.225.195); if the user's bestia_full profile is split-tunnel, the external IP legitimately won't change when it toggles — the gadget now detects every real change either way.
+  - **net-d / drives-a**: filter labels were state-inverted. Now: filter OFF ⇒ "Filter low traffic" (offers the action), filter ON ⇒ "No low-traffic filter". Same convention both gadgets.
+  - **cpu-a (signed driver)**: user approved building the APERF/MPERF kernel driver. Env probe: admin=True, SecureBoot=False (test-signing viable), winget v1.30.310 present, but NO Visual Studio / WDK installed ⇒ toolchain install (~several GB) + `bcdedit /set testsigning on` + reboot needed — asked user for approval before installing (host rule: never install without explicit approval).
+  - Verified in renders (shots19): Last Change line, "Last test", both filter labels correct. NetworkMeter 662 KB sha E6D456D2, DrivesMeter 325 KB sha AD5F84FA swapped into `bin\` (SHA-match), 8 s smoke 2/2 (own PIDs). CpuMeter/DigitalClock untouched this round.
+
+### Subtasks / Plan
+
+- [x] 1 — ExternalIp.LastChange + "Last Change" line.
+- [x] 2 — "Last test" label.
+- [x] 3 — All-adapter transition tracking (vanished = down) + 5-min forced poll.
+- [x] 4 — Un-invert filter labels (network + drives).
+- [x] 5 — Build/render/publish/smoke for NetworkMeter + DrivesMeter.
+- [ ] 6 — CPU signed APERF/MPERF driver: awaiting user approval for VS Build Tools + WDK install and test-signing reboot.
+
+### Full Context Notes for AI Agents
+
+Round 19. Key files: `src\NetworkMeter\ExternalIp.cs` (LastChange stamped in Enqueue loop under lock), `src\NetworkMeter\MainWindow.cs` (_lastChangeLine/_lastChangeVal fields + FmtLastChange helper; allNow dictionary built from GetAllNetworkInterfaces in Refresh(); _lastExtIpPoll + ExtIpPollInterval=5min; FilterTxt swapped), `src\DrivesMeter\MainWindow.cs` (FilterTxt swapped L86-89). Driver plan when approved: winget VS 2022 BuildTools (C++ workload) + WDK; KMDF or legacy WDM driver reading IA32_APERF (0xE8)/IA32_MPERF (0xE7) per logical CPU via KeSetSystemAffinityThread or per-processor DPC, exposed through a control device (DeviceIoControl) returning per-CPU {aperf, mperf, tsc} deltas; gadget computes MHz = ΔAPERF/ΔMPERF × TSC-rate; sign with a self-signed cert (New-SelfSignedCertificate, code-signing EKU), trust it in LocalMachine root+trusted publishers, `bcdedit /set testsigning on`, reboot, install driver as auto-start service (sc create) so the non-elevated gadget can open it. CoreTemp proves MSR reads work on this VBS box. KnownFrequencies Ark table stays for rated base/turbo (12700K P 3600/4900, E 2700/3600); dual-Xeon values still pending from user.
+
+---
+
 ## Task T20: Round 18 — ext-IP "No connection" + link-transition refresh; drives gap; CPU bar split + honest clocks
 
 - **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
