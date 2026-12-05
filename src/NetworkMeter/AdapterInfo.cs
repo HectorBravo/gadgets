@@ -41,6 +41,11 @@ public static class AdapterInfo
             try
             {
                 var scope = new ManagementScope(@"root\StandardCimv2");
+                // Bound the enumeration: on some boxes the WMI repository answers the MSFT_NetAdapter
+                // query very slowly (observed >30 s). Without a timeout the async task never reaches
+                // its completion line, so Pending stays true forever and the options live-refresh
+                // (which used to skip while Pending) never shows the second line (network-a r14).
+                try { scope.Options.Timeout = TimeSpan.FromSeconds(12); } catch { }
                 using var q = new ManagementObjectSearcher(scope,
                     new ObjectQuery("SELECT Name, InterfaceDescription, InterfaceGuid FROM MSFT_NetAdapter"));
                 foreach (ManagementObject o in q.Get())
@@ -59,7 +64,8 @@ public static class AdapterInfo
             }
             catch { }
 
-            if (byName.Count > 0 || byGuid.Count > 0)
+            bool gotData = byName.Count > 0 || byGuid.Count > 0;
+            if (gotData)
             {
                 lock (_descLock)
                 {
@@ -67,7 +73,10 @@ public static class AdapterInfo
                     foreach (var (k, v) in byGuid) _descByGuid[k] = v;
                 }
             }
-            _descAt = DateTime.Now;
+            // Cache window: 5 min on success. On failure/empty (e.g. the WMI timeout fired) keep
+            // only ~60 s of throttle — back-date _descAt by 4 min so the sampler retries sooner
+            // instead of freezing the second line for 5 minutes after one bad query (network-a r14).
+            _descAt = gotData ? DateTime.Now : DateTime.Now - TimeSpan.FromMinutes(4);
             Volatile.Write(ref _descPending, 0);
         });
     }

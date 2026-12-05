@@ -334,8 +334,12 @@ public sealed class Sampler
     }
 
     /// <summary>logical → socket via GetLogicalProcessorInformationEx(RelationProcessorPackage=3).
-    /// Each entry payload (@8) is a GROUP_AFFINITY { Mask u64 @8, Group u16 @16 }; entries come
-    /// in socket order, so entry k → socket k (this covers sockets beyond two as well).</summary>
+    /// Verified byte layout (local dump, Win11 24H2): the buffer is packed package entries, each
+    ///   @0 Type, @4 EntryLength (=32 + 16·ActiveGroupCount), @30 ActiveGroupCount (u16),
+    ///   then ActiveGroupCount × GROUP_AFFINITY { Mask u64, Group u16 } starting at @32.
+    /// Entries arrive in socket order, so entry k → socket k (covers 1, 2, 3, … sockets). The
+    /// group field 0xFFFF means "single group" → group 0. r13 cpu-b root cause: the affinity was
+    /// being read at @8/@16 (always zero) so every logical CPU collapsed to socket 0.</summary>
     private void BuildSocketMapPackage()
     {
         try
@@ -349,21 +353,28 @@ public sealed class Sampler
             {
                 if (!GetLogicalProcessorInformationEx(RelationProcessorPackage, buf, ref size)) return;
                 int pos = 0, pkg = 0;
-                while (pos + 8 <= size)
+                while (pos + 48 <= size)
                 {
                     IntPtr e = buf + pos;
                     uint elen = (uint)Marshal.ReadInt32(e, 4);
-                    if (elen < 24 || pos + elen > size) break;
+                    if (elen < 48 || pos + elen > size) break;
 
-                    ulong mask = unchecked((ulong)Marshal.ReadInt64(e, 8));
-                    int grp = (ushort)Marshal.ReadInt16(e, 16);
-                    if (grp != 0xFFFF)
+                    int agc = (ushort)Marshal.ReadInt16(e, 30);
+                    if (agc <= 0) agc = 1;
+                    for (int j = 0; j < agc; j++)
+                    {
+                        int off = 32 + j * 16;
+                        if (off + 10 > elen) break;
+                        ulong mask = unchecked((ulong)Marshal.ReadInt64(e, off));
+                        int grp = (ushort)Marshal.ReadInt16(e, off + 8);
+                        if (grp == 0xFFFF) grp = 0;
                         for (int b = 0; b < 64; b++)
                             if ((mask & (1UL << b)) != 0)
                             {
                                 int gi = grp * 64 + b;
                                 if (gi < _nCpu) _socketMap[gi] = pkg;
                             }
+                    }
                     pkg++;
                     pos += (int)elen;
                 }
@@ -374,8 +385,9 @@ public sealed class Sampler
     }
 
     /// <summary>Fallback: logical → socket via GetLogicalProcessorInformationEx(RelationNumaNode)
-    /// (r6b). Entry payload (@8): NodeNumber u32, GroupCount u32, then GROUP_AFFINITY array
-    /// {u64 Mask, u16 Group, pad}. One NUMA node per socket is the norm on BIOSes where it's on.</summary>
+    /// (r6b). Entry layout: @0 Type, @4 EntryLength, @8 NodeNumber (u32), @30 ActiveGroupCount
+    /// (u16), then ActiveGroupCount × GROUP_AFFINITY { Mask u64, Group u16 } at @32. One NUMA node
+    /// per socket is the norm on BIOSes where NUMA is on.</summary>
     private void BuildSocketMapNuma()
     {
         try
@@ -389,27 +401,28 @@ public sealed class Sampler
             {
                 if (!GetLogicalProcessorInformationEx(RelationNumaNode, buf, ref size)) return;
                 int pos = 0;
-                while (pos + 8 <= size)
+                while (pos + 48 <= size)
                 {
                     IntPtr e = buf + pos;
                     uint elen = (uint)Marshal.ReadInt32(e, 4);
-                    if (elen < 16 || pos + elen > size) break;
+                    if (elen < 48 || pos + elen > size) break;
 
-                    if (elen >= 32)
+                    int node = Marshal.ReadInt32(e, 8);
+                    int agc = (ushort)Marshal.ReadInt16(e, 30);
+                    if (agc <= 0) agc = 1;
+                    for (int j = 0; j < agc; j++)
                     {
-                        int node = Marshal.ReadInt32(e, 8);
-                        int gc = Marshal.ReadInt32(e, 12);
-                        for (int j = 0; j < gc && 16 + j * 16 + 8 <= elen; j++)
-                        {
-                            int grp = (ushort)Marshal.ReadInt16(e, 16 + j * 16 + 8);
-                            ulong mask = unchecked((ulong)Marshal.ReadInt64(e, 16 + j * 16));
-                            for (int b = 0; b < 64; b++)
-                                if ((mask & (1UL << b)) != 0)
-                                {
-                                    int gi = grp * 64 + b;
-                                    if (gi < _nCpu) _socketMap[gi] = node;
-                                }
-                        }
+                        int off = 32 + j * 16;
+                        if (off + 10 > elen) break;
+                        ulong mask = unchecked((ulong)Marshal.ReadInt64(e, off));
+                        int grp = (ushort)Marshal.ReadInt16(e, off + 8);
+                        if (grp == 0xFFFF) grp = 0;
+                        for (int b = 0; b < 64; b++)
+                            if ((mask & (1UL << b)) != 0)
+                            {
+                                int gi = grp * 64 + b;
+                                if (gi < _nCpu) _socketMap[gi] = node;
+                            }
                     }
                     pos += (int)elen;
                 }

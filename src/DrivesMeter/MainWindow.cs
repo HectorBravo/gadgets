@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
@@ -68,6 +68,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             Cfg.Save();
             _graphsToggle.Text = Cfg.Data.ShowPerDriveGraph ? "Hide individual graphs" : "Show individual graphs";
             _blockKey = "";               // force a rebuild so the graphs show/hide now
+            Refresh();                    // apply this tick, not the next (r14 drives-a)
             ev.Handled = true;
         };
         root.Children.Add(_graphsToggle);
@@ -303,14 +304,14 @@ public class MainWindow : GadgetWindow<DrivesSettings>
 
             // Used + Free one line (labels white, values light blue — #20)
             _usedFreeLine.Inlines.Clear();
-            _usedFreeLine.Inlines.Add(new Run("Used: ") { Foreground = Theme.White });
+            _usedFreeLine.Inlines.Add(new Run("Used ") { Foreground = Theme.White });
             _usedFreeLine.Inlines.Add(new Run(Fmt.Bytes(used)) { Foreground = Theme.Blue });
-            _usedFreeLine.Inlines.Add(new Run("  Free: ") { Foreground = Theme.White });
+            _usedFreeLine.Inlines.Add(new Run("  Free ") { Foreground = Theme.White });
             _usedFreeLine.Inlines.Add(new Run(Fmt.Bytes(d.Free)) { Foreground = Theme.Blue });
 
             // Total + bar
             _totalLine.Inlines.Clear();
-            _totalLine.Inlines.Add(new Run("Total: ") { Foreground = Theme.White });
+            _totalLine.Inlines.Add(new Run("Total ") { Foreground = Theme.White });
             _totalLine.Inlines.Add(new Run(Fmt.Bytes(d.Total)) { Foreground = Theme.Blue });
 
             _bar.Fraction = frac;

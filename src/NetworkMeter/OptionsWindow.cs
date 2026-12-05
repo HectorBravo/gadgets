@@ -107,7 +107,11 @@ public class OptionsWindow : OptionsWindowBase
         };
         liveRebuild.Tick += (_, _) =>
         {
-            if (AdapterInfo.Pending || _tick.IsBusy) return;    // WMI still running, or user is dragging
+            // Do NOT block on AdapterInfo.Pending: with the WMI timeout it now always resolves
+            // within ~12 s, and the Sig() comparison below already makes the rebuild idempotent +
+            // cheap, so the second line appears the instant descriptions land instead of being
+            // suppressed for the whole (possibly long) query (network-a r14 regression).
+            if (_tick.IsBusy) return;                            // only skip while the user is dragging
             var cur = _tick.Entries.ToList();
             var again = Build(cur);
             if (Sig(cur) == Sig(again)) return;                 // nothing changed — don't disturb
@@ -161,8 +165,7 @@ public class OptionsWindow : OptionsWindowBase
         // Misc tab
         var mp = new StackPanel { Margin = new Thickness(12) };
         mp.Children.Add(Check("Show external IP line", cfg.Data.ShowExtIP, v => { cfg.Data.ShowExtIP = v; cfg.Save(); }));
-        mp.Children.Add(Check("Filter little to none traffic", cfg.Data.FilterLowTraffic, v => { cfg.Data.FilterLowTraffic = v; cfg.Save(); }));
-        mp.Children.Add(Hint("When on, an interface whose peak upload/download stayed under 2 KB/s for the last 2 minutes is hidden from the gadget, and reappears automatically as soon as it carries more. It stays enabled in the Interfaces list."));
+        // (r14 net-f) the low-traffic filter moved out of options onto the gadget's toggle line
         AddTab("Misc", mp);
 
         FinalizeSize();
