@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 05-12-2026 08:00:00 | [T18: Round 16 — CPU per-socket header colours + PDH true clocks + Ark rated base/turbo (12700K) + 3:1 load/clock bars + 0→turbo scale + instant registry name; graphs 10s time-gridlines; orange clickable affordances everywhere](#task-t18-round-16--cpu-per-socket-header-colours--pdh-true-clocks--ark-rated-baseturbo-12700k--31-loadclock-bars--0turbo-scale--instant-registry-name-graphs-10s-time-gridlines-orange-clickable-affordances-everywhere) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/7 | 60m | none |
 | 05-12-2026 07:22:16 | [T17: Round 15 — dual/multi-CPU socket split (RelationProcessorPackage affinity offset 32/40, verified live+synthetic), remove label colons across gadgets, P/E CLK single line, network adapter 2nd-line regression (WMI timeout + refresh de-block + 60s retry)](#task-t17-round-15--dualmulti-cpu-socket-split-relationprocessorpackage-affinity-offset-3240-verified-livesynthetic-remove-label-colons-across-gadgets-pe-clk-single-line-network-adapter-2nd-line-regression-wmi-timeout--refresh-de-block--60s-retry) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 45m | none |
 | 05-12-2026 04:06:14 | [T16: Round 14 — CPU thinner bars + per-core clock bar (base→turbo), per-side P/E base+turbo, P/E clock lines, header order; network low-traffic filter + speed-test text/order/date](#task-t16-round-14--cpu-thinner-bars--per-core-clock-bar-baseturbo-pe-split-baseturboclk-lines-cpu-header-order-network-low-traffic-filter--speed-test-textorderdate) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 30m | none |
 | 05-12-2026 02:26:57 | [T15: Round 13 — defaults (opacity 100% / always-on-top true), value+unit spacing; CPU per-socket sections via RelationProcessorPackage (dual/multi-CPU fix) with base+turbo, clock highest/avg, caches line, memory above the core bars; network speed-test icon rows + Test Ext. header + single-interface aggregate off + Wi-Fi auto show/hide; drives single-drive aggregate off; speedtest from exe folder](#task-t15-round-13--defaults-cpu-per-socket-multi-cpu-fix-networkdrives-polish) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 14/14 | 50m | none |
@@ -17,6 +18,35 @@
 | 02-12-2026 23:25:51 | [T7: Round 4 — icons in taskbar+exe, wifi icon, fonts, snap edges, graphs, tick-lists](#task-t7-round-4--icons-in-taskbar-exe-wifi-icon-fonts-snap-edges-graphs-tick-lists) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 10m | none |
 
 > ✅ **6 completed task(s)** — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T18: Round 16 — CPU per-socket header colours + PDH true clocks + Ark rated base/turbo (12700K) + 3:1 load/clock bars + 0→turbo scale + instant registry name; graphs 10s time-gridlines; orange clickable affordances everywhere
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 05-12-2026 08:00:00
+- **Last Updated**: 05-12-2026 10:55:00
+- **Time Spent**: 60m
+- **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - Session resumed after context exhaustion mid-way through the orange-clickable-affordance step; r16 CPU edits (socket colours, PDH clocks, Ark table, bar split, 0→turbo) were already in the working tree but DID NOT COMPILE — two errors found and fixed here: `Theme.Hex` returns `Color` (added public `Theme.FrozenBrush(string)` and switched `SocketPalette` to it) and the interrupted CPUID DynamicMethod emitted the nonexistent `OpCodes.Cpuid` (removed the whole CPUID path — it cannot be emitted from managed code and Hyper-V/VBS masks leaf 0x16 anyway; the Ark `KnownFrequencies` table stays as the sole rated source, 12700K entry P 3700/4900, E 2700/3600).
+  - Orange affordances (r16 global-c) applied to: footer ⟳ (GadgetWindow), network ⟳ refresh + "Run test" + "Web test" + StyleToggle (graphs/low-traffic toggles), drives "Show/Hide individual graphs", clock "Sync time". Value text stays light blue; only clickable things are orange (#e0a030).
+  - Verified in renders (`vis\shots16`): CPU0 header orange, P/E Base+Turbo Ark lines, P CLK Avg 2832 MHz (PDH true), 3:1 load/clock bars, 10 s vertical gridlines in all graphs; network/drives/clock orange links + footer build/update line.
+  - All 5 projects build 0 errors; FD single-file exes published 10:50 and swapped into `bin\` via rename trick (old instances held the locks): CpuMeter 646 KB, DrivesMeter 325 KB, NetworkMeter 662 KB, DigitalClock 321 KB; 8 s launch-survive smoke 4/4 (own PIDs only). `*.old.exe` files linger until the user restarts their running gadgets — harmless.
+  - User's currently-running gadgets are still the 07:21 build — they must relaunch from `bin\` to get r16.
+
+### Subtasks / Plan
+
+- [x] Subtask 1 — Fix r16 build errors (FrozenBrush for SocketPalette; remove un-emittable CPUID DynamicMethod).
+- [x] Subtask 2 — Orange clickable affordances: footer ⟳, network refresh/Run test/Web test/toggles, drives graphs toggle, clock Sync time.
+- [x] Subtask 3 — Rebuild all 5 projects (0 errors).
+- [x] Subtask 4 — Render-harness verification of r16 CPU + network + drives + clock layouts.
+- [x] Subtask 5 — Publish FD exes + swap into `bin\` (rename trick) + smoke 4/4.
+- [x] Subtask 6 — Task log T18 entry + summary row.
+- [x] Subtask 7 — Commit + push.
 
 ---
 
