@@ -24,10 +24,20 @@ public class MainWindow : GadgetWindow<NetSettings>
     private readonly Run _lastChangeVal = new("---");
     private DateTime? _prevLastChange;
 
-    // External-IP country (r12b) — a line under the IP, blinks when it changes
+    // External-IP country (r12b) — a line under the IP, blinks when it changes.
+    // r22 net-a: the country VALUE is an orange clickable link (flag image + name)
+    // that opens a Google Maps view of the country in the default browser.
     private readonly TextBlock _countryLine = new();
     private readonly Run _countryVal = new("---");        // value part (blink flashes the line)
+    private readonly System.Windows.Controls.Image _countryFlag = new()   // real flag image (r22)
+    {
+        Width = 20, Height = 13,                          // flagcdn w40 aspect (2.5:2)
+        VerticalAlignment = VerticalAlignment.Center,
+        Margin = new Thickness(5, 0, 4, 0),
+        Visibility = Visibility.Collapsed,
+    };
     private string? _prevCountry;
+    private string? _prevCountryCode;                    // r22: flag/link rebuild trigger
 
     // Speed-test section (r12a) — below the External IP; runs speedtest.exe when on PATH
     private readonly SpeedTest _speed = new();
@@ -79,6 +89,12 @@ public class MainWindow : GadgetWindow<NetSettings>
     private DateTime? _extIpRetryAt;
     private int _extIpRetryStep;
     private static readonly int[] ExtIpRetryDelaySec = { 3, 8, 20 };
+
+    // r22 net-c: DEFAULT-ROUTE fingerprint of the whole machine (adapter, metric per up
+    // adapter). Switching bestia → bestia_full does NOT change any adapter's
+    // OperationalStatus (both tunnels stay Up) — it rewrites the default-route table,
+    // which this fingerprint catches and turns into a forced ext-IP re-fetch.
+    private string _prevDefaultRoutes = "";
 
     public MainWindow() : base("NetworkMeter", new ConfigStore<NetSettings>("NetworkMeter"))
     {
@@ -150,11 +166,19 @@ public class MainWindow : GadgetWindow<NetSettings>
         root.Children.Add(extGrid);
 
         // ── External-IP country (r12b) — a line under the IP, blinks when it changes ──
+        // r22 net-a: the value (flag image + name) is one orange Hyperlink that opens
+        // https://www.google.com/maps/place/<country> in the default browser. The flag
+        // is a real PNG from the embedded Flags resources (regional-indicator emoji are
+        // not real icons — user correction).
         _countryLine.FontSize = Theme.Body;
         _countryLine.Margin = new Thickness(0, 0, 0, 1);
+        _countryLine.Tag = "clickable";         // presses reach the Hyperlink, not the drag handler
         _countryLine.Inlines.Add(new Run("Country ") { Foreground = Theme.White });
-        _countryVal.Foreground = Theme.Blue;
+        _countryLine.Inlines.Add(_countryFlag);
+        _countryVal.Foreground = Theme.Orange;  // clickable affordance (r17 global-a convention)
+        _countryVal.TextDecorations = null;
         _countryLine.Inlines.Add(_countryVal);
+        _countryLine.MouseLeftButtonUp += (_, ev) => OpenCountryMaps();
         root.Children.Add(_countryLine);
 
         // ── "Last Change <date>" line (r19 net-a) — under the country, shows when the
@@ -415,6 +439,15 @@ public class MainWindow : GadgetWindow<NetSettings>
                 _prevLink.Remove(k);
             }
         }
+
+        // r22 net-c: default-route fingerprint change (bestia → bestia_full switches the
+        // exit WITHOUT any OperationalStatus transition — the route table is the signal)
+        string routesNow = DefaultRouteFingerprint();
+        bool routesChanged = _prevDefaultRoutes.Length > 0 && routesNow != _prevDefaultRoutes &&
+                             routesNow.Length > 0;
+        _prevDefaultRoutes = routesNow;
+        if (routesChanged) linkChanged = true;
+
         if (linkChanged)
         {
             // immediate re-fetch + the delayed schedule below (restarts on every change,
@@ -510,16 +543,23 @@ public class MainWindow : GadgetWindow<NetSettings>
         else { _extGrid.Visibility = Visibility.Collapsed; _prevExtShown = null; }
 
         // country line (r12b): under the External IP; blinks when the country changes.
-        // r21: the value now carries the flag emoji ("Spain 🇪🇸").
+        // r22 net-a: REAL flag image (embedded PNG) before the name; the whole value is
+        // an orange clickable link to Google Maps for the country.
         if (Cfg.Data.ShowExtIP)
         {
-            string country = _extIp.CountryWithFlag;
+            string country = _extIp.Country;
+            string? cc = _extIp.CountryCode;
             _countryLine.Visibility = Visibility.Visible;
-            if (!string.Equals(country, _prevCountry, StringComparison.Ordinal))
+            if (!string.Equals(country, _prevCountry, StringComparison.Ordinal) ||
+                !string.Equals(cc, _prevCountryCode, StringComparison.Ordinal))
             {
                 if (_prevCountry != null) Blinker.Flash(_countryLine);
                 _countryVal.Text = country;
+                var flag = Flags.For(cc);
+                if (flag != null) { _countryFlag.Source = flag; _countryFlag.Visibility = Visibility.Visible; }
+                else _countryFlag.Visibility = Visibility.Collapsed;
                 _prevCountry = country;
+                _prevCountryCode = cc;
             }
 
             // "Last Change" line (r19 net-a): blinks whenever the stamp updates — INCLUDING
@@ -536,7 +576,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         }
         else
         {
-            _countryLine.Visibility = Visibility.Collapsed; _prevCountry = null;
+            _countryLine.Visibility = Visibility.Collapsed; _prevCountry = null; _prevCountryCode = null;
             _lastChangeLine.Visibility = Visibility.Collapsed; _prevLastChange = null;
         }
 
@@ -601,6 +641,58 @@ public class MainWindow : GadgetWindow<NetSettings>
         if (!string.IsNullOrEmpty(month))
             month = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(month);
         return d.ToString("dd ") + month + d.ToString(" HH:mm");
+    }
+
+    /// <summary>r22 net-a: click on the country line → Google Maps view of the country
+    /// in the default browser. Uses the current country name; "—" (lookup failed) still
+    /// opens Maps so the click always does something sensible.</summary>
+    private void OpenCountryMaps()
+    {
+        string country = _extIp.Country;
+        if (string.IsNullOrEmpty(country) || country == "…" || country == "—") return;   // nothing resolved yet
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "https://www.google.com/maps/place/" + Uri.EscapeDataString(country),
+                UseShellExecute = true,
+            });
+        }
+        catch { /* no browser? */ }
+    }
+
+    /// <summary>Fingerprint of the machine's default-route situation (r22 net-c):
+    /// "ifaceId:metric;" for every UP adapter that has a 0.0.0.0/0 route. A tunnel
+    /// switch (bestia → bestia_full) rewrites this even when no adapter changes its
+    /// OperationalStatus. Uses the real route table (route.exe print — no elevation
+    /// needed for a read) because the BCL exposes no default-route API.</summary>
+    private static string DefaultRouteFingerprint()
+    {
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo("route.exe", "print")
+            {
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            using var p = System.Diagnostics.Process.Start(psi);
+            if (p == null) return "";
+            string output = p.StandardOutput.ReadToEnd();
+            if (!p.WaitForExit(5000)) { try { p.Kill(); } catch { } return ""; }
+            var sb = new System.Text.StringBuilder();
+            foreach (var line in output.Split('\n'))
+            {
+                string t = line.Trim();
+                // IPv4 default route rows only ("0.0.0.0          0.0.0.0      192.168.2.58 ...")
+                if (!t.StartsWith("0.0.0.0 ")) continue;
+                var cols = t.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                if (cols.Length < 3) continue;
+                sb.Append(cols[2]).Append(';');   // the interface/gateway column identifies the exit
+            }
+            return sb.ToString();
+        }
+        catch { return ""; }
     }
 
     /// <summary>"dd MMM yyyy HH:mm:ss" with the month title-cased (r19 net-a: the

@@ -1,16 +1,19 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Threading;
 using HectorBravo.Gadgets.Core;
 
 namespace HectorBravo.Gadgets.CpuMeter;
 
-/// <summary>Small one-time notification window (r21): appears the first time the
-/// GadgetPerf true-clock driver is found missing/inactive, next to the CpuMeter
-/// gadget, and auto-dismisses after 20 s. Offers the same elevated fix as clicking
-/// the guidance line. Never shown again while the problem persists in one session,
-/// and never at all once the driver is live.</summary>
+/// <summary>
+/// Explanation popup for the GadgetPerf true-clock driver (r22 cpu-d — reworked from
+/// the old auto-popup notification, which the user removed: the flashing guidance
+/// line in the gadget is now the ONLY automatic affordance). This window opens ONLY
+/// when the user clicks that line, explains what is missing, and offers ONE button
+/// that performs the whole setup in a single elevated click (INSTALL), or REBOOT once
+/// test signing is already on. Until the driver is live the gadget keeps its fallback
+/// clock estimate and the guidance line keeps flashing (Blinker.FlashForever).
+/// </summary>
 internal static class DriverNotification
 {
     private static Window? _open;
@@ -20,27 +23,32 @@ internal static class DriverNotification
         if (_open != null) return;   // one at a time
 
         string title = status == DriverStatus.NotInstalled
-            ? "True per-core clocks: driver missing"
+            ? "Activate real clock metering"
             : testSigning
-                ? "True per-core clocks: reboot required"
-                : "True per-core clocks: test signing off";
-        string body = status == DriverStatus.NotInstalled
-            ? "The GadgetPerf kernel driver (APERF/MPERF counters — the CoreTemp method) is not installed.\n\n" +
-              "Click INSTALL to run the elevated installer (builds, signs and registers the driver), " +
-              "then reboot. Until then the gadget uses its clock estimate."
-            : testSigning
-                ? "The driver is registered and test signing is ON, but it only loads at boot.\n\n" +
-                  "Reboot the computer — true per-core clocks activate automatically afterwards."
-                : "The driver is installed but Windows test signing is OFF, so it cannot load.\n\n" +
-                  "Click ENABLE to turn test signing on (admin), then reboot.";
+                ? "Real clock metering — reboot required"
+                : "Activate real clock metering";
 
-        // ── mutable state declared FIRST so the button lambdas can capture it ──
+        string body = status == DriverStatus.NotInstalled
+            ? "True per-core clocks come from the GadgetPerf kernel driver, which reads the " +
+              "APERF/MPERF processor counters — the same method CoreTemp uses.\n\n" +
+              "It is NOT installed on this computer. Click INSTALL to run the one-click setup " +
+              "(admin): it builds and signs the driver, enables Windows test-signing mode and " +
+              "registers it as an automatic service. A REBOOT is required afterwards.\n\n" +
+              "Until then the gadget reports estimated clocks (PDH / load curve)."
+            : testSigning
+                ? "The GadgetPerf driver is registered and test signing is ON, but the driver " +
+                  "only loads at boot — it has not loaded yet.\n\n" +
+                  "Reboot the computer: the service starts automatically and the gadget switches " +
+                  "to true per-core clocks on its own (the flashing line disappears)."
+                : "The driver is installed but Windows test signing is OFF, so it cannot load.\n\n" +
+                  "Click INSTALL to enable test signing (admin) and complete the setup in one " +
+              "step, then reboot. Until then the gadget reports estimated clocks.";
+
         Window? win = null;
-        DispatcherTimer? timer = null;
+
 
         void Close()
         {
-            timer?.Stop();
             _open = null;
             win?.Close();
         }
@@ -61,12 +69,14 @@ internal static class DriverNotification
             Foreground = Brushes.LightGray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 6, 0, 10),
-            MaxWidth = 340,
+            MaxWidth = 360,
         });
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         if (status == DriverStatus.NotInstalled && installer != null)
         {
+            // ONE button, the whole process (r22 cpu-d): the installer script already
+            // builds + signs + trusts the cert + enables test signing + registers the service.
             var install = new Button
             {
                 Content = "INSTALL",
@@ -81,20 +91,39 @@ internal static class DriverNotification
             };
             buttons.Children.Add(install);
         }
-        else if (status == DriverStatus.InstalledInactive && !testSigning)
+        else if (status == DriverStatus.InstalledInactive && testSigning)
         {
-            var enable = new Button
+            // installed + test signing on → the only step left is the reboot
+            var reboot = new Button
             {
-                Content = "ENABLE",
+                Content = "REBOOT",
                 Padding = new Thickness(12, 4, 12, 4),
                 Margin = new Thickness(0, 0, 8, 0),
             };
-            enable.Click += (_, _) =>
+            reboot.Click += (_, _) =>
             {
-                DriverStatusChecker.RunElevated("bcdedit.exe", "/set testsigning on");
+                try { System.Diagnostics.Process.Start("shutdown", "/r /t 5"); } catch { }
                 Close();
             };
-            buttons.Children.Add(enable);
+            buttons.Children.Add(reboot);
+        }
+        else if (status == DriverStatus.InstalledInactive && !testSigning && installer != null)
+        {
+            // installed, test signing off → INSTALL turns it on (the script also
+            // re-verifies/registers the driver, so it is still the one-click fix)
+            var install = new Button
+            {
+                Content = "INSTALL",
+                Padding = new Thickness(12, 4, 12, 4),
+                Margin = new Thickness(0, 0, 8, 0),
+            };
+            install.Click += (_, _) =>
+            {
+                DriverStatusChecker.RunElevated("powershell.exe",
+                    $"-NoProfile -ExecutionPolicy Bypass -File \"{installer}\"");
+                Close();
+            };
+            buttons.Children.Add(install);
         }
         var dismiss = new Button
         {
@@ -108,7 +137,7 @@ internal static class DriverNotification
         win = new Window
         {
             Title = "GadgetPerf",
-            Width = 380,
+            Width = 400,
             SizeToContent = SizeToContent.Height,
             WindowStyle = WindowStyle.None,
             AllowsTransparency = true,
@@ -123,13 +152,10 @@ internal static class DriverNotification
         win.Left = Math.Clamp(owner.Left, 8, Math.Max(8, SystemParameters.VirtualScreenWidth - win.Width - 8));
         win.Top = Math.Clamp(owner.Top + owner.Height + 8, 8, Math.Max(8, SystemParameters.VirtualScreenHeight - 200));
 
-        // auto-dismiss after 20 s
-        timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
-        timer.Tick += (_, _) => Close();
-        timer.Start();
-
         _open = win;
         win.Show();
+        // NOTE: no auto-dismiss timer (r22 cpu-b) — the user opened this on purpose;
+        // Dismiss is the way out.
     }
 
     private static Brush newBrush(string hex)

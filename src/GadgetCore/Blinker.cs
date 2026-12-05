@@ -21,4 +21,27 @@ public static class Blinker
         el.Opacity = 1.0;
         el.BeginAnimation(UIElement.OpacityProperty, da);
     }
+
+    /// <summary>Fade the element between dim and full FOREVER (r22 cpu-c: the GadgetPerf
+    /// guidance line must keep flashing until the driver goes live). Replaces any running
+    /// Flash() on the same element. Call <see cref="StopFlashing"/> to settle at full.</summary>
+    public static void FlashForever(UIElement? el)
+    {
+        if (el == null) return;
+        const double half = 0.36;
+        el.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.22, 1.0, TimeSpan.FromSeconds(half))
+        {
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            FillBehavior = FillBehavior.HoldEnd,
+        });
+    }
+
+    /// <summary>Stop a <see cref="FlashForever"/> and settle the element at full opacity.</summary>
+    public static void StopFlashing(UIElement? el)
+    {
+        if (el == null) return;
+        el.BeginAnimation(UIElement.OpacityProperty, null);
+        el.Opacity = 1.0;
+    }
 }
