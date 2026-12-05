@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
@@ -40,6 +40,7 @@ public class MainWindow : GadgetWindow<NetSettings>
 
     // show/hide individual (per-interface) graphs toggle (r12d)
     private readonly TextBlock _graphsToggle = new();
+    private readonly TextBlock _filterToggle = new();   // "Filter low traffic" on the same line, right-aligned (r14 net-f)
 
     private readonly TextBlock _totalUpVal = new();
     private readonly TextBlock _totalDownVal = new();
@@ -130,7 +131,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         // ── External-IP country (r12b) — a line under the IP, blinks when it changes ──
         _countryLine.FontSize = Theme.Body;
         _countryLine.Margin = new Thickness(0, 0, 0, 1);
-        _countryLine.Inlines.Add(new Run("Country: ") { Foreground = Theme.White });
+        _countryLine.Inlines.Add(new Run("Country ") { Foreground = Theme.White });
         _countryVal.Foreground = Theme.Blue;
         _countryLine.Inlines.Add(_countryVal);
         root.Children.Add(_countryLine);
@@ -168,7 +169,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         spLinks.Children.Add(new TextBlock { Text = "  ·  ", Foreground = Theme.Muted, FontSize = Theme.Body });
         var webLink = new TextBlock
         {
-            Text = "Test Externally",                 // full label now (r14 net-c)
+            Text = "Web test",                       // renamed from "Test Externally" (r14 net-c) — fits one line
             Foreground = Theme.Blue,
             FontSize = Theme.Body,
             Cursor = Cursors.Hand,
@@ -195,13 +196,13 @@ public class MainWindow : GadgetWindow<NetSettings>
         // result rows (values set in RefreshSpeed; no blinking by design). Server + ISP, then a
         // single up/down line with the ▲green / ▼yellow icons, a ping line, and Loss+Last (r13 net-b).
         var spServerLine = new TextBlock { FontSize = Theme.Body };
-        spServerLine.Inlines.Add(new Run("Server: ") { Foreground = Theme.White });
+        spServerLine.Inlines.Add(new Run("Server ") { Foreground = Theme.White });
         _spServer.Foreground = Theme.Blue;
         spServerLine.Inlines.Add(_spServer);
         _spSection.Children.Add(spServerLine);
 
         var spIspLine = new TextBlock { FontSize = Theme.Body };
-        spIspLine.Inlines.Add(new Run("ISP: ") { Foreground = Theme.White });
+        spIspLine.Inlines.Add(new Run("ISP ") { Foreground = Theme.White });
         _spIsp.Foreground = Theme.Blue;
         spIspLine.Inlines.Add(_spIsp);
         _spSection.Children.Add(spIspLine);
@@ -223,7 +224,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         _spUpLat.Foreground = Theme.Green;
         _spDownLat.Foreground = Theme.Yellow;
         var spPingLine = new TextBlock { FontSize = Theme.Body };
-        spPingLine.Inlines.Add(new Run("Ping: ") { Foreground = Theme.White });
+        spPingLine.Inlines.Add(new Run("Ping ") { Foreground = Theme.White });
         spPingLine.Inlines.Add(new Run("\u25CB ") { Foreground = Theme.Blue });        // idle
         spPingLine.Inlines.Add(_spIdle);
         spPingLine.Inlines.Add(new Run("  \u25BC ") { Foreground = Theme.Yellow });    // latency during download
@@ -236,29 +237,50 @@ public class MainWindow : GadgetWindow<NetSettings>
         _spLoss.Foreground = Theme.Blue;
         _spLast.Foreground = Theme.Blue;
         var spLossLine = new TextBlock { FontSize = Theme.Body };
-        spLossLine.Inlines.Add(new Run("Loss: ") { Foreground = Theme.White });
+        spLossLine.Inlines.Add(new Run("Loss ") { Foreground = Theme.White });
         spLossLine.Inlines.Add(_spLoss);
-        spLossLine.Inlines.Add(new Run("   Last: ") { Foreground = Theme.White });
+        spLossLine.Inlines.Add(new Run("   Last ") { Foreground = Theme.White });
         spLossLine.Inlines.Add(_spLast);
         _spSection.Children.Add(spLossLine);
         root.Children.Add(_spSection);
 
         // ── show/hide individual per-interface graphs toggle (r12d) — above the first interface ──
-        _graphsToggle.FontSize = Theme.Body;
-        _graphsToggle.Foreground = Theme.Blue;
-        _graphsToggle.Cursor = Cursors.Hand;
-        _graphsToggle.Margin = new Thickness(0, 3, 0, 1);
-        _graphsToggle.Tag = "clickable";
-        _graphsToggle.Text = Cfg.Data.ShowInterfaceGraphs ? "Hide individual graphs" : "Show individual graphs";
+        // ── one toggle line (r12d + r14 net-f): "Hide/Show individual graphs" left, and
+        //    "Filter low traffic" right. Both apply IMMEDIATELY (r14 net-d) via Refresh().
+        var toggleRow = new Grid { Margin = new Thickness(0, 3, 0, 1) };
+        toggleRow.ColumnDefinitions.Add(new ColumnDefinition());
+        toggleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        void StyleToggle(TextBlock t) { t.FontSize = Theme.Body; t.Foreground = Theme.Blue; t.Cursor = Cursors.Hand; t.Tag = "clickable"; }
+        StyleToggle(_graphsToggle);
+        StyleToggle(_filterToggle);
+        _graphsToggle.HorizontalAlignment = HorizontalAlignment.Left;
+        _filterToggle.HorizontalAlignment = HorizontalAlignment.Right;
+        _filterToggle.ToolTip = "Hide interfaces with no traffic (below 2 KB/s sustained) until they carry traffic again";
+        string GraphsTxt() => Cfg.Data.ShowInterfaceGraphs ? "Hide individual graphs" : "Show individual graphs";
+        string FilterTxt() => Cfg.Data.FilterLowTraffic ? "Filter low traffic" : "No low-traffic filter";
+        _graphsToggle.Text = GraphsTxt();
+        _filterToggle.Text = FilterTxt();
         _graphsToggle.MouseLeftButtonUp += (_, ev) =>
         {
             Cfg.Data.ShowInterfaceGraphs = !Cfg.Data.ShowInterfaceGraphs;
             Cfg.Save();
-            _graphsToggle.Text = Cfg.Data.ShowInterfaceGraphs ? "Hide individual graphs" : "Show individual graphs";
-            _blockKey = "";               // force a block rebuild so the graphs show/hide now
+            _graphsToggle.Text = GraphsTxt();
+            _blockKey = "";                       // force a block rebuild
+            Refresh();                            // apply this tick, not the next (r14 net-d)
             ev.Handled = true;
         };
-        root.Children.Add(_graphsToggle);
+        _filterToggle.MouseLeftButtonUp += (_, ev) =>
+        {
+            Cfg.Data.FilterLowTraffic = !Cfg.Data.FilterLowTraffic;
+            Cfg.Save();
+            _filterToggle.Text = FilterTxt();
+            _blockKey = "";
+            Refresh();                            // hide/show now (r14 net-d)
+            ev.Handled = true;
+        };
+        Grid.SetColumn(_graphsToggle, 0); toggleRow.Children.Add(_graphsToggle);
+        Grid.SetColumn(_filterToggle, 1); toggleRow.Children.Add(_filterToggle);
+        root.Children.Add(toggleRow);
 
         // ── per-interface blocks ──
         _ifRows.Margin = new Thickness(0, 2, 0, 2);
@@ -371,7 +393,7 @@ public class MainWindow : GadgetWindow<NetSettings>
                 _prevExtShown = shown;
 
                 _extIpLine.Inlines.Clear();
-                _extIpLine.Inlines.Add(new Run("External IP: ") { Foreground = Theme.White });
+                _extIpLine.Inlines.Add(new Run("External IP ") { Foreground = Theme.White });
                 var ipRun = new Run(shown);
                 var link = new Hyperlink(ipRun)
                 {
@@ -494,11 +516,11 @@ public class MainWindow : GadgetWindow<NetSettings>
 
         _spServer.Text = s.Server ?? "---";
         _spIsp.Text = s.Isp ?? "---";
-        _spIdle.Text = s.IdleMs is double idle ? idle.ToString("0.00") + " ms" : "---";
+        _spIdle.Text = s.IdleMs is double idle ? idle.ToString("0.0") + " ms" : "---";
         _spDown.Text = s.DownloadMbps is double dl ? dl.ToString("0.00") + " Mbps" : "---";
-        _spDownLat.Text = s.DownloadLatMs is double dlat ? dlat.ToString("0.00") + " ms" : "---";
+        _spDownLat.Text = s.DownloadLatMs is double dlat ? dlat.ToString("0.0") + " ms" : "---";
         _spUp.Text = s.UploadMbps is double ul ? ul.ToString("0.00") + " Mbps" : "---";
-        _spUpLat.Text = s.UploadLatMs is double ulat ? ulat.ToString("0.00") + " ms" : "---";
+        _spUpLat.Text = s.UploadLatMs is double ulat ? ulat.ToString("0.0") + " ms" : "---";
         _spLoss.Text = s.LossPct is double loss ? loss.ToString("0.0") + "%" : "---";
         _spLast.Text = s.LastRunAt is DateTime when ? FmtLastRun(when) : "---";
 
@@ -566,13 +588,13 @@ public class MainWindow : GadgetWindow<NetSettings>
 
             // row 1 LEFT: IP ("IP:" label white + value blue); "---" when the link is down (r8 net-b)
             _ipAddr.Inlines.Clear();
-            _ipAddr.Inlines.Add(new Run("IP: ") { Foreground = Theme.White });
+            _ipAddr.Inlines.Add(new Run("IP ") { Foreground = Theme.White });
             _ipAddr.Inlines.Add(new Run(s.Up && !string.IsNullOrEmpty(s.Ipv4) ? s.Ipv4! : "\u2014") { Foreground = Theme.Blue });
 
             // row 1 RIGHT: link speed — "Down" in red the moment the cable goes away (r6f);
             // full units ("100Gbps") now instead of the compact "100G" (r7 net-b)
             _linkVal.Inlines.Clear();
-            _linkVal.Inlines.Add(new Run("Link: ") { Foreground = Theme.White });
+            _linkVal.Inlines.Add(new Run("Link ") { Foreground = Theme.White });
             if (!s.Up)
                 _linkVal.Inlines.Add(new Run("Down") { Foreground = Theme.Red, FontWeight = FontWeights.Bold });
             else
@@ -584,7 +606,7 @@ public class MainWindow : GadgetWindow<NetSettings>
             {
                 _wifiGrid.Visibility = Visibility.Visible;
                 _wifiLine.Inlines.Clear();
-                _wifiLine.Inlines.Add(new Run("Wi-Fi: ") { Foreground = Theme.White });
+                _wifiLine.Inlines.Add(new Run("Wi-Fi ") { Foreground = Theme.White });
                 _wifiLine.Inlines.Add(new Run(s.WifiSsid!) { Foreground = Theme.Blue });
                 if (s.WifiChannel > 0)
                 {
