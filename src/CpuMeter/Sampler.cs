@@ -155,7 +155,14 @@ public sealed class Sampler
                     pcts[i] = pct;
                     sumPct += pct;
                 }
-                else pcts[i] = _prevCores.Length > i ? _prevCores[i] : 0;
+                else
+                {
+                    // r18 cpu-b: NO time accounted for this tick = the logical processor is
+                    // parked/idle (Windows stops charging it). Freezing the previous % kept
+                    // parked cores looking busy — and their clock bars high — while CoreTemp
+                    // (APERF/MPERF) correctly showed tens of MHz. Parked ⇒ 0%.
+                    pcts[i] = 0;
+                }
             }
             totalPct = cur.Length > 0 ? sumPct / cur.Length : 0;
             _prevCores = pcts;
@@ -717,17 +724,16 @@ public sealed class Sampler
         });
     }
 
-    /// <summary>Per-logical clock fallback (r17 cpu-c): a LOAD-CURVE estimate used whenever
-    /// PDH cannot provide true values (VBS/Hyper-V boxes — see RefreshTrueClocks). Real
-    /// cores idle near ~800 MHz (P) / ~600 MHz (E) and climb quickly toward their class
-    /// target under load; the old flat "40% of base" floor over-reported idle clocks vs
-    /// CoreTemp. Target = rated class turbo (known chips), else the sticky observed side
-    /// peak, else the registry base.</summary>
+    /// <summary>Per-logical clock fallback (r17 cpu-c, r18 cpu-b): a LOAD-CURVE estimate used
+    /// whenever PDH cannot provide true values (VBS/Hyper-V boxes — see RefreshTrueClocks).
+    /// Real cores idle near ~40 MHz (parked — CoreTemp shows tens of MHz, even single digits
+    /// on the dual Xeon) and climb fast toward their class target under load. Target = rated
+    /// class turbo (known chips), else the sticky observed side peak, else the registry base.
+    /// Runs on EVERY sample tick (no throttle): a skipped tick would leave a stale clock
+    /// next to a fresh percentage (r18 render forensics).</summary>
     private void RefreshClocks(DateTime now)
     {
         if (_clockNow.Length == 0) return;
-        // refresh at most twice per second — cheap and enough for display
-        if (now - _clockAt < TimeSpan.FromMilliseconds(500)) return;
         _clockAt = now;
 
         uint sys = ReadClockMhzKey("CurrentClockSpeed");   // live-ish base reported by OS/BIOS
@@ -747,8 +753,13 @@ public sealed class Sampler
             }
 
             double load = _prevCores.Length > i ? _prevCores[i] / 100.0 : 0;
-            double idle = es ? 600 : 800;
-            double eff = idle + (target - idle) * Math.Sqrt(load);   // fast climb, honest idle
+            // r18 cpu-b: idle floor ≈ 40 MHz, NOT 800/600. CoreTemp (APERF/MPERF) shows
+            // parked/idle logical processors at tens of MHz — even <100 MHz on this box and
+            // single-digit MHz on the dual Xeon — because the core is simply not running.
+            // A near-zero floor with a sqrt climb (fast under light load, full turbo at 100%)
+            // matches that behaviour far better than the old high floor.
+            double idle = 40;
+            double eff = idle + (target - idle) * Math.Sqrt(load);
             _clockNow[i] = (uint)Math.Round(eff);
         }
     }
@@ -768,11 +779,14 @@ public sealed class Sampler
     //     discarded so the load-curve fallback stays in charge.
     private Dictionary<int, PerformanceCounter>? _freqPdh;
     private DateTime _pdhAt = DateTime.MinValue;
+    private bool _pdhApplied;         // stale PDH readings were written last tick
+    private bool _pdhNominal;         // sticky: counter proven nominal (VBS) — never apply again
 
     private void RefreshTrueClocks(DateTime now)
     {
         if (now - _pdhAt < TimeSpan.FromMilliseconds(900)) return;
         _pdhAt = now;
+        if (_pdhNominal) return;      // r18 cpu-b: known-nominal counter — heuristic only
 
         if (_freqPdh == null)
         {
@@ -816,7 +830,17 @@ public sealed class Sampler
         bool constant = true;
         foreach (var r in readings)
             if (Math.Abs(r.v - first) > 1.0) { constant = false; break; }
-        if (constant) return;          // nominal under VBS → keep the fallback heuristic
+        if (constant)
+        {
+            // nominal under VBS → keep the fallback heuristic, sticky from now on.
+            // ALSO wipe any stale PDH reading applied on an earlier (transiently
+            // non-constant) tick — otherwise a single mixed tick would freeze a wrong
+            // MHz on the row forever (r18 cpu-b).
+            _pdhNominal = true;
+            if (_pdhApplied) { _pdhApplied = false; RefreshClocks(now); }
+            return;
+        }
+        _pdhApplied = true;
 
         foreach (var (gi, v) in readings)
             if (gi < _clockNow.Length) _clockNow[gi] = (uint)Math.Round(v);

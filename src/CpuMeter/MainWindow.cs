@@ -260,13 +260,12 @@ public class MainWindow : GadgetWindow<CpuSettings>
             var rowsHost = new Grid();
             foreach (var c in grp.cores)
             {
-                // columns (r17 cpu-b): idx | load bar (3/4 of the bar space) | clock bar
-                // (1/4) | MHz | %. The number columns were slimmed and the MHz value
-                // right-aligned so the bars are WIDER and the clock number sits tight
-                // against the usage percentage.
+                // columns (r18 cpu-c): idx | load bar (2/3 of the bar space) | clock bar
+                // (1/3) | MHz | %. A small gap separates the two bars; the number columns
+                // stay slim so the MHz value sits tight against the usage percentage.
                 var rowGrid = new Grid { Margin = new Thickness(0) };
                 rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
-                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
                 rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
                 rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
@@ -274,13 +273,13 @@ public class MainWindow : GadgetWindow<CpuSettings>
                 var idx = new TextBlock { Foreground = Theme.White, FontSize = 11, FontFamily = Theme.Mono, VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetColumn(idx, 0); rowGrid.Children.Add(idx);
 
-                // load bar — 3/4 of the previous 7px height (r14 cpu-a)
+                // load bar — 2/3 of the bar space (r18 cpu-c), 3/4 of the r13 7px height
                 var load = new UsageBar { Height = 5, Margin = new Thickness(2, 2, 2, 2), Color = Theme.CoreColors[globalBar % Theme.CoreColors.Length] };
                 globalBar++;
                 Grid.SetColumn(load, 1); rowGrid.Children.Add(load);
 
-                // new clock bar — shows where the core's live clock sits between base and turbo
-                var clock = new UsageBar { Height = 5, Margin = new Thickness(0, 2, 2, 2), Color = Theme.Hex("#3a6ea5") };
+                // clock bar — 1/3 of the bar space (r18 cpu-c)
+                var clock = new UsageBar { Height = 5, Margin = new Thickness(2, 2, 2, 2), Color = Theme.Hex("#3a6ea5") };
                 Grid.SetColumn(clock, 2); rowGrid.Children.Add(clock);
 
                 var mhz = new TextBlock { FontSize = 11, Foreground = Theme.White, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -406,16 +405,21 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
             row.load.Fraction = c.Pct / 100.0;
 
-            // clock bar (r16 cpu-d): scale 0 → max turbo, because a core can sit BELOW
-            // its base frequency (deep idle / heavy AVX), which a base→turbo scale
+            // Clock bar (r16 cpu-d, restyled r18): scale 0 → max turbo, because a core can
+            // sit BELOW its base frequency (deep idle / heavy AVX), which a base→turbo scale
             // cannot show. Coloured in steps: dim (idle) → medium (base) → bright (turbo).
-            double cfrac = c.TurboMhz > 0 ? Math.Clamp(c.ClockMhz / (double)c.TurboMhz, 0, 1) : 0;
+            // SMT threads get NO clock at all (r18 cpu-a): a thread is not a physical core —
+            // CoreTemp and the silicon only report the clock once per physical core, and
+            // showing the sibling's value on both rows was misleading.
+            bool isThread = c.Kind == CoreKind.Thread;
+            double cfrac = 0;
+            if (!isThread && c.TurboMhz > 0) cfrac = Math.Clamp(c.ClockMhz / (double)c.TurboMhz, 0, 1);
             row.clock.Fraction = cfrac;
             row.clock.Color = cfrac < 0.34 ? Theme.Hex("#2f5a86")
                               : cfrac < 0.67 ? Theme.Hex("#3f92d6")
                               : Theme.Hex("#87cefa");
 
-            row.mhz.Text = c.ClockMhz > 0 ? $"{c.ClockMhz}" : "—";
+            row.mhz.Text = isThread || c.ClockMhz <= 0 ? "" : $"{c.ClockMhz}";
             row.pct.Text = $"{c.Pct:0}%";
             row.pct.Foreground = Theme.Usage(c.Pct / 100);
         }

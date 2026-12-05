@@ -233,7 +233,9 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             Text = icon,
             FontSize = Theme.Body,
             Foreground = value.Foreground,
-            Margin = new Thickness(0, 0, 3, 0),
+            // left margin = the visible gap between the PREVIOUS cell's "KB/s" and this
+            // icon — matches the network meter's two-space separation (r18 drives-a)
+            Margin = new Thickness(8, 0, 3, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
         // MUST dock the icon right too — with the default (Left) it floated to the far edge,

@@ -13,37 +13,58 @@ public sealed class ExternalIp
     private string? _value;          // null = unknown, "n/a" = failed
     private string? _country;        // null = unknown, "n/a" = failed
     private bool _fetching;
+    private bool _forced;            // a RefreshForced() arrived while a fetch was in flight
 
+    /// <summary>What the gadget prints: "…" while unknown, "No connection" when the fetch
+    /// failed (no internet / VPN blackhole), else the IPv4 (r18 net-b).</summary>
     public string Display
     {
-        get { lock (_lock) return _value ?? "…"; }
+        get { lock (_lock) return _value is null ? "…" : _value == "n/a" ? "No connection" : _value; }
     }
 
-    /// <summary>Country of the external IP ("…" pending, "n/a" failed, else the name).</summary>
+    /// <summary>Country of the external IP ("…" pending, "—" failed, else the name).</summary>
     public string Country
     {
-        get { lock (_lock) return _country ?? "…"; }
+        get { lock (_lock) return _country is null ? "…" : _country == "n/a" ? "—" : _country; }
     }
 
     public bool Fetching { get { lock (_lock) return _fetching; } }
 
     /// <summary>Start a background fetch if none is in flight.</summary>
-    public void Refresh()
+    public void Refresh() => Enqueue(false);
+
+    /// <summary>Force a re-fetch even when one is in flight (a link just went up/down —
+    /// e.g. a VPN connected or dropped, so the external IP may have changed — r18 net-b).
+    /// The forced fetch runs right after the current one completes.</summary>
+    public void RefreshForced() => Enqueue(true);
+
+    private void Enqueue(bool forced)
     {
         lock (_lock)
         {
+            if (forced) _forced = true;
             if (_fetching) return;
             _fetching = true;
         }
 
         Task.Run(() =>
         {
-            string result = FetchBlocking();
-            // country follows the IP: only query the geo service when the address changed
-            string? country;
-            lock (_lock) country = (IsValidIpv4(result) && result == _value) ? _country : null;
-            if (country == null) country = IsValidIpv4(result) ? FetchCountryBlocking(result) : "n/a";
-            lock (_lock) { _value = result; _country = country; _fetching = false; }
+            while (true)
+            {
+                string result = FetchBlocking();
+                // country follows the IP: only query the geo service when the address changed
+                string? country;
+                lock (_lock) country = (IsValidIpv4(result) && result == _value) ? _country : null;
+                if (country == null) country = IsValidIpv4(result) ? FetchCountryBlocking(result) : "n/a";
+                bool again;
+                lock (_lock)
+                {
+                    _value = result; _country = country;
+                    again = _forced; _forced = false;
+                    _fetching = !again;
+                }
+                if (!again) break;    // no forced refresh pending → done
+            }
         });
     }
 
