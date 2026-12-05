@@ -209,9 +209,11 @@ public class MainWindow : GadgetWindow<NetSettings>
 
         // download (▼ yellow) + upload (▲ green) on one line — icons not words; download first
         // now (r14 net-d). Only the speed-test block is re-ordered; per-interface rows keep ▲up ▼down.
+        // "SPD " prefix marks the line as the speed-test rates (r17 net-a).
         _spUp.Foreground = Theme.Green;
         _spDown.Foreground = Theme.Yellow;
         var spRatesLine = new TextBlock { FontSize = Theme.Body };
+        spRatesLine.Inlines.Add(new Run("SPD ") { Foreground = Theme.White });
         spRatesLine.Inlines.Add(new Run("\u25BC ") { Foreground = Theme.Yellow });
         spRatesLine.Inlines.Add(_spDown);
         spRatesLine.Inlines.Add(new Run("   \u25B2 ") { Foreground = Theme.Green });
@@ -245,17 +247,14 @@ public class MainWindow : GadgetWindow<NetSettings>
         root.Children.Add(_spSection);
 
         // ── show/hide individual per-interface graphs toggle (r12d) — above the first interface ──
-        // ── one toggle line (r12d + r14 net-f): "Hide/Show individual graphs" left, and
-        //    "Filter low traffic" right. Both apply IMMEDIATELY (r14 net-d) via Refresh().
-        var toggleRow = new Grid { Margin = new Thickness(0, 3, 0, 1) };
-        toggleRow.ColumnDefinitions.Add(new ColumnDefinition());
-        toggleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        // ── toggle lines (r17 net-b): "Hide/Show individual graphs" and "Filter low traffic"
+        //    are TWO SEPARATE lines (one toggle per line), both applying IMMEDIATELY via Refresh().
         void StyleToggle(TextBlock t) { t.FontSize = Theme.Body; t.Foreground = Theme.Orange; t.Cursor = Cursors.Hand; t.Tag = "clickable"; }   // r16 global-c
         StyleToggle(_graphsToggle);
         StyleToggle(_filterToggle);
-        _graphsToggle.HorizontalAlignment = HorizontalAlignment.Left;
-        _filterToggle.HorizontalAlignment = HorizontalAlignment.Right;
-        _filterToggle.ToolTip = "Hide interfaces with no traffic (below 2 KB/s sustained) until they carry traffic again";
+        _graphsToggle.Margin = new Thickness(0, 3, 0, 1);
+        _filterToggle.Margin = new Thickness(0, 1, 0, 1);
+        _filterToggle.ToolTip = "Hide interfaces without traffic: shown only when at least 2 seconds inside the history window exceed 2 KB/s";
         string GraphsTxt() => Cfg.Data.ShowInterfaceGraphs ? "Hide individual graphs" : "Show individual graphs";
         string FilterTxt() => Cfg.Data.FilterLowTraffic ? "Filter low traffic" : "No low-traffic filter";
         _graphsToggle.Text = GraphsTxt();
@@ -278,9 +277,8 @@ public class MainWindow : GadgetWindow<NetSettings>
             Refresh();                            // hide/show now (r14 net-d)
             ev.Handled = true;
         };
-        Grid.SetColumn(_graphsToggle, 0); toggleRow.Children.Add(_graphsToggle);
-        Grid.SetColumn(_filterToggle, 1); toggleRow.Children.Add(_filterToggle);
-        root.Children.Add(toggleRow);
+        root.Children.Add(_graphsToggle);
+        root.Children.Add(_filterToggle);
 
         // ── per-interface blocks ──
         _ifRows.Margin = new Thickness(0, 2, 0, 2);
@@ -361,10 +359,15 @@ public class MainWindow : GadgetWindow<NetSettings>
         var selected = ResolveSelected();
         var samples = _sampler.Sample(selected);
 
-        // low-traffic filter (r14 net-a): hide interfaces that stayed under 2 KB/s for 2 min; the
-        // sampler keeps sampling every selected adapter, so one returns automatically once it moves.
+        // history window (samples = seconds) — needed by the low-traffic filter below
+        int cap = Math.Clamp((int)Cfg.Data.HistorySeconds, 30, 600);
+
+        // low-traffic filter (r17 net-c): an interface is SHOWN only when its max up/down
+        // exceeded 2 KB/s in at least 2 different seconds inside this window — any two of
+        // them, whenever they fall. No history yet (gadget start) ⇒ hidden until the rule
+        // is met. The sampler keeps sampling every selected adapter either way.
         if (Cfg.Data.FilterLowTraffic)
-            samples = samples.Where(x => !x.LowTraffic).ToList();
+            samples = samples.Where(x => _sampler.MeetsTrafficThreshold(x.Id, cap)).ToList();
 
         // the aggregate group only makes sense with more than one interface (r13 net-d)
         _aggSection.Visibility = samples.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -399,7 +402,7 @@ public class MainWindow : GadgetWindow<NetSettings>
                 {
                     NavigateUri = new System.Uri("https://myip.com"),   // REQUIRED: without it
                     // RequestNavigate never fires and the link renders disabled (r6g root cause)
-                    Foreground = Theme.Blue,
+                    Foreground = Theme.Orange,           // clickable affordance (r17 global-a)
                     TextDecorations = null,
                     ToolTip = "Click to open myip.com in the browser",   // hover hint (r7 net-c)
                 };
@@ -450,18 +453,15 @@ public class MainWindow : GadgetWindow<NetSettings>
             }
         }
 
-        // history window + shared y-scale (#b r4): one ceiling for the aggregate graph
-        // AND every per-interface graph, so equal values sit at equal heights everywhere
-        int cap = Math.Clamp((int)Cfg.Data.HistorySeconds, 30, 600);
-        double gmax = 0;
+        // history window per graph; r17 net-d: EVERY graph auto-scales to its OWN maximum
+        // (no shared ceiling anymore — an idle interface no longer gets squashed by the
+        // aggregate's peak and vice-versa)
         var perIf = new Dictionary<string, (double[] tx, double[] rx)>();
         foreach (var s in samples)
         {
             var (rxRing, txRing) = _sampler.HistFor(s.Id);
             var tx = Trim(txRing.Snapshot(), cap);
             var rx = Trim(rxRing.Snapshot(), cap);
-            foreach (var v in tx) if (v > gmax) gmax = v;
-            foreach (var v in rx) if (v > gmax) gmax = v;
             perIf[s.Id] = (tx, rx);
         }
 
@@ -469,19 +469,18 @@ public class MainWindow : GadgetWindow<NetSettings>
         bool showGraphs = Cfg.Data.ShowInterfaceGraphs;   // r12d per-interface graph toggle
         foreach (var s in samples)
             if (_blocks.TryGetValue(s.Id, out var b) && perIf.TryGetValue(s.Id, out var h))
-                b.Update(s, Cfg.Data.SpeedUnit, h.tx, h.rx, cap, graphHeight, gmax > 0 ? gmax : null, showGraphs);
+                b.Update(s, Cfg.Data.SpeedUnit, h.tx, h.rx, cap, graphHeight, showGraphs);
 
         // totals row: aggregate up/down over all shown interfaces (#new)
         _totalUpVal.Text = Fmt.RateU(Math.Max(0, _sampler.TxHist.Count > 0 ? _sampler.TxHist[_sampler.TxHist.Count - 1] : 0), Cfg.Data.SpeedUnit);
         _totalDownVal.Text = Fmt.RateU(Math.Max(0, _sampler.RxHist.Count > 0 ? _sampler.RxHist[_sampler.RxHist.Count - 1] : 0), Cfg.Data.SpeedUnit);
 
-        // graph: upload green / download yellow (#N3), trimmed to the configured history (#18)
+        // graph: upload green / download yellow (#N3), trimmed to the configured history (#18);
+        // own auto-scale (r17 net-d)
         var aggTx = Trim(_sampler.TxHist.Snapshot(), cap);
         var aggRx = Trim(_sampler.RxHist.Snapshot(), cap);
-        foreach (var v in aggTx) if (v > gmax) gmax = v;
-        foreach (var v in aggRx) if (v > gmax) gmax = v;
         _graph.Capacity = cap;
-        _graph.FixedMax = gmax > 0 ? gmax : null;
+        _graph.FixedMax = null;
         _graph.Height = graphHeight;
         _graph.SetSeries(new List<Series>
         {
@@ -579,7 +578,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         private int _prevWifiCh;
         private string? _prevWifiBand;
 
-        public void Update(IfSample s, RateUnit unit, double[] txSeries, double[] rxSeries, int capSeconds, double graphHeight, double? sharedMax, bool showGraphs)
+        public void Update(IfSample s, RateUnit unit, double[] txSeries, double[] rxSeries, int capSeconds, double graphHeight, bool showGraphs)
         {
             // connection name (bold white) + adapter description below (muted, non bold) (#20, r6c)
             _nameLine.Text = s.Name;
@@ -634,10 +633,11 @@ public class MainWindow : GadgetWindow<NetSettings>
             _ratesLine.Inlines.Add(new Run("  \u25BC ") { Foreground = Theme.Yellow });
             _ratesLine.Inlines.Add(new Run(Fmt.RateU(s.RxRate, unit)) { Foreground = Theme.Yellow });
 
-            // per-interface graph: same scale AND same height as the aggregate graph (#b r4)
+            // per-interface graph: SAME height as the aggregate but its OWN auto-scaled
+            // maximum (r17 net-d — no shared ceiling between graphs)
             _graph.Capacity = Math.Max(2, capSeconds);
             _graph.Height = graphHeight;
-            _graph.FixedMax = sharedMax is > 0 ? sharedMax : null;
+            _graph.FixedMax = null;
             _graph.SetSeries(new List<Series>
             {
                 new("up", txSeries, Theme.Hex("#bfffb2")),

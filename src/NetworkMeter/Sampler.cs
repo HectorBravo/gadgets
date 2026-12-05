@@ -13,7 +13,7 @@ public record IfSample(
     string? WifiSsid,                     // connected Wi-Fi SSID (r6d; rate = SpeedBps)
     string? WifiBand,                     // "2.4GHz"/"5GHz"/"6GHz" (r8-d)
     int WifiChannel,                      // channel number 0 = n/a (r10b)
-    bool LowTraffic);                     // no burst (2s over 2 KB/s) in the last 2 min → hide (r14 net-b/e)
+    bool Virtual);                        // virtual/VPN adapter → excluded from the aggregate (r17 net-a/e)
 
 /// <summary>
 /// Network sampler: per-interface rx/tx bytes/s (from the OS interface statistics — no
@@ -34,14 +34,58 @@ public sealed class Sampler
     /// <summary>Per-interface rx/tx history rings (graph per interface).</summary>
     private readonly Dictionary<string, (Ring rx, Ring tx)> _ifHist = new();
 
-    /// <summary>Per-interface low-traffic hysteresis state (r14 net-b/net-e): the current run
-    /// of consecutive seconds with traffic over the threshold, and the last time a burst
-    /// (≥2 consecutive seconds over threshold) was confirmed. The interface stays shown for
-    /// <see cref="LowHideAfterSecs"/> after its last burst, then hides — and only un-hides on a
-    /// fresh 2-consecutive-second burst. Link state no longer exempts a link (r14 net-e).</summary>
-    private readonly Dictionary<string, (int aboveRun, DateTime lastBurst)> _ifTraffic = new();
-    private const double LowThreshold = 2048.0;   // 2 KB/s
-    private const int LowHideAfterSecs = 120;     // keep shown 2 min past the last burst
+    /// <summary>Low-traffic filter threshold (r17 net-c): an interface counts as "active" when
+    /// its max up/down rate exceeds this for at least <see cref="LowMinSeconds"/> DIFFERENT
+    /// seconds inside the observed history window — any two of them, whenever they fall.
+    /// With no history (gadget start) nothing passes, so interfaces stay hidden until the
+    /// rule is met (same rule as the drives meter).</summary>
+    public const double LowThreshold = 2048.0;   // 2 KB/s
+    public const int LowMinSeconds = 2;
+
+    /// <summary>True when the interface exceeded the threshold in at least 2 different seconds
+    /// of the last <paramref name="windowSecs"/> samples of its history rings.</summary>
+    public bool MeetsTrafficThreshold(string id, int windowSecs)
+    {
+        if (!_ifHist.TryGetValue(id, out var h)) return false;
+        var rx = h.rx.Snapshot();
+        var tx = h.tx.Snapshot();
+        int n = Math.Min(windowSecs, Math.Min(rx.Length, tx.Length));
+        int hits = 0;
+        for (int i = rx.Length - n; i < rx.Length; i++)
+        {
+            if (Math.Max(rx[i], tx[i]) > LowThreshold && ++hits >= LowMinSeconds) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Virtual/VPN adapters (WireGuard, Tailscale, OpenVPN/TAP, VMware, Bluetooth,
+    /// Wi-Fi Direct, loopback, …) must NOT be counted in the aggregate — their traffic already
+    /// flowed through a physical adapter and would be double-counted (r17 net-a). Classification:
+    /// tunnel-ish BCL types are always virtual; otherwise a name/description keyword check
+    /// catches the virtual adapters that report as plain Ethernet/Wireless (probed live).</summary>
+    public static bool IsVirtual(NetworkInterface ni)
+    {
+        switch (ni.NetworkInterfaceType)
+        {
+            case NetworkInterfaceType.Loopback:
+            case NetworkInterfaceType.Tunnel:
+            case NetworkInterfaceType.Ppp:
+            case NetworkInterfaceType.Slip:
+            case NetworkInterfaceType.Atm:
+                return true;
+        }
+        string hay = (ni.Name + " " + ni.Description).ToLowerInvariant();
+        foreach (var k in VirtualKeywords)
+            if (hay.Contains(k)) return true;
+        return false;
+    }
+
+    private static readonly string[] VirtualKeywords =
+    {
+        "wireguard", "openvpn", "vpn", "lynx", "tailscale", "tap-windows", "tap-", "wintun",
+        "pptp", "sstp", "ikev2", "wan miniport", "hyper-v", "vethernet", "vmware", "virtual",
+        "wi-fi direct", "bluetooth", "loopback", "pseudo", "isatap", "teredo", "sixtofour", "bridge",
+    };
 
     // Wi-Fi SSID + band are fetched per interface GUID via AdapterInfo.WifiInfos() (r9)
 
@@ -93,7 +137,11 @@ public sealed class Sampler
                 _prev[ni.Id] = (rx, tx, now);
 
                 bool up = ni.OperationalStatus == OperationalStatus.Up;    // live link state (r6f)
-                if (up) { sumRx += rxRate; sumTx += txRate; }              // down links carry nothing
+                // r17 net-a/e: the aggregate counts PHYSICAL adapters only — a VPN/tunnel
+                // (WireGuard et al) carries traffic that already crossed a real interface,
+                // so including it doubled the aggregated speed during a speed test.
+                bool virt = IsVirtual(ni);
+                if (up && !virt) { sumRx += rxRate; sumTx += txRate; }     // down links carry nothing
 
                 // internal IPv4 + scope (r6e): first unicast that is not loopback
                 string? ip = null; bool priv = false;
@@ -139,32 +187,18 @@ public sealed class Sampler
                 h.rx.Add(rxRate);
                 h.tx.Add(txRate);
 
-                // low-traffic filter (r14 net-b/net-e). A "burst" = 2 consecutive seconds over
-                // 2 KB/s (hysteresis, so a single spike never keeps an idle interface visible).
-                // Shown for 2 min after the last burst, then hidden. Applied to DOWN links too:
-                // one that never carried traffic hides at once, one that did (a VPN) stays visible
-                // — showing its red "Down" — until the 2 min window passes (net-e).
-                bool nowHigh = rxRate > LowThreshold || txRate > LowThreshold;
-                if (!_ifTraffic.TryGetValue(ni.Id, out var tstate)) tstate = (0, DateTime.MinValue);
-                int aboveRun = nowHigh ? tstate.aboveRun + 1 : 0;
-                DateTime lastBurst = aboveRun >= 2 ? now : tstate.lastBurst;
-                _ifTraffic[ni.Id] = (aboveRun, lastBurst);
-                bool low = (now - lastBurst).TotalSeconds > LowHideAfterSecs;
-
                 string? desc = AdapterInfo.Describe(ni.Name, ni.Id);
                 if (desc == null) AdapterInfo.RefreshSoon();   // transient adapter (r10c)
 
                 list.Add(new IfSample(
                     ni.Id, ni.Name, up ? ni.Speed : 0, rxRate, txRate, up,
                     desc, ip, priv,
-                    wifiSsid, wifiBand, wifiCh, low));
+                    wifiSsid, wifiBand, wifiCh, virt));
             }
 
             // drop histories of interfaces no longer selected (bounded memory — #21)
             foreach (var key in _ifHist.Keys.Where(k => !selectedIds.Contains(k)).ToList())
                 _ifHist.Remove(key);
-            foreach (var key in _ifTraffic.Keys.Where(k => !selectedIds.Contains(k)).ToList())
-                _ifTraffic.Remove(key);
         }
         catch
         {

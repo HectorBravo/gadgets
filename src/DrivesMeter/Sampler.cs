@@ -74,6 +74,27 @@ public sealed class Sampler
         return h;
     }
 
+    /// <summary>Low-traffic filter (r17 drives-b — same rule as the network meter): a drive
+    /// counts as active when its max read/write rate exceeded the threshold for at least
+    /// <see cref="LowMinSeconds"/> DIFFERENT seconds inside the observed window — any two of
+    /// them, whenever they fall. No history (gadget start) ⇒ nothing passes ⇒ hidden.</summary>
+    public const double LowThreshold = 2048.0;   // 2 KB/s
+    public const int LowMinSeconds = 2;
+
+    public bool MeetsTrafficThreshold(string letter, int windowSecs)
+    {
+        if (!_hist.TryGetValue(letter, out var h)) return false;
+        var rd = h.read.Snapshot();
+        var wr = h.write.Snapshot();
+        int n = Math.Min(windowSecs, Math.Min(rd.Length, wr.Length));
+        int hits = 0;
+        for (int i = rd.Length - n; i < rd.Length; i++)
+        {
+            if (Math.Max(rd[i], wr[i]) > LowThreshold && ++hits >= LowMinSeconds) return true;
+        }
+        return false;
+    }
+
     public List<DriveSample> Sample(IReadOnlyList<string> letters)
     {
         var result = new List<DriveSample>();

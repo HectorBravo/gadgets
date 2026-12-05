@@ -105,6 +105,15 @@ public sealed class Sampler
     // true when rated (Ark/CPUID) base/turbo values override the registry-derived ones (r16 cpu-f)
     private bool _useRated;
 
+    // per-logical E-side flag (r17): the idle floor and the rated-turbo target differ
+    // between P and E cores; built from the topology in EnsureTopology.
+    private bool[] _eSide = Array.Empty<bool>();
+
+    // rated (Intel Ark) base/turbo for known chips (r17 cpu-f) — resolved once the model
+    // name is known; used by the clock fallback target AND the Base/Turbo display lines.
+    private (uint PBase, uint PTurbo, uint EBase, uint ETurbo)? _known;
+    private bool _knownResolved;
+
     public readonly record struct CoreEntry(int Logical, CoreKind Kind, bool ESide);
 
     /// <summary>Live per (socket, class-side) aggregate used to build ProcInfo + the per-core
@@ -157,8 +166,9 @@ public sealed class Sampler
 
         EnsureTopology();
         EnsureNameImmediate();      // registry name shows instantly at startup (r16 cpu-e)
-        RefreshClocks(now);         // load-scaled fallback
-        RefreshTrueClocks(now);     // true per-logical MHz via PDH (r16 cpu-c/g)
+        ResolveKnownFrequencies();  // rated Ark base/turbo when the model matches (r17 cpu-f)
+        RefreshClocks(now);         // load-curve fallback: idle ≈800/600 → class target (r17 cpu-c)
+        RefreshTrueClocks(now);     // true per-logical MHz via PDH — skipped when nominal (VBS)
         RefreshNamesAsync();
 
         // Per (socket, side) aggregates — base (registry ~MHz), live highest/average effective
@@ -182,23 +192,16 @@ public sealed class Sampler
         }
 
         // Rated (Intel Ark) base+turbo override the registry-derived values when a
-        // known chip matches (r16 cpu-f); unknown chips fall back to registry base
+        // known chip matches (r17 cpu-f); unknown chips fall back to registry base
         // + observed peak as before.
-        _useRated = false;
-        var model = ProcessorNames;
-        (string Match, uint PBase, uint PTurbo, uint EBase, uint ETurbo) known = default;
-        bool hasKnown = false;
-        foreach (var k in KnownFrequencies)
-            if (model.Contains(k.Match, StringComparison.OrdinalIgnoreCase)) { known = k; hasKnown = true; break; }
-
-        if (hasKnown)
+        _useRated = _known != null;
+        if (_known is { } kf)
         {
-            _useRated = true;
             foreach (int key in sideAgg.Keys.ToList())
             {
                 var a = sideAgg[key];
-                if ((key & 1) == 0) { a.BaseMhz = known.PBase; a.Peak = Math.Max(a.Peak, known.PTurbo); }
-                else               { a.BaseMhz = known.EBase; a.Peak = Math.Max(a.Peak, known.ETurbo); }
+                if ((key & 1) == 0) { a.BaseMhz = kf.PBase; a.Peak = Math.Max(a.Peak, kf.PTurbo); }
+                else               { a.BaseMhz = kf.EBase; a.Peak = Math.Max(a.Peak, kf.ETurbo); }
                 sideAgg[key] = a;
             }
         }
@@ -633,6 +636,12 @@ public sealed class Sampler
         foreach (var en in _ordered)
             _kinds[en.Logical] = en.Kind;
 
+        // per-logical E-side flag (r17): the clock fallback uses a different idle floor
+        // and rated-turbo target for P vs E cores
+        _eSide = new bool[_nCpu];
+        foreach (var en in _ordered)
+            _eSide[en.Logical] = en.ESide;
+
         // per-logical base clock from the registry (~MHz of each logical processor)
         try
         {
@@ -708,7 +717,12 @@ public sealed class Sampler
         });
     }
 
-    /// <summary>Per-logical effective clock: registry base scaled by the load (cheap heuristic).</summary>
+    /// <summary>Per-logical clock fallback (r17 cpu-c): a LOAD-CURVE estimate used whenever
+    /// PDH cannot provide true values (VBS/Hyper-V boxes — see RefreshTrueClocks). Real
+    /// cores idle near ~800 MHz (P) / ~600 MHz (E) and climb quickly toward their class
+    /// target under load; the old flat "40% of base" floor over-reported idle clocks vs
+    /// CoreTemp. Target = rated class turbo (known chips), else the sticky observed side
+    /// peak, else the registry base.</summary>
     private void RefreshClocks(DateTime now)
     {
         if (_clockNow.Length == 0) return;
@@ -722,9 +736,19 @@ public sealed class Sampler
             uint b = _baseClock[i] > 0 ? _baseClock[i] : sys;
             if (b == 0) { _clockNow[i] = 0; continue; }
 
+            bool es = i < _eSide.Length && _eSide[i];
+            uint target = b;
+            if (_known is { } k) target = Math.Max(b, es ? k.ETurbo : k.PTurbo);
+            else
+            {
+                int sock = _socketMap.TryGetValue(i, out int sv) ? sv : 0;
+                int key = sock * 2 + (es ? 1 : 0);
+                if (_sidePeak.TryGetValue(key, out uint pk) && pk > target) target = pk;
+            }
+
             double load = _prevCores.Length > i ? _prevCores[i] / 100.0 : 0;
-            // idle logical processors downclock toward ~40% base; busy ones sit at/above base
-            double eff = b * (0.4 + 0.6 * load) * (load > 0.8 ? 1.15 : 1.0);
+            double idle = es ? 600 : 800;
+            double eff = idle + (target - idle) * Math.Sqrt(load);   // fast climb, honest idle
             _clockNow[i] = (uint)Math.Round(eff);
         }
     }
@@ -732,10 +756,16 @@ public sealed class Sampler
     /// <summary>HKLM\...\HardwareDescription\Processor ~MHz (base clock, always available).</summary>
     private static uint ReadBaseClockMhz() => ReadClockMhzKey("~MHz");
 
-    // ── true per-logical-CPU effective MHz via PDH (r16 cpu-c/g) ──────────────
+    // ── true per-logical-CPU effective MHz via PDH (r16 cpu-c/g, fixed r17 cpu-c) ──
     // "Processor Information\Processor Frequency" is the APERF/MPERF-derived live
-    // frequency per logical processor — the same number CoreTemp shows. Instance
-    // names are "(group,cpu)"; the global logical index is group*64 + cpu.
+    // frequency per logical processor — the same number CoreTemp shows. TWO fixes this
+    // round (both found by live probe on the user's box):
+    //  1. instance names arrive as "(0,16)" on most systems BUT as "0,16" (no
+    //     parentheses) on the Spanish-locale box — the old parser skipped every
+    //     non-"(" name, so PDH never engaged and the fallback always ran;
+    //  2. under VBS/Hyper-V the counter returns the SAME nominal value for every
+    //     logical CPU (probed: constant 3600 MHz) — detected here and the values are
+    //     discarded so the load-curve fallback stays in charge.
     private Dictionary<int, PerformanceCounter>? _freqPdh;
     private DateTime _pdhAt = DateTime.MinValue;
 
@@ -751,8 +781,9 @@ public sealed class Sampler
             {
                 foreach (var inst in new PerformanceCounterCategory("Processor Information").GetInstanceNames())
                 {
-                    if (inst.Length < 5 || inst[0] != '(') continue;            // skip "_Total"
-                    var parts = inst.Substring(1, inst.Length - 2).Split(',');
+                    if (inst.EndsWith("_Total")) continue;
+                    string s = inst.Trim('(', ')');                 // "(0,16)" or "0,16" (r17)
+                    var parts = s.Split(',');
                     if (parts.Length != 2) continue;
                     if (!int.TryParse(parts[0], out int g) || !int.TryParse(parts[1], out int c)) continue;
                     int gi = g * 64 + c;
@@ -761,20 +792,34 @@ public sealed class Sampler
                     catch { /* instance gone */ }
                 }
             }
-            catch { /* category unavailable → keep the load-scaled fallback */ }
+            catch { /* category unavailable → keep the load-curve fallback */ }
             _freqPdh = map;
         }
 
         if (_freqPdh.Count == 0) return;
+
+        // read every instance first, THEN validate (r17): all-equal readings = the
+        // constant nominal value VBS/Hyper-V reports instead of the live frequency.
+        var readings = new List<(int gi, double v)>();
         foreach (var kv in _freqPdh)
         {
             try
             {
                 double v = kv.Value.NextValue();
-                if (v > 0 && kv.Key < _clockNow.Length) _clockNow[kv.Key] = (uint)Math.Round(v);
+                if (v > 0) readings.Add((kv.Key, v));
             }
             catch { /* counter reset with the topology — next tick re-reads */ }
         }
+        if (readings.Count < 2) return;
+
+        double first = readings[0].v;
+        bool constant = true;
+        foreach (var r in readings)
+            if (Math.Abs(r.v - first) > 1.0) { constant = false; break; }
+        if (constant) return;          // nominal under VBS → keep the fallback heuristic
+
+        foreach (var (gi, v) in readings)
+            if (gi < _clockNow.Length) _clockNow[gi] = (uint)Math.Round(v);
     }
 
     // ── rated base/turbo frequencies (r16 cpu-f) ──────────────────────────────
@@ -783,12 +828,32 @@ public sealed class Sampler
     // the Intel Ark table below; everything else falls back to registry base +
     // observed peak.
 
-    /// <summary>Intel Ark rated frequencies for chips whose CPUID leaf 0x16 is masked
-    /// (Hyper-V/VBS). P base/turbo + E base/turbo in MHz. Extend as verified.</summary>
+    /// <summary>Intel Ark rated frequencies (r17 cpu-f). P base/turbo + E base/turbo in MHz.
+    /// The 12700K entry was corrected to the Ark figures (P 3.60/4.90 — r16 had 3.70, which
+    /// is NOT what Ark lists; E 2.70/3.60). Extend as verified against Ark. Direct CPU
+    /// reading is not possible from user mode: CPUID leaf 0x16 is masked by Hyper-V/VBS and
+    /// cannot be emitted from managed code; only a signed kernel driver (APERF/MPERF MSRs)
+    /// could read it live — out of scope.</summary>
     private static readonly (string Match, uint PBase, uint PTurbo, uint EBase, uint ETurbo)[] KnownFrequencies =
     {
-        ("12700K", 3700, 4900, 2700, 3600),   // i7-12700K — Ark: P 3.70/4.90, E 2.70/3.60
+        ("12700K", 3600, 4900, 2700, 3600),   // i7-12700K — Ark: P 3.60/4.90, E 2.70/3.60
     };
+
+    /// <summary>Resolve the rated (Ark) frequencies for the current model once the name is
+    /// known (r17 cpu-f). Retries on later ticks while the name is still empty.</summary>
+    private void ResolveKnownFrequencies()
+    {
+        if (_knownResolved) return;
+        var model = ProcessorNames;
+        if (model.Length == 0) return;             // name not ready yet — retry next tick
+        _knownResolved = true;
+        foreach (var k in KnownFrequencies)
+            if (model.Contains(k.Match, StringComparison.OrdinalIgnoreCase))
+            {
+                _known = (k.PBase, k.PTurbo, k.EBase, k.ETurbo);
+                break;
+            }
+    }
 
     // ── processor model name(s) via WMI — fetched once in the background (r6d) ──
     private string _procNames = "";

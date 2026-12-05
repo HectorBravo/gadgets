@@ -20,8 +20,9 @@ public class NetSettings : BaseSettings
     /// <summary>Show the per-interface graphs (in-gadget clickable toggle, r12d; default on).</summary>
     public bool ShowInterfaceGraphs { get; set; } = true;
 
-    /// <summary>Temporarily hide an interface whose peak up/down stayed under 2 KB/s over the last
-    /// 2 minutes; it returns automatically as soon as any reading exceeds it (r14 net-a; default on).</summary>
+    /// <summary>Hide interfaces without activity (r17 net-c, same rule as the drives meter):
+    /// an interface is shown only when its max up/down exceeded 2 KB/s in at least 2 different
+    /// seconds inside the history window; with no history yet it stays hidden (default on).</summary>
     public bool FilterLowTraffic { get; set; } = true;
 
     /// <summary>Unit for both upload and download (#N2).</summary>
