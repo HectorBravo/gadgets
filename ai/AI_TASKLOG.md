@@ -4,7 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
-| 05-12-2026 13:04:08 | [T19: Round 17 — network aggregate excludes virtual/VPN adapters; low-traffic filter redesigned (≥2 s over 2 KB/s inside the history window, network + drives); toggles split into two lines; per-graph own maximum; SPD speed-test prefix; orange ext-IP link; clock title/date/seconds; CPU wider bars + true-clock fix (PDH instance parsing + VBS detection) + Ark 12700K 3.6/4.9](#task-t19-round-17--network-aggregate-excludes-virtualvpn-adapters-low-traffic-filter-redesign-per-graph-maxima-spd-prefix-clock-titledateseconds-cpu-true-clock-fix) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 0/9 | 0m | none |
+| 05-12-2026 13:04:08 | [T19: Round 17 — network aggregate excludes virtual/VPN adapters; low-traffic filter redesigned (≥2 s over 2 KB/s inside the history window, network + drives); toggles split into two lines; per-graph own maximum; SPD speed-test prefix; orange ext-IP link; clock title/date/seconds; CPU wider bars + true-clock fix (PDH instance parsing + VBS detection) + Ark 12700K 3.6/4.9](#task-t19-round-17--network-aggregate-excludes-virtualvpn-adapters-low-traffic-filter-redesign-per-graph-maxima-spd-prefix-clock-titledateseconds-cpu-true-clock-fix) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 9/9 | 8m | none |
 | 05-12-2026 08:00:00 | [T18: Round 16 — CPU per-socket header colours + PDH true clocks + Ark rated base/turbo (12700K) + 3:1 load/clock bars + 0→turbo scale + instant registry name; graphs 10s time-gridlines; orange clickable affordances everywhere](#task-t18-round-16--cpu-per-socket-header-colours--pdh-true-clocks--ark-rated-baseturbo-12700k--31-loadclock-bars--0turbo-scale--instant-registry-name-graphs-10s-time-gridlines-orange-clickable-affordances-everywhere) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/7 | 60m | none |
 | 05-12-2026 07:22:16 | [T17: Round 15 — dual/multi-CPU socket split (RelationProcessorPackage affinity offset 32/40, verified live+synthetic), remove label colons across gadgets, P/E CLK single line, network adapter 2nd-line regression (WMI timeout + refresh de-block + 60s retry)](#task-t17-round-15--dualmulti-cpu-socket-split-relationprocessorpackage-affinity-offset-3240-verified-livesynthetic-remove-label-colons-across-gadgets-pe-clk-single-line-network-adapter-2nd-line-regression-wmi-timeout--refresh-de-block--60s-retry) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 45m | none |
 | 05-12-2026 04:06:14 | [T16: Round 14 — CPU thinner bars + per-core clock bar (base→turbo), per-side P/E base+turbo, P/E clock lines, header order; network low-traffic filter + speed-test text/order/date](#task-t16-round-14--cpu-thinner-bars--per-core-clock-bar-baseturbo-pe-split-baseturboclk-lines-cpu-header-order-network-low-traffic-filter--speed-test-textorderdate) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 30m | none |
@@ -27,29 +27,32 @@
 - **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 05-12-2026 13:04:08
-- **Last Updated**: 05-12-2026 13:04:08
-- **Time Spent**: 0m
+- **Last Updated**: 05-12-2026 13:12:32
+- **Time Spent**: 8m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
-- **Commit(s)**: pending
+- **Commit(s)**: [b696323](https://github.com/HectorBravo/gadgets/commit/b696323) (code), [b5f2487](https://github.com/HectorBravo/gadgets/commit/b5f2487) (plan log)
 - **Blockers**: none
 - **Findings & Notes**:
   - User re-flagged several r16 items because their gadgets were still the 07:21 (r15) build — r16 (per-socket CPU header colours, 0→turbo clock scale, 10 s graph gridlines, orange affordances, instant registry name) stays as-is and must be re-published; they must relaunch from `bin\`.
   - **CPU true-clock root causes (live-probed this box)**: (1) PDH instance names come back as `"0,16"` WITHOUT parentheses here, and the r16 parser skipped every non-`(` name → `_freqPdh` empty → the crude load heuristic always ran (over-reports idle clocks vs CoreTemp). (2) This box runs **VBS/Hyper-V** (`HypervisorPresent=True`): PDH `Processor Frequency` then returns a CONSTANT nominal 3600 MHz for every logical CPU, and `% of Maximum Frequency` shows physically impossible values under load → under VBS no user-mode per-logical frequency source is trustworthy; CPUID leaf 0x16 is masked by the hypervisor and cannot be emitted from managed code; the only direct source is a signed kernel driver reading APERF/MPERF (out of scope). Fix: parse both instance formats, detect the constant/nominal case, and fall back to an improved load-curve heuristic (idle ≈ 800/600 MHz floor → class turbo under load) that matches CoreTemp idle behaviour.
   - **cpu-f**: registry `~MHz` = 3610 uniform across all 20 logicals (P and E alike — registry cannot split classes). Ark table entry for the 12700K corrected to P 3600/4900, E 2700/3600 (r16 had P 3700 — wrong vs Ark). Dual-Xeon rated values need the exact model (user to confirm / run the gadget and read the P Base line).
-  - Network virtual-adadapter classification probed live: WireGuard/Tailscale/NordLynx/OpenVPN/TAP = `NetworkInterfaceType.Tunnel` (53); VMware VMnet + Bluetooth = `Ethernet` type but virtual by name/description; Wi-Fi Direct = `Wireless80211` but virtual. Aggregate must count ONLY physical (Ethernet/Wireless80211 without virtual keywords).
-  - Low-traffic filter redesign (user rule): an interface/drive is SHOWN iff ≥2 different seconds inside the selected history window exceed 2 KB/s max transfer; hidden otherwise; at start (no history) hidden until the rule is met. Replaces the r14 2-min hysteresis.
+  - Network virtual-adadapter classification probed live: WireGuard/Tailscale/NordLynx/OpenVPN/TAP = `NetworkInterfaceType.Tunnel` (53); VMware VMnet + Bluetooth = `Ethernet` type but virtual by name/description; Wi-Fi Direct = `Wireless80211` but virtual. Aggregate counts ONLY physical (Ethernet/Wireless80211 without virtual keywords) — the speed-test double-count is gone.
+  - Low-traffic filter redesign (user rule): an interface/drive is SHOWN iff ≥2 different seconds inside the selected history window exceed 2 KB/s max transfer; hidden otherwise; at start (no history) hidden until the rule is met. Replaces the r14 2-min hysteresis. Same rule in Drives + its own orange toggle line + options checkbox.
+  - Clock date: the SAVED setting carried the pre-r17 `Weekday=None`, so the new default never applied — added a one-time `WeekdayMigrated` upgrade to Before (an explicit later "Hidden" choice sticks).
+  - Verified in renders (`shots17`/`shots17b`): clock title + "Sat, 5 December, 2026" + same-size non-bold seconds; network SPD line, two orange toggle lines, orange ext-IP, per-graph maxima (292,188 vs 2,842 KB/s), aggregate physical-only; drives two toggle lines + per-drive maxima; CPU orange CPU0 header, Ark P 3.60/4.90 E 2.70/3.60, wider bars + right-aligned MHz, 10 s gridlines.
+  - All 5 projects build 0 errors; FD single-file exes published 13:11 and swapped into `bin\` via rename trick (SHA256-match: CpuMeter 650 KB, NetworkMeter 662 KB, DrivesMeter 325 KB, DigitalClock 321 KB); 8 s launch-survive smoke 4/4 (own PIDs only). `*.old.exe` files linger until the user restarts their running gadgets — harmless.
 
 ### Subtasks / Plan
 
-- [ ] 1 — Network Sampler: `Virtual` flag on IfSample + IsVirtual classification (type + name/desc keywords); aggregate rings sum physical-only.
-- [ ] 2 — Network Sampler/MainWindow: window-based `MeetsTrafficThreshold` (≥2 s > 2 KB/s in the history window); toggles split into two lines.
-- [ ] 3 — Network MainWindow: per-graph own maximum (drop shared FixedMax); `SPD ` prefix on the speed-test rates line; ext-IP link orange.
-- [ ] 4 — Drives: `FilterLowTraffic` setting + Sampler threshold method + toggle line after the graphs toggle + options checkbox; per-drive graphs keep own maxima.
-- [ ] 5 — DigitalClock: title header line; date `Sun, 5 December, 2026` (short weekday + comma, default Before); seconds same size as HH:MM, non-bold.
-- [ ] 6 — CPU Sampler: fix PDH instance parsing + VBS constant detection + load-curve heuristic; Ark 12700K 3600/4900/2700/3600.
-- [ ] 7 — CPU MainWindow: wider core bars (slimmer idx/mhz/pct columns, MHz right-aligned against %).
-- [ ] 8 — Build all 5 + render-harness verification screenshots.
-- [ ] 9 — Publish FD exes to `bin\` (rename trick) + smoke test + log finalisation + commit/push.
+- [x] 1 — Network Sampler: `Virtual` flag on IfSample + IsVirtual classification (type + name/desc keywords); aggregate rings sum physical-only.
+- [x] 2 — Network Sampler/MainWindow: window-based `MeetsTrafficThreshold` (≥2 s > 2 KB/s in the history window); toggles split into two lines.
+- [x] 3 — Network MainWindow: per-graph own maximum (drop shared FixedMax); `SPD ` prefix on the speed-test rates line; ext-IP link orange.
+- [x] 4 — Drives: `FilterLowTraffic` setting + Sampler threshold method + toggle line after the graphs toggle + options checkbox; per-drive graphs keep own maxima.
+- [x] 5 — DigitalClock: title header line; date `Sun, 5 December, 2026` (short weekday + comma, default Before + one-time migration); seconds same size as HH:MM, non-bold.
+- [x] 6 — CPU Sampler: fix PDH instance parsing + VBS constant detection + load-curve heuristic; Ark 12700K 3600/4900/2700/3600.
+- [x] 7 — CPU MainWindow: wider core bars (slimmer idx/mhz/pct columns, MHz right-aligned against %).
+- [x] 8 — Build all 5 + render-harness verification screenshots.
+- [x] 9 — Publish FD exes to `bin\` (rename trick) + smoke test + log finalisation + commit/push.
 
 ### Full Context Notes for AI Agents
 
