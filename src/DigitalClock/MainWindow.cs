@@ -84,7 +84,7 @@ public class MainWindow : GadgetWindow<ClockSettings>
         syncRow.Children.Add(new TextBlock
         {
             Text = " Sync time",
-            Foreground = Theme.Blue,
+            Foreground = Theme.Orange,             // clickable affordance (r16 global-c)
             FontSize = 12,
             VerticalAlignment = VerticalAlignment.Center,
         });

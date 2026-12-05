@@ -260,14 +260,13 @@ public class MainWindow : GadgetWindow<CpuSettings>
             var rowsHost = new Grid();
             foreach (var c in grp.cores)
             {
-                // columns (r14 cpu-c): idx | load bar (*) | clock bar (*) | MHz (fixed, fits
-                // "9999") | %. Both bars are star-width so they split the SAME fixed space every
-                // row regardless of the MHz digit count, and the fixed MHz column stops the
-                // bars from sliding when a core's clock crosses 1000/100 MHz digit widths.
+                // columns (r16 cpu-b): idx | load bar (3/4 of the bar space) | clock bar
+                // (1/4) | MHz | %. The narrow clock bar plus the fixed MHz column keep the
+                // clock number tight against the usage percentage.
                 var rowGrid = new Grid { Margin = new Thickness(0) };
                 rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
-                rowGrid.ColumnDefinitions.Add(new ColumnDefinition());
-                rowGrid.ColumnDefinitions.Add(new ColumnDefinition());
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
                 rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
 
@@ -311,8 +310,11 @@ public class MainWindow : GadgetWindow<CpuSettings>
             if (i >= s.Procs.Count) continue;
             var p = s.Procs[i];
 
+            // r16 cpu-a: each processor gets its OWN header colour (never white) so
+            // multi-socket gadgets are distinguishable at a glance
+            var headerColor = SocketColor(i);
             sec.Header.Inlines.Clear();
-            sec.Header.Inlines.Add(new Run(p.Name + "  ") { Foreground = Theme.White, FontWeight = FontWeights.Bold });
+            sec.Header.Inlines.Add(new Run(p.Name + "  ") { Foreground = headerColor, FontWeight = FontWeights.Bold });
             // header order (r14 cpu-d): P-cores, then threads, then E-cores
             sec.Header.Inlines.Add(new Run($"{p.PCores} P-cores") { Foreground = Theme.Blue });
             if (p.Threads > 0)
@@ -403,11 +405,10 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
             row.load.Fraction = c.Pct / 100.0;
 
-            // clock bar (r14 cpu-a/c): where the live clock sits between base and turbo for this
-            // class, coloured in STEPS so you can read at a glance whether the core is at base
-            // (dim), boosting (medium) or near max turbo (bright light-blue).
-            double span = c.TurboMhz > c.BaseMhz ? c.TurboMhz - c.BaseMhz : 0;
-            double cfrac = span > 0 ? Math.Clamp((c.ClockMhz - c.BaseMhz) / span, 0, 1) : 0;
+            // clock bar (r16 cpu-d): scale 0 → max turbo, because a core can sit BELOW
+            // its base frequency (deep idle / heavy AVX), which a base→turbo scale
+            // cannot show. Coloured in steps: dim (idle) → medium (base) → bright (turbo).
+            double cfrac = c.TurboMhz > 0 ? Math.Clamp(c.ClockMhz / (double)c.TurboMhz, 0, 1) : 0;
             row.clock.Fraction = cfrac;
             row.clock.Color = cfrac < 0.34 ? Theme.Hex("#2f5a86")
                               : cfrac < 0.67 ? Theme.Hex("#3f92d6")
@@ -420,6 +421,18 @@ public class MainWindow : GadgetWindow<CpuSettings>
     }
 
     private static string Ghz(uint mhz) => mhz > 0 ? $"{mhz / 1000.0:0.00} GHz" : "\u2014";
+
+    /// <summary>r16 cpu-a: one distinct header colour per processor socket (never white).</summary>
+    private static readonly Brush[] SocketPalette =
+    {
+        Theme.FrozenBrush("#e0a030"),   // CPU0 — orange
+        Theme.FrozenBrush("#c586c0"),   // CPU1 — purple
+        Theme.FrozenBrush("#4ec9b0"),   // CPU2 — teal
+        Theme.FrozenBrush("#dcdcaa"),   // CPU3 — pale yellow
+        Theme.FrozenBrush("#ff9e64"),   // CPU4 — peach
+        Theme.FrozenBrush("#82aaff"),   // CPU5 — periwinkle
+    };
+    private static Brush SocketColor(int i) => SocketPalette[i % SocketPalette.Length];
 
     private static void AppendCache(TextBlock tb, string label, int kb)
     {

@@ -57,7 +57,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
 
         // ── show/hide individual per-drive graphs toggle (r12b) — above the first drive ──
         _graphsToggle.FontSize = Theme.Body;
-        _graphsToggle.Foreground = Theme.Blue;
+        _graphsToggle.Foreground = Theme.Orange;      // clickable affordance (r16 global-c)
         _graphsToggle.Cursor = System.Windows.Input.Cursors.Hand;
         _graphsToggle.Margin = new Thickness(0, 3, 0, 1);
         _graphsToggle.Tag = "clickable";

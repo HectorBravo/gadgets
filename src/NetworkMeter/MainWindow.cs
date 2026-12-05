@@ -111,7 +111,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         var refreshBtn = new TextBlock
         {
             Text = "\u27F3",                       // ⟳
-            Foreground = Theme.Blue,
+            Foreground = Theme.Orange,             // clickable affordance (r16 global-c)
             FontSize = Theme.Body,
             Cursor = Cursors.Hand,
             Margin = new Thickness(0, 2, 6, 0),
@@ -151,7 +151,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         var runLink = new TextBlock
         {
             Text = "Run test",
-            Foreground = SpeedTest.IsAvailable ? Theme.Blue : Theme.Muted,   // greyed when the CLI is absent
+            Foreground = SpeedTest.IsAvailable ? Theme.Orange : Theme.Muted,   // greyed when the CLI is absent (r16 global-c)
             FontSize = Theme.Body,
             Cursor = Cursors.Hand,
             ToolTip = SpeedTest.IsAvailable ? "Run speedtest.exe and show the results here" : "speedtest.exe not found (PATH or gadget folder)",
@@ -170,7 +170,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         var webLink = new TextBlock
         {
             Text = "Web test",                       // renamed from "Test Externally" (r14 net-c) — fits one line
-            Foreground = Theme.Blue,
+            Foreground = Theme.Orange,               // clickable affordance (r16 global-c)
             FontSize = Theme.Body,
             Cursor = Cursors.Hand,
             ToolTip = "Open speedtest.net in the default browser",
@@ -250,7 +250,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         var toggleRow = new Grid { Margin = new Thickness(0, 3, 0, 1) };
         toggleRow.ColumnDefinitions.Add(new ColumnDefinition());
         toggleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        void StyleToggle(TextBlock t) { t.FontSize = Theme.Body; t.Foreground = Theme.Blue; t.Cursor = Cursors.Hand; t.Tag = "clickable"; }
+        void StyleToggle(TextBlock t) { t.FontSize = Theme.Body; t.Foreground = Theme.Orange; t.Cursor = Cursors.Hand; t.Tag = "clickable"; }   // r16 global-c
         StyleToggle(_graphsToggle);
         StyleToggle(_filterToggle);
         _graphsToggle.HorizontalAlignment = HorizontalAlignment.Left;
