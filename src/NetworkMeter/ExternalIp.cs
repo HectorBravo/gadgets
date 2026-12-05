@@ -34,28 +34,11 @@ public sealed class ExternalIp
         get { lock (_lock) return _country is null ? "…" : _country == "n/a" ? "—" : _country; }
     }
 
-    /// <summary>Country name + flag emoji (r21): "Spain 🇪🇸" — the flag is built from the
-    /// ISO 3166-1 alpha-2 code via regional-indicator symbols; plain name when no code yet.</summary>
-    public string CountryWithFlag
+    /// <summary>ISO 3166-1 alpha-2 country code (r22: drives the embedded flag image on
+    /// the country line + the Google Maps link). Null until a fetch with a code succeeds.</summary>
+    public string? CountryCode
     {
-        get
-        {
-            lock (_lock)
-            {
-                if (_country is null || _country == "n/a") return Country;
-                string code = _countryCode ?? "";
-                return code.Length == 2 ? _country + " " + FlagEmoji(code) : _country;
-            }
-        }
-    }
-
-    /// <summary>ISO 3166-1 alpha-2 → flag emoji (regional indicator symbols U+1F1E6..U+1F1FF).</summary>
-    private static string FlagEmoji(string cc)
-    {
-        if (cc.Length != 2) return "";
-        char a = char.ToUpperInvariant(cc[0]), b = char.ToUpperInvariant(cc[1]);
-        if (a < 'A' || a > 'Z' || b < 'A' || b > 'Z') return "";
-        return char.ConvertFromUtf32(0x1F1E6 + (a - 'A')) + char.ConvertFromUtf32(0x1F1E6 + (b - 'A'));
+        get { lock (_lock) return _countryCode; }
     }
 
     public bool Fetching { get { lock (_lock) return _fetching; } }

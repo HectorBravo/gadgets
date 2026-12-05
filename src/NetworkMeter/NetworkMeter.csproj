@@ -16,5 +16,12 @@
     <ProjectReference Include="..\GadgetCore\GadgetCore.csproj" />
   </ItemGroup>
 
+  <!-- r22 net-a: embedded country flag images (flagcdn.com w40 PNGs, ~54 KB total).
+       EmbeddedResource (NOT Resource) so each PNG keeps a readable manifest-resource
+       name — WPF Resource items are packed into .g.resources and cannot be enumerated. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Flags\**\*.png" />
+  </ItemGroup>
+
 </Project>
 
