@@ -27,7 +27,7 @@
 - **Last Updated**: 05-12-2026 04:36:30
 - **Time Spent**: 30m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
-- **Commit(s)**: pending
+- **Commit(s)**: [4df2ed4](https://github.com/HectorBravo/gadgets/commit/4df2ed4)
 - **Blockers**: none
 - **Findings & Notes**:
   - CPU (a): core rows now `[idx][load bar 3/4 width][new clock bar base→turbo][MHz][%]`; the clock bar's fill maps the live effective clock between that core's class Base and its observed Turbo, coloured by class (P blue / H white / E green).
