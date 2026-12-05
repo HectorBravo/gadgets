@@ -59,6 +59,9 @@ public class MainWindow : GadgetWindow<NetSettings>
     // external IP fetcher (background, cached — never blocks the UI thread)
     private readonly ExternalIp _extIp = new();
 
+    // per-interface link-state memory (r18 net-b): a transition forces an ext-IP re-fetch
+    private readonly Dictionary<string, bool> _prevLink = new();
+
     public MainWindow() : base("NetworkMeter", new ConfigStore<NetSettings>("NetworkMeter"))
     {
         Title = "Network";
@@ -358,6 +361,16 @@ public class MainWindow : GadgetWindow<NetSettings>
     {
         var selected = ResolveSelected();
         var samples = _sampler.Sample(selected);
+
+        // r18 net-b: a link going up/down can change the external IP (a VPN connecting or
+        // dropping re-routes the machine) — force an immediate re-fetch on any transition.
+        foreach (var s in samples)
+        {
+            if (_prevLink.TryGetValue(s.Id, out bool prev) && prev != s.Up) _extIp.RefreshForced();
+            _prevLink[s.Id] = s.Up;
+        }
+        foreach (var k in _prevLink.Keys.Where(k => !samples.Any(s => s.Id == k)).ToList())
+            _prevLink.Remove(k);
 
         // history window (samples = seconds) — needed by the low-traffic filter below
         int cap = Math.Clamp((int)Cfg.Data.HistorySeconds, 30, 600);
