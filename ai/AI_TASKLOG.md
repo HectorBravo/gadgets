@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 06-12-2026 01:45:00 | [T23: Round 21 — Last Change blinks on first stamp; country flag emoji (ip-api countryCode → regional indicators); GadgetPerf driver guidance line + one-time notification window in CpuMeter (install/enable-testsigning/reboot guidance, 30 s re-check); docs updated (root README, CpuMeter README, NetworkMeter README, new driver/README.md); driver files staged in bin\driver\; PowerShell quoting bug in the country fetch fixed](#task-t23-round-21--last-change-blinks-on-first-stamp-country-flag-emoji-ip-api-countrycode--regional-indicators-gadgetperf-driver-guidance-line--one-time-notification-window-in-cpumeter) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/8 | 25m | user reboot to activate driver |
 | 06-12-2026 01:11:00 | [T22: Round 20 — signed APERF/MPERF kernel driver built+signed+installed (test-signing on, reboot pending); GadgetPerfClient in CpuMeter (driver > PDH > heuristic); ext-IP delayed re-fetch (+3/+8/+20 s) for tunnel switches; single-interface aggregate shown when individual graphs hidden (network + drives)](#task-t22-round-20--signed-aperfmperr-kernel-driver-builtsignedinstalled-test-signing-on-reboot-pending-gadgetperfclient-in-cpumeter-driver--pdh--heuristic-ext-ip-delayed-re-fetch-3820-s-for-tunnel-switches-single-interface-aggregate-shown-when-individual) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/8 | 15m | user reboot to activate driver |
 | 06-12-2026 00:25:00 | [T21: Round 19 — ext-IP "Last Change" line + all-adapter link tracking (bestia bug) + 5-min poll; "Last test" label; filter labels un-inverted (net+drives); CPU signed APERF/MPERF driver requested (awaiting toolchain approval)](#task-t21-round-19--ext-ip-last-change-line--all-adapter-link-tracking-bestia-bug--5-min-poll-last-test-label-filter-labels-un-inverted-netdrives-cpu-signed-aperfmperr-driver-requested-awaiting-toolchain-approval) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 12m | resolved by T22 |
 | 05-12-2026 23:55:00 | [T20: Round 18 — ext-IP "No connection" + link-transition forced refresh; drives KB/s↔icon gap; CPU 2/3+1/3 bars, thread clocks removed, honest idle clock model (parked=0%, ~40 MHz floor, sticky nominal detection), stale-clock fixes](#task-t20-round-18--ext-ip-no-connection--link-transition-forced-refresh-drives-kbsicon-gap-cpu-2313-bars-thread-clocks-removed-honest-idle-clock-model) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 8/8 | 10m | none |
@@ -22,6 +23,39 @@
 | 02-12-2026 23:25:51 | [T7: Round 4 — icons in taskbar+exe, wifi icon, fonts, snap edges, graphs, tick-lists](#task-t7-round-4--icons-in-taskbar-exe-wifi-icon-fonts-snap-edges-graphs-tick-lists) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 10m | none |
 
 > ✅ **6 completed task(s)** — [View completed tasks](#completed-tasks)
+---
+## Task T23: Round 21 — Last Change blink on start, country flag emoji, driver guidance + notification, docs
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 06-12-2026 01:45:00
+- **Last Updated**: 06-12-2026 02:05:00
+- **Time Spent**: 25m
+- **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
+- **Commit(s)**: pending
+- **Blockers**: none (driver activation needs the user's next reboot)
+- **Findings & Notes**:
+  - **net-a (Last Change blink)**: the line only flashed on a stamp CHANGE after the first (`_prevLastChange != null` guard) — on gadget start the first stamp arrived silently. Fixed: flash when `_prevLastChange != null || lc != null` (first stamp included), matching the IP/country behaviour.
+  - **net-b (flag emoji)**: `ExternalIp` now also requests `countryCode` from ip-api.com and exposes `CountryWithFlag` ("United Arab Emirates 🇦🇪") — regional-indicator symbols U+1F1E6+ from the alpha-2 code. Render-verified live (UAE flag shown). BUG found+fixed on the way: the nested `\"...\"` in the child PowerShell `-Command` broke the Windows command-line parser (quote terminated the token early → `ExpressionsMustBeFirstInPipeline`); replaced with `Write-Output ($j.country + '|' + $j.countryCode)` (single quotes only).
+  - **cpu-a (driver guidance)**: user reports "no new service visible" — the service IS registered (`sc query GadgetPerf` → KERNEL_DRIVER AUTO_START, STOPPED, exit 577 = signature rejected until the reboot activates test-signing; testsigning=Yes confirmed, last boot 05-12 20:20 predates the install). Added: `DriverStatusChecker.cs` (device probe via CreateFileW, service lookup via registry, `bcdedit /enum` test-signing read, installer lookup next-to-exe→repo, `RunElevated`), a blinking orange guidance line under the model name in CpuMeter (30 s re-check; click runs the elevated fix), and `DriverNotification.cs` — a one-time 20 s auto-dismissing window next to the gadget with INSTALL / ENABLE / Dismiss buttons. Render-verified: line shows "GadgetPerf installed — a REBOOT is required…".
+  - **docs**: root README (driver section + layout), `src/CpuMeter/README.md` (rewritten: clock source priority, guidance line, driver install), `src/NetworkMeter/README.md` (rewritten: flag, Last Change, filter, aggregate rules), NEW `driver/README.md` (interface, manual build, install/uninstall, limitations incl. the testsigning answer). Driver files staged to `bin\driver\` so the published gadget finds the installer next to the exe.
+  - **testsigning question (answered to user)**: YES — with test signing OFF the self-signed driver cannot load, so true APERF/MPERF clocks are lost (gadget silently falls back to PDH/heuristic). Options: keep testsigning on (desktop watermark), or an EV cert + Microsoft attestation signing (paid pipeline).
+  - All 5 build 0 errors; CpuMeter (673 KB) + NetworkMeter (682 KB) published + swapped into `bin\` (SHA-match); 8 s smoke 2/2 (own PIDs).
+
+### Subtasks / Plan
+
+- [x] 1 — Last Change blinks on the first stamp (gadget start).
+- [x] 2 — Country flag emoji (+ countryCode fetch; PS quoting bug fixed).
+- [x] 3 — DriverStatusChecker + guidance line + one-time notification window.
+- [x] 4 — Docs: root README, CpuMeter README, NetworkMeter README, driver/README.md.
+- [x] 5 — Stage driver files in bin\driver\ (installer discoverable next to exe).
+- [x] 6 — Build/publish/swap/smoke (2/2 alive) + render verification.
+- [ ] 7 — User reboot → driver RUNNING → verify true per-core clocks vs CoreTemp.
+
+### Full Context Notes for AI Agents
+
+Round 21. Key files: `src\NetworkMeter\ExternalIp.cs` (CountryWithFlag + FlagEmoji; FetchCountryBlocking returns (name, code) parsed from `name|code`; the child PS command MUST avoid nested double quotes — use Write-Output with single-quoted separators), `src\NetworkMeter\MainWindow.cs` (blink condition `lc != _prevLastChange` + `(_prevLastChange != null || lc != null)`; country line uses CountryWithFlag), `src\CpuMeter\DriverStatusChecker.cs` (Check/TestSigningEnabled/FindInstaller/RunElevated), `src\CpuMeter\DriverNotification.cs` (declare `Window? win`/`DispatcherTimer? timer` BEFORE the button lambdas — C# definite-assignment), `src\CpuMeter\MainWindow.cs` (CheckDriverStatus every 30 s in Refresh; ApplyDriverLine; DriverLineClicked). Driver facts unchanged from T22: IOCTL 0x222080, `\\.\GadgetPerf`, cert thumbprint 8FFB4748722F8A3337A035437D38391FF4F1B2E8. After the user reboots: `sc query GadgetPerf` = RUNNING, gadget guidance line disappears automatically (30 s re-check), per-core MHz should match CoreTemp.
+
 ---
 ## Task T22: Round 20 — signed APERF/MPERF kernel driver + GadgetPerfClient; ext-IP delayed re-fetch; single-interface aggregate rule
 
