@@ -12,7 +12,8 @@ public record IfSample(
     string? Ipv4, bool Private,           // internal address + network scope (r6e)
     string? WifiSsid,                     // connected Wi-Fi SSID (r6d; rate = SpeedBps)
     string? WifiBand,                     // "2.4GHz"/"5GHz"/"6GHz" (r8-d)
-    int WifiChannel);                     // channel number 0 = n/a (r10b)
+    int WifiChannel,                      // channel number 0 = n/a (r10b)
+    bool LowTraffic);                     // peak up/down under 2 KB/s for the last 2 min (r14 net-a)
 
 /// <summary>
 /// Network sampler: per-interface rx/tx bytes/s (from the OS interface statistics — no
@@ -129,13 +130,27 @@ public sealed class Sampler
                 h.rx.Add(rxRate);
                 h.tx.Add(txRate);
 
+                // low-traffic filter (r14 net-a): peak up OR down over the last ~2 min (120 samples).
+                // Hidden only when the link is UP and stayed under 2 KB/s; a DOWN link stays shown
+                // (so its red "Down" state is visible). Require a few samples first so a freshly
+                // (re)selected adapter isn't hidden before it has any history.
+                const double kLowThreshold = 2048.0;
+                int look = Math.Min(120, h.rx.Count);
+                double peak2min = 0;
+                for (int k = h.rx.Count - look; k < h.rx.Count; k++)
+                {
+                    if (h.rx[k] > peak2min) peak2min = h.rx[k];
+                    if (h.tx[k] > peak2min) peak2min = h.tx[k];
+                }
+                bool low = up && h.rx.Count >= 5 && peak2min < kLowThreshold;
+
                 string? desc = AdapterInfo.Describe(ni.Name, ni.Id);
                 if (desc == null) AdapterInfo.RefreshSoon();   // transient adapter (r10c)
 
                 list.Add(new IfSample(
                     ni.Id, ni.Name, up ? ni.Speed : 0, rxRate, txRate, up,
                     desc, ip, priv,
-                    wifiSsid, wifiBand, wifiCh));
+                    wifiSsid, wifiBand, wifiCh, low));
             }
 
             // drop histories of interfaces no longer selected (bounded memory — #21)

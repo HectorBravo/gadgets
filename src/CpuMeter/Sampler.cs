@@ -7,14 +7,20 @@ namespace HectorBravo.Gadgets.CpuMeter;
 public enum CoreKind { NormalCore, EfficientCore, Thread }
 
 /// <summary>One core row: live % usage, effective clock (MHz), its class, the socket it
-/// belongs to and its 1-based number WITHIN that socket (r12 cpu-b: sections per processor).</summary>
-public record CoreStat(double Pct, uint ClockMhz, CoreKind Kind, int Socket, int Number);
+/// belongs to and its 1-based number WITHIN that socket (r12 cpu-b), plus the base clock and
+/// the class turbo used to draw the per-core clock bar (base→turbo, r14 cpu-a) and which side
+/// of the hybrid pair the logical processor is on (P-side incl. its threads vs E-side).</summary>
+public record CoreStat(double Pct, uint ClockMhz, CoreKind Kind, int Socket, int Number,
+    uint BaseMhz, uint TurboMhz, bool ESide);
 
-/// <summary>Per-processor (socket) summary for the header lines (r5f/r13): counts, live
-/// highest/average effective clock, spec base clock and an observed turbo/boost peak, and
-/// its cache sizes in KB (r12 cpu-a).</summary>
+/// <summary>Per-processor (socket) summary for the header lines (r5f/r13/r14): counts, live
+/// highest/average effective clock, spec base clock and an observed turbo/boost peak, its cache
+/// sizes in KB (r12 cpu-a), and — split by class so P- and E-cores are never mixed (r14 cpu-b/c)
+/// — each side's base, observed turbo, live highest and average effective clock.</summary>
 public record ProcInfo(string Name, int PCores, int ECores, int Threads,
-    uint HighestMhz, uint AvgMhz, uint BaseMhz, uint TurboMhz, int L1Kb, int L2Kb, int L3Kb);
+    uint HighestMhz, uint AvgMhz, uint BaseMhz, uint TurboMhz, int L1Kb, int L2Kb, int L3Kb,
+    int PCount, uint PBaseMhz, uint PTurboMhz, uint PHighestMhz, uint PAvgMhz,
+    int ECount, uint EBaseMhz, uint ETurboMhz, uint EHighestMhz, uint EAvgMhz);
 
 public record Snapshot(
     double TotalPct,
@@ -91,10 +97,23 @@ public sealed class Sampler
 
     // per-socket base clock (MHz) from Win32_Processor.MaxClockSpeed, in socket order (r13 cpu-e)
     private List<uint> _wmiBase = new();
-    // per-socket observed peak effective clock — a boost/turbo proxy (the max this socket reaches)
-    private readonly Dictionary<int, uint> _sockPeak = new();
+    // observed peak effective clock per (socket, side) — a boost/turbo proxy for each class so
+    // P- and E-cores are never mixed into one number (r14 cpu-b/c). Key = socket*2 + (side?1:0).
+    private readonly Dictionary<int, uint> _sidePeak = new();
 
-    public readonly record struct CoreEntry(int Logical, CoreKind Kind);
+    public readonly record struct CoreEntry(int Logical, CoreKind Kind, bool ESide);
+
+    /// <summary>Live per (socket, class-side) aggregate used to build ProcInfo + the per-core
+    /// clock bar: representative base (registry ~MHz), live clock sum/count/max, and the sticky
+    /// observed peak that stands in for that class's max turbo (r14 cpu-a/b/c).</summary>
+    private struct SideAgg
+    {
+        public uint BaseMhz;
+        public double Sum;
+        public int N;
+        public uint LiveMax;
+        public uint Peak;
+    }
 
     /// <summary>Display order of cores: each P-core then its threads, P groups first, then E groups.</summary>
     public IReadOnlyList<CoreEntry> OrderedCpu => _ordered;
@@ -136,6 +155,26 @@ public sealed class Sampler
         RefreshClocks(now);
         RefreshNamesAsync();
 
+        // Per (socket, side) aggregates — base (registry ~MHz), live highest/average effective
+        // clock, and a sticky observed peak used as that class's turbo. Split by side so P-cores
+        // and E-cores are never blended into one number (r14 cpu-b/c). Key = socket*2 + (side?1:0).
+        var sideAgg = new Dictionary<int, SideAgg>();
+        foreach (var en in _ordered)
+        {
+            int s = _socketMap.TryGetValue(en.Logical, out int v) ? v : 0;
+            int key = s * 2 + (en.ESide ? 1 : 0);
+            var a = sideAgg.TryGetValue(key, out var av) ? av : default;
+            uint b = en.Logical < _baseClock.Length ? _baseClock[en.Logical] : 0;
+            if (b > a.BaseMhz) a.BaseMhz = b;                       // representative base of the side
+            uint clk = en.Logical < _clockNow.Length ? _clockNow[en.Logical] : 0;
+            if (clk > 0) { a.Sum += clk; a.N++; if (clk > a.LiveMax) a.LiveMax = clk; }
+            uint prevPeak = _sidePeak.TryGetValue(key, out uint pv) ? pv : 0;
+            uint peak = Math.Max(prevPeak, clk);                    // sticky — never falls back down
+            _sidePeak[key] = peak;
+            a.Peak = peak;
+            sideAgg[key] = a;
+        }
+
         var cores = new CoreStat[_ordered.Count];
         // group by socket: emit cores socket-by-socket (ascending), preserving the
         // P→its-threads→E order within each socket, numbered 1-based WITHIN the socket (r12 cpu-b)
@@ -151,10 +190,14 @@ public sealed class Sampler
                 int s = _socketMap.TryGetValue(en.Logical, out int v) ? v : 0;
                 if (s != sock) continue;
                 int li = en.Logical;
+                int key = sock * 2 + (en.ESide ? 1 : 0);
+                var a = sideAgg.TryGetValue(key, out var av) ? av : default;
+                uint coreBase = li < _baseClock.Length && _baseClock[li] > 0 ? _baseClock[li] : a.BaseMhz;
+                uint turbo = Math.Max(a.Peak, coreBase);
                 cores[outIdx++] = new CoreStat(
                     li < pcts.Length ? pcts[li] : 0,
                     li < _clockNow.Length ? _clockNow[li] : 0,
-                    en.Kind, sock, ++num);
+                    en.Kind, sock, ++num, coreBase, turbo, en.ESide);
             }
         }
 
@@ -169,62 +212,75 @@ public sealed class Sampler
         if (_clockMhz == 0) _clockMhz = ReadBaseClockMhz();
 
         RefreshMemSpeedAsync();
-        var procs = BuildProcInfo();
 
         return new Snapshot(
             totalPct, _clockMhz,
             m.ullTotalPhys - m.ullAvailPhys, m.ullAvailPhys, m.ullTotalPhys,
             swapUsed, swapTotal > swapUsed ? swapTotal - swapUsed : 0, swapTotal,
             m.ullTotalPageFile - m.ullAvailPageFile, m.ullTotalPageFile,
-            _memMhz, procs,
+            _memMhz, BuildProcInfo(sideAgg),
             cores);
     }
 
     /// <summary>
-    /// Per-processor summary (r5f/r6b): logical processors are attributed to their socket
-    /// via the NUMA-node relation (one node per socket on the usual BIOS settings, which
-    /// is exactly what separates a dual Xeon — processor GROUPS do not). Counts P/E/
-    /// threads and averages the effective clock per socket.
+    /// Per-processor summary (r5f/r6b/r14): logical processors are attributed to their socket,
+    /// counts P/E/threads, and — crucially — the clock base/turbo/highest/average are split by
+    /// class (P-side including its threads vs E-side including its threads) so a hybrid chip
+    /// never reports a single blended turbo (the r14 cpu-b complaint: P-core turbo was wrong
+    /// because P and E peaks were mixed). Turbo = that side's sticky observed peak, clamped to
+    /// its base (no per-core max-turbo is readable without a kernel driver).
     /// </summary>
-    private List<ProcInfo> BuildProcInfo()
+    private List<ProcInfo> BuildProcInfo(Dictionary<int, SideAgg> sideAgg)
     {
-        var bySocket = new SortedDictionary<int, (int p, int e, int t, ulong mhzSum, int mhzN, uint mhzMax)>();
+        var counts = new SortedDictionary<int, (int p, int e, int t, int pc, int ec)>();
         foreach (var en in _ordered)
         {
             int s = _socketMap.TryGetValue(en.Logical, out int v) ? v : 0;
-            var cur = bySocket.TryGetValue(s, out var sv) ? sv : (p: 0, e: 0, t: 0, mhzSum: 0UL, mhzN: 0, mhzMax: 0u);
+            var c = counts.TryGetValue(s, out var cv) ? cv : (p: 0, e: 0, t: 0, pc: 0, ec: 0);
             switch (en.Kind)
             {
-                case CoreKind.NormalCore: cur.p++; break;
-                case CoreKind.EfficientCore: cur.e++; break;
-                default: cur.t++; break;
+                case CoreKind.NormalCore: c.p++; break;
+                case CoreKind.EfficientCore: c.e++; break;
+                default: c.t++; break;
             }
-            uint clk = en.Logical < _clockNow.Length ? _clockNow[en.Logical] : 0;
-            if (clk > 0) { cur.mhzSum += clk; cur.mhzN++; if (clk > cur.mhzMax) cur.mhzMax = clk; }
-            bySocket[s] = cur;
+            if (en.ESide) c.ec++; else c.pc++;
+            counts[s] = c;
         }
 
-        var list = new List<ProcInfo>(bySocket.Count);
+        var list = new List<ProcInfo>(counts.Count);
         int idx = 0;
-        foreach (var (s, v) in bySocket)
+        foreach (var (s, cnt) in counts)
         {
-            uint avg = v.mhzN > 0 ? (uint)Math.Round((double)v.mhzSum / v.mhzN) : 0;
-            uint peak = v.mhzMax;
-            uint baseMhz = idx < _wmiBase.Count && _wmiBase[idx] > 0 ? _wmiBase[idx] : 0;
-            // turbo = the highest effective clock this socket has reached (sticky), clamped to at
-            // least its spec base. The live per-core estimate is low at idle, so without the clamp
-            // "Turbo" could read below "Base". Windows exposes no per-core turbo without a kernel
-            // driver, so this is the best available estimate (r13 cpu-e).
-            uint observed = _sockPeak.TryGetValue(s, out uint prev) ? Math.Max(prev, peak) : peak;
-            _sockPeak[s] = observed;
-            uint turbo = baseMhz > 0 ? Math.Max(observed, baseMhz) : observed;
-            if (baseMhz == 0) baseMhz = peak;
-            var c = _cacheBySocket.TryGetValue(s, out var cv) ? cv : (l1: 0, l2: 0, l3: 0);
-            list.Add(new ProcInfo($"CPU{idx}", v.p, v.e, v.t, peak, avg, baseMhz, turbo, c.l1, c.l2, c.l3));
+            var P = sideAgg.TryGetValue(s * 2, out var pv) ? pv : default;        // P-side aggregate
+            var E = sideAgg.TryGetValue(s * 2 + 1, out var ev) ? ev : default;    // E-side aggregate
+
+            uint wmiBase = idx < _wmiBase.Count && _wmiBase[idx] > 0 ? _wmiBase[idx] : 0;
+            // P base: the registry per-logical value is the true hybrid P base; fall back to the
+            // WMI socket base. E base comes only from the registry (WMI reports the P base).
+            uint pBase = P.BaseMhz > 0 ? P.BaseMhz : wmiBase;
+            uint eBase = E.BaseMhz;
+            uint pTurbo = Math.Max(P.Peak, pBase);
+            uint eTurbo = Math.Max(E.Peak, eBase);
+            uint pAvg = P.N > 0 ? (uint)Math.Round(P.Sum / P.N) : 0;
+            uint eAvg = E.N > 0 ? (uint)Math.Round(E.Sum / E.N) : 0;
+
+            // overall-per-socket legacy fields (highest/avg across both classes)
+            uint hiMhz = Math.Max(P.LiveMax, E.LiveMax);
+            double sumAll = P.Sum + E.Sum; int nAll = P.N + E.N;
+            uint avgAll = nAll > 0 ? (uint)Math.Round(sumAll / nAll) : 0;
+            uint overallBase = pBase > 0 ? pBase : eBase;
+            uint overallTurbo = Math.Max(Math.Max(P.Peak, E.Peak), overallBase);
+
+            var cache = _cacheBySocket.TryGetValue(s, out var cc) ? cc : (l1: 0, l2: 0, l3: 0);
+            list.Add(new ProcInfo($"CPU{idx}", cnt.p, cnt.e, cnt.t, hiMhz, avgAll, overallBase, overallTurbo,
+                cache.l1, cache.l2, cache.l3,
+                cnt.pc, pBase, pTurbo, P.LiveMax, pAvg,
+                cnt.ec, eBase, eTurbo, E.LiveMax, eAvg));
             idx++;
         }
         if (list.Count == 0)
-            list.Add(new ProcInfo("CPU0", _nCpu, 0, 0, _clockMhz, _clockMhz, _clockMhz, _clockMhz, 0, 0, 0));
+            list.Add(new ProcInfo("CPU0", _nCpu, 0, 0, _clockMhz, _clockMhz, _clockMhz, _clockMhz, 0, 0, 0,
+                _nCpu, _clockMhz, _clockMhz, _clockMhz, _clockMhz, 0, 0, 0, 0, 0));
         return list;
     }
 
@@ -522,13 +578,13 @@ public sealed class Sampler
         _ordered = new List<CoreEntry>(_nCpu);
         foreach (var g in pGroups)
             for (int p = 0; p < g.cpus.Count; p++)
-                _ordered.Add(new CoreEntry(g.cpus[p], p == 0 ? CoreKind.NormalCore : CoreKind.Thread));
+                _ordered.Add(new CoreEntry(g.cpus[p], p == 0 ? CoreKind.NormalCore : CoreKind.Thread, false));
         foreach (var g in eGroups)
             for (int p = 0; p < g.cpus.Count; p++)
-                _ordered.Add(new CoreEntry(g.cpus[p], p == 0 ? CoreKind.EfficientCore : CoreKind.Thread));
+                _ordered.Add(new CoreEntry(g.cpus[p], p == 0 ? CoreKind.EfficientCore : CoreKind.Thread, true));
 
         if (_ordered.Count == 0)   // no topology info at all: plain sequential
-            for (int i = 0; i < _nCpu; i++) _ordered.Add(new CoreEntry(i, CoreKind.NormalCore));
+            for (int i = 0; i < _nCpu; i++) _ordered.Add(new CoreEntry(i, CoreKind.NormalCore, false));
 
         foreach (var en in _ordered)
             _kinds[en.Logical] = en.Kind;
