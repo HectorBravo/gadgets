@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 05-12-2026 07:22:16 | [T17: Round 15 — dual/multi-CPU socket split (RelationProcessorPackage affinity offset 32/40, verified live+synthetic), remove label colons across gadgets, P/E CLK single line, network adapter 2nd-line regression (WMI timeout + refresh de-block + 60s retry)](#task-t17-round-15--dualmulti-cpu-socket-split-relationprocessorpackage-affinity-offset-3240-verified-livesynthetic-remove-label-colons-across-gadgets-pe-clk-single-line-network-adapter-2nd-line-regression-wmi-timeout--refresh-de-block--60s-retry) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 45m | none |
 | 05-12-2026 04:06:14 | [T16: Round 14 — CPU thinner bars + per-core clock bar (base→turbo), per-side P/E base+turbo, P/E clock lines, header order; network low-traffic filter + speed-test text/order/date](#task-t16-round-14--cpu-thinner-bars--per-core-clock-bar-baseturbo-pe-split-baseturboclk-lines-cpu-header-order-network-low-traffic-filter--speed-test-textorderdate) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 30m | none |
 | 05-12-2026 02:26:57 | [T15: Round 13 — defaults (opacity 100% / always-on-top true), value+unit spacing; CPU per-socket sections via RelationProcessorPackage (dual/multi-CPU fix) with base+turbo, clock highest/avg, caches line, memory above the core bars; network speed-test icon rows + Test Ext. header + single-interface aggregate off + Wi-Fi auto show/hide; drives single-drive aggregate off; speedtest from exe folder](#task-t15-round-13--defaults-cpu-per-socket-multi-cpu-fix-networkdrives-polish) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 14/14 | 50m | none |
 | 04-12-2026 18:03:28 | [T14: Round 12 — network speed-test (Ookla CLI live) + ext-IP country + per-interface graph toggle; drives rate line right-aligned like network + graph toggle; CPU L1/L2/L3 caches + per-processor sections with memory separated](#task-t14-round-12--network-speed-test-ookla-cli-live--ext-ip-country--per-interface-graph-toggle-drives-rate-line-right-aligned-like-network--graph-toggle-cpu-l1l2l3-caches--per-processor-sections-with-memory-separated) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 1h 0m | none |
@@ -16,6 +17,33 @@
 | 02-12-2026 23:25:51 | [T7: Round 4 — icons in taskbar+exe, wifi icon, fonts, snap edges, graphs, tick-lists](#task-t7-round-4--icons-in-taskbar-exe-wifi-icon-fonts-snap-edges-graphs-tick-lists) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 10m | none |
 
 > ✅ **6 completed task(s)** — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T17: Round 15 — dual/multi-CPU socket split (RelationProcessorPackage affinity offset 32/40, verified live+synthetic), remove label colons across gadgets, P/E CLK single line, network adapter 2nd-line regression (WMI timeout + refresh de-block + 60s retry)
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 05-12-2026 07:22:16
+- **Last Updated**: 05-12-2026 07:22:16
+- **Time Spent**: 45m
+- **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - CPU (b) **root cause + fix**: `BuildSocketMapPackage` read the `GROUP_AFFINITY` mask at entry+8 / group at entry+16 — both are zero in the real `PROCESSOR_RELATIONSHIP` layout, so every logical CPU collapsed to socket 0 → "only CPU0". Byte dump: `@0 Type, @4 EntryLength, @30 ActiveGroupCount, @32 Mask(u64), @40 Group(u16)` (group 0xFFFF ⇒ 0). Corrected `BuildSocketMapPackage` + `BuildSocketMapNuma` to read `@32/@40` and iterate `ActiveGroupCount` groups. **Verified** via standalone `sockval` probe: live box → 1 socket/20 CPUs; synthetic dual single-group → 0-3=socket0, 4-7=socket1; synthetic two-group straddle → OK. Generalises to N sockets.
+  - Cross-gadget (cpu-a "apply everywhere"): removed `: ` from every differently-coloured white-label run across Cpu/Network/Drives MainWindow (regex `new Run("<Label>: "` → `new Run("<Label> "`); zero coloured-label colons remain.
+  - CPU (a): `P CLK`/`E CLK` set to `TextWrapping.NoWrap` (fit one line); labels already non-bold + class-coloured (P blue / E green).
+  - Network (a) adapter 2nd-line **regression**: `git diff 042a745 HEAD` proves the TickList `Label2` render + OptionsWindow description path are UNCHANGED since r11 (user-confirmed working) → NOT a code regression; it is the data path. `MSFT_NetAdapter` WMI hangs >30 s on some boxes; options live-refresh had `if (AdapterInfo.Pending …) return;` suppressing the 2nd line for the whole query, and a failed query froze the cache 5 min. **Fix**: `scope.Options.Timeout=12s`; drop the `Pending` block (keep only `IsBusy`; rebuild idempotent via `Sig()`); on empty back-date `_descAt` by 4 min → retry ~60 s. Registry class-key source evaluated (57 ms, 23 rows) but its `NetCfgInstanceId` GUIDs ≠ BCL `Id` GUIDs → rejected (wrong-mapping risk).
+  - All 5 build 0 errors. Render harness re-captured: CPU single-line P/E CLK + colon-free confirmed. Network options 2nd line not visible in the sandbox capture ONLY because WMI is wedged here (>30 s), not a code issue.
+  - `bin\` refreshed framework-dependent single-file (07:21): CpuMeter 645 KB, DrivesMeter 324 KB, NetworkMeter 661 KB, DigitalClock 320 KB; 9 s launch-survive smoke 4/4 (own PIDs only).
+
+### Subtasks / Plan
+
+- [x] Subtask 1 — Fix dual/multi-socket split (RelationProcessorPackage/Numa affinity offset 32/40) + prove via live+synthetic probe.
+- [x] Subtask 2 — Remove `Label:` colons across Cpu/Network/Drives coloured label/value runs.
+- [x] Subtask 3 — CPU P CLK / E CLK single-line (NoWrap).
+- [x] Subtask 4 — Network adapter 2nd-line regression: WMI 12 s timeout + de-block live-refresh + 60 s retry-on-empty.
 
 ---
 
