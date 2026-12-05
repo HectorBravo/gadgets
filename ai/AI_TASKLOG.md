@@ -32,7 +32,7 @@
 - **Time Spent**: 12m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
 - **Commit(s)**: pending
-- **Blockers**: cpu-a — WDK/VS Build Tools install + test-signing reboot needs user approval
+- **Blockers**: cpu-a — WDK/VS Build Tools install + test-signing reboot needs user approval (question asked 06-12-2026 00:40, timed out unanswered; NOTHING installed)
 - **Findings & Notes**:
   - **net-a**: `ExternalIp.LastChange` stamped on every DIFFERENT valid IPv4 (first fetch included; failed fetch is not a change). New "Last Change dd MMM yyyy HH:mm:ss" line (month title-cased → "06 Dic 2026 00:24:36") under the Country line, blinks on update, hidden with ShowExtIP.
   - **net-b**: speed-test label "Last" → "Last test".
