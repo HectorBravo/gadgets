@@ -15,11 +15,6 @@ snapping to screen edges and other gadgets, and a common right-click menu.
 | **network-meter** | `NetworkMeter.exe` | Per-NIC internal IP, TX/RX rates with auto-scaled dual-line graph, machine-wide external IP | [src/NetworkMeter/README.md](src/NetworkMeter/README.md) |
 | **digital-clock** | `DigitalClock.exe` | Big clock with seconds, date, day-of-year/week/quarter lines, system uptime | [src/DigitalClock/README.md](src/DigitalClock/README.md) |
 
-Optional companion (not a gadget): **GadgetPerf** — a small signed kernel driver
-(`driver/`) that exposes per-logical-processor APERF/MPERF MSR counters so CpuMeter
-can show the TRUE effective clock of every core (the CoreTemp method). See
-[driver/README.md](driver/README.md) and [src/CpuMeter/README.md](src/CpuMeter/README.md).
-
 ## Common right-click menu (every gadget)
 
 - **Always on top** — toggle window topmost
@@ -39,7 +34,6 @@ src/
   DrivesMeter/    -> DrivesMeter.exe
   NetworkMeter/   -> NetworkMeter.exe
   DigitalClock/   -> DigitalClock.exe
-driver/           optional GadgetPerf kernel driver (true per-core clocks for CpuMeter)
 ```
 
 Each gadget keeps its settings in `%APPDATA%\<Gadget>\config.json` (settings only —
@@ -60,22 +54,15 @@ The published apps are **framework-dependent**: the target machine needs the
 **.NET 8 Desktop Runtime** installed. For a no-prerequisite single-file exe, use
 the self-contained mode of the release script (see below).
 
-### GadgetPerf driver (optional, for true per-core clocks)
+### CpuMeter clock readings
 
-CpuMeter shows per-core effective clocks from the **GadgetPerf** kernel driver when
-it is present (`driver/` folder: `GadgetPerf.c` + `Install-GadgetPerf.ps1`). Building
-the driver needs the **VS 2022 Build Tools (C++ workload)** and the **Windows SDK /
-WDK** — these are NOT needed for the gadgets themselves. One elevated command builds,
-self-signs, enables test-signing and registers it:
-
-```powershell
-# elevated PowerShell
-.\driver\Install-GadgetPerf.ps1     # then REBOOT
-```
-
-Without the driver CpuMeter falls back to PDH and a load-curve estimate, and shows an
-orange guidance line (click it to run the installer / enable test signing). Full
-details, manual build steps and uninstall: [driver/README.md](driver/README.md).
+Per-core effective clocks come from **PDH** (`Processor Information\Processor Frequency`)
+when it reports true values, and from a **load-curve estimate** when the box runs with
+VBS/Hyper-V (where PDH only returns the constant nominal frequency). No kernel driver is
+needed or used: an earlier APERF/MPERF driver experiment caused boot-time crashes and was
+deliberately removed on 2026-12-10 - the gadgets require no elevation, no test signing and
+no reboot. The incident and its root cause are documented in [ai/AI_TASKLOG.md](ai/AI_TASKLOG.md)
+(task T25).
 
 ## Releasing
 
