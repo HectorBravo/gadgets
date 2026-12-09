@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 10-12-2026 03:05:00 | [T26: Network meter net-a — hand cursor over the country link (Tag=clickable was set without Cursor=Hand); cursor change verified on the shipped binary via UIA-free pointer probe (GetCursorInfo vs IDC_HAND)](#task-t26-network-meter-net-a--hand-cursor-over-the-country-link) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 25m | none |
 | 06-12-2026 03:29:02 | [T24: Round 22 — real flag IMAGE (embedded flagcdn PNGs via LFS) + orange Google-Maps country link; bestia_full ext-IP fix via default-route fingerprint (route table changes without link transitions); CPU driver popup rework (no auto-notification, "Activate real clock metering" line flashes FOREVER, one-click INSTALL)](#task-t24-round-22--real-flag-image-embedded-flagcdn-pngs-via-lfs--orange-googlemaps-country-link-bestiafull-ext-ip-fix-via-default-route-fingerprint-route-table-changes-without-link-transitions-cpu-driver-popup-rework) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 6/7 | 30m | user reboot to activate driver |
 | 06-12-2026 01:45:00 | [T23: Round 21 — Last Change blinks on first stamp; country flag emoji (ip-api countryCode → regional indicators); GadgetPerf driver guidance line + one-time notification window in CpuMeter (install/enable-testsigning/reboot guidance, 30 s re-check); docs updated (root README, CpuMeter README, NetworkMeter README, new driver/README.md); driver files staged in bin\driver\; PowerShell quoting bug in the country fetch fixed](#task-t23-round-21--last-change-blinks-on-first-stamp-country-flag-emoji-ip-api-countrycode--regional-indicators-gadgetperf-driver-guidance-line--one-time-notification-window-in-cpumeter) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/8 | 25m | user reboot to activate driver |
 | 06-12-2026 01:11:00 | [T22: Round 20 — signed APERF/MPERF kernel driver built+signed+installed (test-signing on, reboot pending); GadgetPerfClient in CpuMeter (driver > PDH > heuristic); ext-IP delayed re-fetch (+3/+8/+20 s) for tunnel switches; single-interface aggregate shown when individual graphs hidden (network + drives)](#task-t22-round-20--signed-aperfmperr-kernel-driver-builtsignedinstalled-test-signing-on-reboot-pending-gadgetperfclient-in-cpumeter-driver--pdh--heuristic-ext-ip-delayed-re-fetch-3820-s-for-tunnel-switches-single-interface-aggregate-shown-when-individual) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/8 | 15m | user reboot to activate driver |
@@ -1270,6 +1271,26 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 
 ---
+## Task T26: Network meter net-a — hand cursor over the country link
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 10-12-2026 03:05:00
+- **Last Updated**: 10-12-2026 03:35:00
+- **Time Spent**: 25m
+- **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
+- **Commit(s)**: [3a8bda7](https://github.com/HectorBravo/gadgets/commit/3a8bda7)
+- **Blockers**: none
+- **Findings & Notes**:
+  - Root cause: `src\NetworkMeter\MainWindow.cs` `_countryLine` set `Tag = "clickable"` (so presses bypassed the drag handler and the click worked) but **never set `Cursor = Cursors.Hand`** — unlike every other affordance (`_extIpLine`, the ⟳ button, both toggles, `StyleToggle`, `GadgetWindow` links), which all set both.
+  - Fix at `MainWindow.cs:176-180`: set `Cursor = Cursors.Hand` on `_countryLine` and on `_countryFlag` (belt-and-braces). `_countryVal` is a **`Run`** (inline) — it has no `Cursor` property; inlines inherit the owning `TextBlock`'s cursor, so it needs no setting (a first edit that set it failed to compile and was removed).
+  - **Verification method worth reusing** (UI Automation returned 0 elements cross-process, so it was not used): launched my own instance, captured its window, located the country row by pixel analysis (row band y≈53-60 in the 238-wide window), then `SetCursorPos` over each target and read the live cursor with `GetCursorInfo`. **`CURSORINFO` field order matters**: `cbSize, flags, hCursor, ptHotSpot` — getting it wrong reads `flags` as the handle (returned 0 for every probe). Handles compared against `LoadCursorW(NULL, 32649)` (IDC_HAND) and `32512` (IDC_ARROW).
+  - Results on the **shipped** `bin\NetworkMeter.exe`: External IP value → HAND; country label → HAND; flag → HAND; country name → HAND; Last Change text (not a link) → ARROW; blank area → ARROW. Pointer position restored afterwards; only my own PID was started/stopped.
+  - Shipped: `dotnet publish … -r win-x64 --self-contained false -p:PublishSingleFile=true` → `bin\NetworkMeter.exe` 734 KB (hash-matched to the publish output). A locked `bin\NetworkMeter.<stamp>.old` (the previous build) remains until the user closes their running Network Meter gadget.
+
+---
+
+
 
 ## Completed Tasks
 
