@@ -48,23 +48,30 @@ public class LineGraph : FrameworkElement
         foreach (var x in s) if (x.Samples.Count > n) n = x.Samples.Count;
         if (n < 2 || ActualWidth < 4) { _tip.IsOpen = false; return; }
 
-        int cap = Capacity > 0 ? Math.Max(Capacity, n) : n;
+        // same window as the scale/plot (r26): only the newest `cap` samples are visible,
+        // so map the pointer into each series' visible slice, not its absolute index.
+        int cap = Capacity > 0 ? Capacity : Math.Max(2, n);
         if (cap < 2) cap = 2;
         double x0 = e.GetPosition(this).X;
-        double offset = ActualWidth * (cap - n) / (cap - 1.0);
-        if (offset < 0) offset = 0;
-        int i = (int)Math.Round((x0 - offset) * (cap - 1) / ActualWidth);
-        if (i < 0) i = 0;
-        if (i >= n) i = n - 1;
 
         var sb = new System.Text.StringBuilder();
         var fmt = LegendFormat;
         foreach (var ser in s)
         {
-            int k = Math.Min(i, ser.Samples.Count - 1);
-            if (k < 0) continue;
+            var pts = ser.Samples;
+            int start = Math.Max(0, pts.Count - cap);   // first visible sample
+            int m = pts.Count - start;                  // visible count
+            if (m < 1) continue;
+
+            double offset = ActualWidth * (cap - m) / (cap - 1.0);
+            if (offset < 0) offset = 0;
+            int j = (int)Math.Round((x0 - offset) * (cap - 1) / ActualWidth);
+            if (j < 0) j = 0;
+            if (j >= m) j = m - 1;
+
             if (sb.Length > 0) sb.AppendLine();
-            string v = fmt != null ? fmt(ser.Samples[k]) : ser.Samples[k].ToString("0.##");
+            double v0 = pts[start + j];
+            string v = fmt != null ? fmt(v0) : v0.ToString("0.##");
             sb.Append(ser.Name).Append(": ").Append(v);
         }
         if (sb.Length == 0) { _tip.IsOpen = false; return; }
@@ -95,25 +102,31 @@ public class LineGraph : FrameworkElement
         dc.DrawRectangle(Theme.GraphBg, Theme.BorderPen, new Rect(0.5, 0.5, w - 1, h - 1));
 
         _hasData = false;
-        double min = double.MaxValue, max = double.MinValue;
+
+        // Horizontal mapping first (capacity samples span the full width, so a young
+        // graph is left-aligned and fills up as history accumulates — #6). Needed
+        // before scaling because the vertical range is computed over the VISIBLE
+        // samples only.
         int n = 0;
+        foreach (var s in _series) if (s.Samples.Count > n) n = s.Samples.Count;
+        int cap = Capacity > 0 ? Capacity : Math.Max(2, n);   // never grow past the window
+        if (cap < 2) cap = 2;
+
+        // Vertical scale (r26 global): each series is clipped to its newest `cap`
+        // samples — exactly the ones that get plotted — so the top-right number can
+        // never report a sample that has scrolled out of the window. The floor is
+        // pinned to 0 because these graphs always start at zero (rates, %), which
+        // also removes the need for a bottom label.
+        double min = 0, max = double.MinValue;
         foreach (var s in _series)
         {
-            if (s.Samples.Count > n) n = s.Samples.Count;
-            foreach (var v in s.Samples)
-            {
-                if (v < min) min = v;
-                if (v > max) max = v;
-            }
+            var pts = s.Samples;
+            int start = Math.Max(0, pts.Count - cap);
+            for (int i = start; i < pts.Count; i++)
+                if (pts[i] > max) max = pts[i];
         }
-        if (min == double.MaxValue) { min = 0; max = 1; }
-        if (FixedMax is double fm)
-        {
-            // a fixed ceiling means a SHARED scale (aggregate ↔ per-interface graphs):
-            // the floor drops to 0 so identical values sit at identical heights everywhere
-            max = Math.Max(fm, max);
-            min = Math.Min(0, min);
-        }
+        if (max == double.MinValue) max = 1;
+        if (FixedMax is double fm) max = Math.Max(fm, max);   // optional shared ceiling
         if (max - min < 1e-9) max = min + 1;
         _minY = min; _maxY = max;
         _hasData = true;
@@ -125,10 +138,6 @@ public class LineGraph : FrameworkElement
             double y = h * g / 4.0;
             dc.DrawLine(gridPen, new Point(1, y), new Point(w - 1, y));
         }
-
-        // time-proportional horizontal mapping: capacity samples span the full width
-        int cap = Capacity > 0 ? Math.Max(Capacity, n) : n;
-        if (cap < 2) cap = 2;
 
         // vertical greyed-blue lines every 10 seconds of plotted time (r16 global-b):
         // 1 sample = 1 second, so slot k sits at w·k/(cap−1) for every 10th second.
@@ -144,11 +153,13 @@ public class LineGraph : FrameworkElement
         foreach (var s in _series)
         {
             var pts = s.Samples;
-            if (pts.Count < 2) continue;
+            int start = Math.Max(0, pts.Count - cap);      // same clip as the scale
+            int m = pts.Count - start;
+            if (m < 2) continue;
 
-            // the newest sample sits at x = w * count/cap (left-aligned while young,
-            // full width once history is complete)
-            double offset = w * (cap - pts.Count) / (double)(cap - 1);
+            // the newest sample sits at x = w (left-aligned while young, full width
+            // once history is complete)
+            double offset = w * (cap - m) / (double)(cap - 1);
             if (offset < 0) offset = 0;
 
             var pen = new Pen(new SolidColorBrush(s.Color), 1.2);
@@ -156,13 +167,13 @@ public class LineGraph : FrameworkElement
             var geo = new StreamGeometry();
             using (var gc = geo.Open())
             {
-                for (int i = 0; i < pts.Count; i++)
+                for (int j = 0; j < m; j++)
                 {
-                    double x = offset + w * i / (cap - 1);
+                    double x = offset + w * j / (cap - 1);
                     if (x > w) x = w;
-                    double y = h - h * ((pts[i] - min) / (max - min));
+                    double y = h - h * ((pts[start + j] - min) / (max - min));
                     var p = new Point(x, Math.Clamp(y, 0, h));
-                    if (i == 0) gc.BeginFigure(p, false, false);
+                    if (j == 0) gc.BeginFigure(p, false, false);
                     else gc.LineTo(p, true, true);
                 }
             }
@@ -170,26 +181,25 @@ public class LineGraph : FrameworkElement
             dc.DrawGeometry(null, pen, geo);
         }
 
-        // min/max legend on the right edge (like the originals' axis labels)
+        // Maximum of the VISIBLE plotted points, top-right inside the graph
+        // (r26 global): white for legibility; the bottom-right min label is gone —
+        // these graphs always start at 0, so the floor is already known.
         var fmt = LegendFormat;
         if (fmt != null && _hasData)
-        {
-            DrawLabel(dc, fmt(max), w - 4, 1, HorizontalAlignment.Right);
-            DrawLabel(dc, fmt(min), w - 4, h - 13, HorizontalAlignment.Right);
-        }
+            DrawLabel(dc, fmt(max), w - 4, 1, HorizontalAlignment.Right, Theme.White);
     }
 
     /// <summary>Optional legend formatter (e.g. v => Fmt.Rate(v)).</summary>
     public Func<double, string>? LegendFormat { get; set; }
 
-    private void DrawLabel(DrawingContext dc, string text, double x, double y, HorizontalAlignment align)
+    private void DrawLabel(DrawingContext dc, string text, double x, double y, HorizontalAlignment align, Brush brush)
     {
         var ft = new FormattedText(
             text,
             System.Globalization.CultureInfo.InvariantCulture,
             FlowDirection.LeftToRight,
             new Typeface(Theme.Mono, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
-            9, Theme.Muted, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            9, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
         double tx = align == HorizontalAlignment.Right ? x - ft.Width : x;
         dc.DrawText(ft, new Point(Math.Max(1, tx), y));
     }
