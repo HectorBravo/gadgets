@@ -173,6 +173,11 @@ public class MainWindow : GadgetWindow<NetSettings>
         _countryLine.FontSize = Theme.Body;
         _countryLine.Margin = new Thickness(0, 0, 0, 1);
         _countryLine.Tag = "clickable";         // presses reach the Hyperlink, not the drag handler
+        _countryLine.Cursor = Cursors.Hand;     // r25 net-a: hand cursor like every other link (was
+                                                // missing here, so hovering gave no affordance)
+        _countryFlag.Cursor = Cursors.Hand;     // the Image child must not fall back to the arrow
+                                                // (_countryVal is a Run - inlines inherit the
+                                                // TextBlock's Cursor, so it needs no own setting)
         _countryLine.Inlines.Add(new Run("Country ") { Foreground = Theme.White });
         _countryLine.Inlines.Add(_countryFlag);
         _countryVal.Foreground = Theme.Orange;  // clickable affordance (r17 global-a convention)
