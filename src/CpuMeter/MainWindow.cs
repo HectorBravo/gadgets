@@ -13,7 +13,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
     private readonly Sampler _sampler = new();
     private readonly DispatcherTimer _timer;
 
-    // history for the mini graph at the bottom (ring buffer — never grows past capacity, #18)
+    // history for the mini graph at the bottom (ring buffer â€” never grows past capacity, #18)
     private readonly Ring _totalHist = new(600);
     private int _histCap = 120;
 
@@ -27,30 +27,16 @@ public class MainWindow : GadgetWindow<CpuSettings>
     private readonly TextBlock _memSpeed = new();            // MEM MHz, belongs to memory (not a CPU) (r12 cpu-b)
     private readonly LineGraph _graph = new();
 
-    // ── GadgetPerf driver guidance (r21, reworked r22) ──
-    // A blinking orange line under the model name, shown ONLY while the true-clock
-    // driver is not live: it tells the user what is missing and, on click, opens the
-    // explanation popup with a single INSTALL button that performs the whole setup
-    // (install driver + enable test signing + register service) in one elevated click.
-    // r22 cpu-c: the line flashes INDEFINITELY until the driver goes live (the old
-    // 5 s blink stopped too soon for the user to notice it). The old one-time
-    // notification window was removed on user request (r22 cpu-b) — the flashing
-    // line is the only affordance. Re-checked every 30 s so a reboot or manual
-    // install clears it without restarting the gadget.
-    private readonly TextBlock _driverLine = new();
-    private DriverStatus _lastDriverStatus = (DriverStatus)(-1);
-    private DateTime _driverCheckAt = DateTime.MinValue;
-
     /// <summary>One processor's visual section: header (name + counts), a clock+cache stats line,
     /// then that processor's core rows (numbered within the socket). Rebuilt only when the topology changes.</summary>
     private sealed class Section
     {
         public TextBlock Header = new();
         public TextBlock BaseTurbo = new();     // per-class base + turbo (r14 cpu-c)
-        public TextBlock PClock = new();        // "P CLK High: … Avg: …" (blue)
-        public TextBlock EClock = new();        // "E CLK High: … Avg: …" (green)
+        public TextBlock PClock = new();        // "P CLK High: â€¦ Avg: â€¦" (blue)
+        public TextBlock EClock = new();        // "E CLK High: â€¦ Avg: â€¦" (green)
         public TextBlock Cache = new();
-        // each core row: index chip, load bar (thinner), clock bar (base→turbo), MHz text, %
+        // each core row: index chip, load bar (thinner), clock bar (baseâ†’turbo), MHz text, %
         public readonly List<(TextBlock idx, UsageBar load, UsageBar clock, TextBlock mhz, TextBlock pct)> Rows = new();
     }
     private readonly List<Section> _sections = new();
@@ -63,7 +49,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
         var root = new StackPanel { Margin = new Thickness(8, 6, 8, 4) };
         ContentHost.Children.Add(root);
 
-        // ── header: [icon] CPU Usage   15% ──
+        // â”€â”€ header: [icon] CPU Usage   15% â”€â”€
         var header = new Grid();
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition());
@@ -91,9 +77,9 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
         root.Children.Add(header);
 
-        // ── processor model line (r6d), then per-processor lines: core/thread counts and
-        //    their effective clock (+ memory speed) ──
-        // the model name is variable-length (dual Xeons are long) → a Viewbox shrinks the
+        // â”€â”€ processor model line (r6d), then per-processor lines: core/thread counts and
+        //    their effective clock (+ memory speed) â”€â”€
+        // the model name is variable-length (dual Xeons are long) â†’ a Viewbox shrinks the
         // text to fit the fixed gadget width on ONE line, never growing past Body size (r7 cpu-a)
         _cpuName.Foreground = Theme.White;
         _cpuName.FontSize = Theme.Body;
@@ -108,20 +94,11 @@ public class MainWindow : GadgetWindow<CpuSettings>
         };
         root.Children.Add(nameBox);
 
-        // ── driver guidance line (r21): hidden while the true-clock driver is live ──
-        _driverLine.FontSize = 11;
-        _driverLine.TextWrapping = TextWrapping.Wrap;
-        _driverLine.Margin = new Thickness(0, 2, 0, 0);
-        _driverLine.Cursor = System.Windows.Input.Cursors.Hand;
-        _driverLine.MouseLeftButtonUp += (_, _) => DriverLineClicked();
-        _driverLine.Visibility = Visibility.Collapsed;
-        root.Children.Add(_driverLine);
-
-        // ── per-processor info blocks (r13): name+counts, base/turbo, clock highest/avg, caches ──
+        // â”€â”€ per-processor info blocks (r13): name+counts, base/turbo, clock highest/avg, caches â”€â”€
         _procHost.Margin = new Thickness(0, 2, 0, 2);
         root.Children.Add(_procHost);
 
-        // ── separate memory section (r13 cpu-b): its own group, sitting just ABOVE the core bars ──
+        // â”€â”€ separate memory section (r13 cpu-b): its own group, sitting just ABOVE the core bars â”€â”€
         var memHdr = new TextBlock { Text = "Memory", Foreground = Theme.White, FontSize = Theme.Body, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 2, 0, 0) };
         _memSection.Children.Add(memHdr);
         _memSpeed.FontSize = Theme.Body;
@@ -131,11 +108,11 @@ public class MainWindow : GadgetWindow<CpuSettings>
         _memSection.Margin = new Thickness(0, 2, 0, 4);
         root.Children.Add(_memSection);
 
-        // ── all core bars, grouped per processor, BELOW memory and ABOVE the graph ──
+        // â”€â”€ all core bars, grouped per processor, BELOW memory and ABOVE the graph â”€â”€
         _barsHost.Margin = new Thickness(0, 2, 0, 2);
         root.Children.Add(_barsHost);
 
-        // ── total history graph ──
+        // â”€â”€ total history graph â”€â”€
         _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
         _graph.Capacity = _histCap;
         _graph.LegendFormat = v => $"{v:0}%";
@@ -160,10 +137,10 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
     public void InvalidateMemRows() => _memBuilt = false;
 
-    /// <summary>Model-name line only (r6d) — per-processor sections handle counts/clock/caches.</summary>
+    /// <summary>Model-name line only (r6d) â€” per-processor sections handle counts/clock/caches.</summary>
     private void UpdateProcLines(Snapshot s)
     {
-        // processor model line (appears once WMI has answered — usually the 1st tick)
+        // processor model line (appears once WMI has answered â€” usually the 1st tick)
         string names = _sampler.ProcessorNames;
         if (names.Length > 0 && _cpuName.Text != names) _cpuName.Text = names;
     }
@@ -171,9 +148,6 @@ public class MainWindow : GadgetWindow<CpuSettings>
     private void Refresh()
     {
         var s = _sampler.Sample();
-
-        // driver guidance (r21): re-check every 30 s; blink + notify on state change
-        CheckDriverStatus(force: false);
 
         // header: total % keeps the green/yellow/red ramp (user clarification)
         _totalPct.Text = $"{s.TotalPct:0}%";
@@ -183,7 +157,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
         // per-processor sections (name/counts/clock/caches + that processor's core rows)
         BuildOrUpdateSections(s);
 
-        // memory section speed line (MEM MHz now lives under Memory, not a CPU — r12 cpu-b)
+        // memory section speed line (MEM MHz now lives under Memory, not a CPU â€” r12 cpu-b)
         _memSpeed.Inlines.Clear();
         if (s.MemMhz > 0)
         {
@@ -196,7 +170,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
         // RAM/swap rows are rebuilt only when their visibility toggles (cheap otherwise)
         RebuildMemRows(s);
 
-        // graph history (ring buffer trimmed to the configured capacity — #18)
+        // graph history (ring buffer trimmed to the configured capacity â€” #18)
         int cap = Math.Clamp((int)Cfg.Data.HistorySeconds, 30, _totalHist.Capacity);
         if (cap != _histCap) { _histCap = cap; _graph.Capacity = cap; }
         _totalHist.Add(s.TotalPct);
@@ -210,7 +184,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
         _graph.SetSeries(new List<Series> { new("total", snap, Theme.Hex("#bfffb2")) });
     }
 
-    /// <summary>Human cache size (KB → "1 MB" when whole MB, else "512 KB").</summary>
+    /// <summary>Human cache size (KB â†’ "1 MB" when whole MB, else "512 KB").</summary>
     private static string CacheKb(int kb)
     {
         if (kb <= 0) return null;
@@ -220,7 +194,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
     }
 
     /// <summary>Structure signature: per-processor counts + cache sizes + core socket/kind
-    /// sequence (NOT clocks — those are live and must not force a rebuild).</summary>
+    /// sequence (NOT clocks â€” those are live and must not force a rebuild).</summary>
     private static string StructureSig(Snapshot s)
     {
         var sb = new System.Text.StringBuilder();
@@ -259,14 +233,14 @@ public class MainWindow : GadgetWindow<CpuSettings>
         {
             var sec = new Section();
 
-            // ── info block: name+counts, per-class base/turbo, P/E clock lines, caches ──
+            // â”€â”€ info block: name+counts, per-class base/turbo, P/E clock lines, caches â”€â”€
             sec.Header.FontSize = Theme.Body;
             sec.BaseTurbo.FontSize = Theme.Body;
             sec.PClock.FontSize = Theme.Body;
             sec.EClock.FontSize = Theme.Body;
             sec.Cache.FontSize = Theme.Body;
             // the clock lines carry their class colour and MUST stay on one line (r14 cpu-a):
-            // colons removed and short numbers → they fit the fixed gadget width, so NoWrap.
+            // colons removed and short numbers â†’ they fit the fixed gadget width, so NoWrap.
             sec.Header.TextWrapping = TextWrapping.Wrap;
             sec.BaseTurbo.TextWrapping = TextWrapping.Wrap;
             sec.PClock.TextWrapping = TextWrapping.NoWrap;
@@ -280,8 +254,8 @@ public class MainWindow : GadgetWindow<CpuSettings>
             info.Children.Add(sec.Cache);
             _procHost.Children.Add(info);
 
-            // ── that processor's core bars (grouped together, kept below the memory block) ──
-            // columns: index chip | load bar (thinner, 3/4) | clock bar (base→turbo) | MHz | %
+            // â”€â”€ that processor's core bars (grouped together, kept below the memory block) â”€â”€
+            // columns: index chip | load bar (thinner, 3/4) | clock bar (baseâ†’turbo) | MHz | %
             var barsPanel = new StackPanel();
             var rowsHost = new Grid();
             foreach (var c in grp.cores)
@@ -299,12 +273,12 @@ public class MainWindow : GadgetWindow<CpuSettings>
                 var idx = new TextBlock { Foreground = Theme.White, FontSize = 11, FontFamily = Theme.Mono, VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetColumn(idx, 0); rowGrid.Children.Add(idx);
 
-                // load bar — 2/3 of the bar space (r18 cpu-c), 3/4 of the r13 7px height
+                // load bar â€” 2/3 of the bar space (r18 cpu-c), 3/4 of the r13 7px height
                 var load = new UsageBar { Height = 5, Margin = new Thickness(2, 2, 2, 2), Color = Theme.CoreColors[globalBar % Theme.CoreColors.Length] };
                 globalBar++;
                 Grid.SetColumn(load, 1); rowGrid.Children.Add(load);
 
-                // clock bar — 1/3 of the bar space (r18 cpu-c)
+                // clock bar â€” 1/3 of the bar space (r18 cpu-c)
                 var clock = new UsageBar { Height = 5, Margin = new Thickness(2, 2, 2, 2), Color = Theme.Hex("#3a6ea5") };
                 Grid.SetColumn(clock, 2); rowGrid.Children.Add(clock);
 
@@ -358,7 +332,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
             // NOTE: Windows reports ONE base clock (registry ~MHz is uniform on hybrid chips, and
             // Win32_Processor has a single MaxClockSpeed), so the E-core base/turbo cannot be read
             // from user mode without a kernel driver. When the E side is indistinguishable from the
-            // P side we show "—" rather than repeat a wrong number (see pending question in the log).
+            // P side we show "â€”" rather than repeat a wrong number (see pending question in the log).
             sec.BaseTurbo.Inlines.Clear();
             sec.BaseTurbo.Inlines.Add(new Run("P Base ") { Foreground = Theme.White });
             sec.BaseTurbo.Inlines.Add(new Run(Ghz(p.PBaseMhz)) { Foreground = Theme.Blue });
@@ -431,10 +405,10 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
             row.load.Fraction = c.Pct / 100.0;
 
-            // Clock bar (r16 cpu-d, restyled r18): scale 0 → max turbo, because a core can
-            // sit BELOW its base frequency (deep idle / heavy AVX), which a base→turbo scale
-            // cannot show. Coloured in steps: dim (idle) → medium (base) → bright (turbo).
-            // SMT threads get NO clock at all (r18 cpu-a): a thread is not a physical core —
+            // Clock bar (r16 cpu-d, restyled r18): scale 0 â†’ max turbo, because a core can
+            // sit BELOW its base frequency (deep idle / heavy AVX), which a baseâ†’turbo scale
+            // cannot show. Coloured in steps: dim (idle) â†’ medium (base) â†’ bright (turbo).
+            // SMT threads get NO clock at all (r18 cpu-a): a thread is not a physical core â€”
             // CoreTemp and the silicon only report the clock once per physical core, and
             // showing the sibling's value on both rows was misleading.
             bool isThread = c.Kind == CoreKind.Thread;
@@ -453,69 +427,15 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
     private static string Ghz(uint mhz) => mhz > 0 ? $"{mhz / 1000.0:0.00} GHz" : "\u2014";
 
-    // ── GadgetPerf driver guidance (r21) ──────────────────────────────────────
-
-    /// <summary>Re-checks the driver state at most every 30 s (or immediately when
-    /// <paramref name="force"/>). On a state change the guidance line is repainted;
-    /// the line itself flashes forever (r22 cpu-c) until the driver is live.</summary>
-    private void CheckDriverStatus(bool force)
-    {
-        if (!force && DateTime.Now - _driverCheckAt < TimeSpan.FromSeconds(30)) return;
-        _driverCheckAt = DateTime.Now;
-
-        DriverStatus st = DriverStatusChecker.Check();
-        if (st != _lastDriverStatus)
-        {
-            _lastDriverStatus = st;
-            ApplyDriverLine(st);
-        }
-    }
-
-    /// <summary>Paints the guidance line for the current state (collapsed when Ok —
-    /// then the flashing stops and the real clocks are live).</summary>
-    private void ApplyDriverLine(DriverStatus st)
-    {
-        if (st == DriverStatus.Ok)
-        {
-            Blinker.StopFlashing(_driverLine);
-            _driverLine.Visibility = Visibility.Collapsed;
-            return;
-        }
-        _driverLine.Inlines.Clear();
-        string text = st switch
-        {
-            DriverStatus.NotInstalled =>
-                "Activate real clock metering — click for details (one-click install)",
-            _ => DriverStatusChecker.TestSigningEnabled()
-                ? "Activate real clock metering — installed, a REBOOT is required (click for details)"
-                : "Activate real clock metering — click for details (one-click enable)",
-        };
-        _driverLine.Inlines.Add(new Run(text) { Foreground = Theme.Orange });
-        _driverLine.Visibility = Visibility.Visible;
-        Blinker.FlashForever(_driverLine);          // r22 cpu-c: flashes until the driver goes live
-    }
-
-    /// <summary>Click on the guidance line (r22 cpu-d): open the explanation popup with
-    /// a single button that does the WHOLE setup in one elevated click (the installer
-    /// script builds + signs + trusts the cert, enables test signing AND registers the
-    /// service), or — once test signing is on — offers the reboot directly.</summary>
-    private void DriverLineClicked()
-    {
-        DriverStatus st = DriverStatusChecker.Check();
-        if (st == DriverStatus.Ok) return;
-        bool testsigning = DriverStatusChecker.TestSigningEnabled();
-        DriverNotification.Show(this, st, testsigning, DriverStatusChecker.FindInstaller());
-    }
-
     /// <summary>r16 cpu-a: one distinct header colour per processor socket (never white).</summary>
     private static readonly Brush[] SocketPalette =
     {
-        Theme.FrozenBrush("#e0a030"),   // CPU0 — orange
-        Theme.FrozenBrush("#c586c0"),   // CPU1 — purple
-        Theme.FrozenBrush("#4ec9b0"),   // CPU2 — teal
-        Theme.FrozenBrush("#dcdcaa"),   // CPU3 — pale yellow
-        Theme.FrozenBrush("#ff9e64"),   // CPU4 — peach
-        Theme.FrozenBrush("#82aaff"),   // CPU5 — periwinkle
+        Theme.FrozenBrush("#e0a030"),   // CPU0 â€” orange
+        Theme.FrozenBrush("#c586c0"),   // CPU1 â€” purple
+        Theme.FrozenBrush("#4ec9b0"),   // CPU2 â€” teal
+        Theme.FrozenBrush("#dcdcaa"),   // CPU3 â€” pale yellow
+        Theme.FrozenBrush("#ff9e64"),   // CPU4 â€” peach
+        Theme.FrozenBrush("#82aaff"),   // CPU5 â€” periwinkle
     };
     private static Brush SocketColor(int i) => SocketPalette[i % SocketPalette.Length];
 
