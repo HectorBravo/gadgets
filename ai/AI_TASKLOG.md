@@ -4,7 +4,6 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
-| 10-12-2026 00:30:00 | [T25: BSOD incident 2026-12-10 — driver crash root-caused (malformed security descriptor + start= auto), machine made boot-safe, installers switched to start= demand, driver hardened (documented SD + RtlValidSecurityDescriptor pre-check + CPUID ARAT gate)](#task-t25-bsod-incident-2026-12-10--root-cause-machine-made-safe-driver-hardened) | <span style="background-color:#da3633;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">blocked</span> | <span style="background-color:#da3633;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">hotfix</span> | 5/8 | 45m | user decision on the driver's future |
 | 06-12-2026 03:29:02 | [T24: Round 22 — real flag IMAGE (embedded flagcdn PNGs via LFS) + orange Google-Maps country link; bestia_full ext-IP fix via default-route fingerprint (route table changes without link transitions); CPU driver popup rework (no auto-notification, "Activate real clock metering" line flashes FOREVER, one-click INSTALL)](#task-t24-round-22--real-flag-image-embedded-flagcdn-pngs-via-lfs--orange-googlemaps-country-link-bestiafull-ext-ip-fix-via-default-route-fingerprint-route-table-changes-without-link-transitions-cpu-driver-popup-rework) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 6/7 | 30m | user reboot to activate driver |
 | 06-12-2026 01:45:00 | [T23: Round 21 — Last Change blinks on first stamp; country flag emoji (ip-api countryCode → regional indicators); GadgetPerf driver guidance line + one-time notification window in CpuMeter (install/enable-testsigning/reboot guidance, 30 s re-check); docs updated (root README, CpuMeter README, NetworkMeter README, new driver/README.md); driver files staged in bin\driver\; PowerShell quoting bug in the country fetch fixed](#task-t23-round-21--last-change-blinks-on-first-stamp-country-flag-emoji-ip-api-countrycode--regional-indicators-gadgetperf-driver-guidance-line--one-time-notification-window-in-cpumeter) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/8 | 25m | user reboot to activate driver |
 | 06-12-2026 01:11:00 | [T22: Round 20 — signed APERF/MPERF kernel driver built+signed+installed (test-signing on, reboot pending); GadgetPerfClient in CpuMeter (driver > PDH > heuristic); ext-IP delayed re-fetch (+3/+8/+20 s) for tunnel switches; single-interface aggregate shown when individual graphs hidden (network + drives)](#task-t22-round-20--signed-aperfmperr-kernel-driver-builtsignedinstalled-test-signing-on-reboot-pending-gadgetperfclient-in-cpumeter-driver--pdh--heuristic-ext-ip-delayed-re-fetch-3820-s-for-tunnel-switches-single-interface-aggregate-shown-when-individual) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/8 | 15m | user reboot to activate driver |
@@ -24,18 +23,18 @@
 | 03-12-2026 00:42:48 | [T8: Round 5 — per-monitor snap, hover legend, drag-by-text, instant menu, CPU temps/sockets, network one-liners](#task-t8-round-5--per-monitor-snap-hover-legend-drag-by-text-instant-menu-cpu-tempssockets-network-one-liners) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 15/15 | 20m | none |
 | 02-12-2026 23:25:51 | [T7: Round 4 — icons in taskbar+exe, wifi icon, fonts, snap edges, graphs, tick-lists](#task-t7-round-4--icons-in-taskbar-exe-wifi-icon-fonts-snap-edges-graphs-tick-lists) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 10m | none |
 
-> ✅ **6 completed task(s)** — [View completed tasks](#completed-tasks)
+> ✅ **7 completed task(s)** — [View completed tasks](#completed-tasks)
 ---
 ## Task T25: BSOD incident 2026-12-10 — root cause, machine made safe, driver hardened
 
-- **Status**: <span style="background-color:#da3633;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">blocked</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#da3633;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">hotfix</span>
 - **Created**: 10-12-2026 00:30:00
-- **Last Updated**: 10-12-2026 01:15:00
+- **Last Updated**: 10-12-2026 01:55:00
 - **Time Spent**: 45m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
-- **Commit(s)**: pending
-- **Blockers**: user decision — whether the driver is worth pursuing after this incident
+- **Commit(s)**: [50ee973](https://github.com/HectorBravo/gadgets/commit/50ee973) (log), [e3dd05a](https://github.com/HectorBravo/gadgets/commit/e3dd05a) (hardening), [bf8bf7f](https://github.com/HectorBravo/gadgets/commit/bf8bf7f) (driver route removed)
+- **Blockers**: none
 - **Findings & Notes**:
   - **CRASH #1 (00:13, `121026-9437-01`) = MY DRIVER.** Bucket `AV_W_(null)_GadgetPerf!unknown_function`; trap shows `nt!IoCreateDeviceSecure+0x44: mov [r13],r10` writing through a wild pointer, called from `GadgetPerf+0x13ac`. Root cause: hand-rolled self-relative security descriptor used field order Owner/Group/**Sacl**/Dacl/Control instead of the documented `Revision, Sbz1, Control, Owner, Group, Dacl, Sacl` → kernel read `Sacl = 0x8000` (past the 68-byte buffer) and dereferenced garbage. It fired at BOOT because I registered the service with **`start= auto`** — the aggravating decision, worse than the bug itself.
   - **CRASH #2 (00:31, `121026-17296-01`) and #3 (01:03, `121026-17078-01`) = NVIDIA GPU**: bucket `0x116_IMAGE_nvlddmkm.sys` (VIDEO_TDR_FAILURE, TDR recovery failed). **GadgetPerf was NOT loaded in the 01:03 session** — proved with `lm m Gadget` → empty module list inside that dump.
@@ -44,7 +43,7 @@
   - **Machine safety (verified live)**: service start type = **4 DISABLED**; binary renamed `GadgetPerf.sys.UNSAFE-DO-NOT-LOAD-20261210` (no boot path can load it); `driverquery` shows nothing Gadget-named loaded; test signing still ON (the watermark — removable with `bcdedit /set testsigning off`).
   - **Repo safety (verified)**: `Install-GadgetPerf.ps1` `start= auto` → **`start= demand`**, copied into `bin\driver\` (the path the gadget INSTALL button resolves — it still held the auto-start version); both READMEs corrected, incident documented. An earlier attempt at that edit silently no-op'd (I called a non-existent tool name, `edit_files`) — caught only by re-auditing with `Select-String`.
   - **Driver hardening (not loaded)**: SD built only from documented structures in `driver/GadgetPerfSd.h` with compile-time layout asserts (48-byte blob, SidStart at 36); `DriverEntry` pre-validates with `RtlValidSecurityDescriptor` and falls back to plain `IoCreateDevice`; RDMSR 0xE7/0xE8 gated on CPUID leaf 6 ECX bit 0 (ARAT); processor-group-correct affinity; guarded pool alloc.
-  - **NOT done yet**: clean `/analyze` run, ABI audit vs `GadgetPerfClient.cs`, and deciding whether to use `IoCreateDeviceSecure` at all (safer: default SD + elevated gadget, or SDDL validated in user mode).
+  - **RESOLUTION (10-12 01:55, user chose "2 then 3")**: the kernel-driver route was removed from the product entirely. Machine: service deleted, `C:\Program Files\GadgetPerf` deleted, my signing cert removed from `LocalMachine\Root` + `TrustedPublisher` + `My`, `bcdedit /set testsigning off` (watermark gone at next boot). Repo: `driver/` deleted (`git rm`), `src/CpuMeter/GadgetPerfClient.cs`, `DriverStatusChecker.cs`, `DriverNotification.cs` deleted, guidance line + popup removed from `MainWindow.cs` (593→513 lines), driver-clock path removed from `Sampler.cs` (clocks now PDH → load-curve only), unused `Blinker.FlashForever/StopFlashing` deleted, `bin\driver\` staging removed, both READMEs rewritten. All 5 projects build 0 errors; shipped `bin\CpuMeter.exe` 650 KB (sha256 8BF3EB3E…), 8 s launch smoke passed. One locked `bin\CpuMeter.*.old` remains until the user closes the still-running old gadget image.
 
 ### User Confirmations
 
@@ -64,9 +63,9 @@
 - [x] Subtask 3 — Remove the auto-start landmine from both installer copies + both READMEs
 - [x] Subtask 4 — Delete the kernel-facing SetFileSecurity gate and its artefacts
 - [x] Subtask 5 — Rebuild the SD from documented structs + compile-time asserts + `RtlValidSecurityDescriptor` pre-validation + `IoCreateDevice` fallback
-- [ ] Subtask 6 — Re-run user-mode gates (RtlValid + ConvertSecurityDescriptor only) and MSVC `/analyze` clean in our files
-- [ ] Subtask 7 — ABI audit driver vs `src/CpuMeter/GadgetPerfClient.cs` (struct sizes, IOCTL, buffer math, failure paths)
-- [ ] Subtask 8 — User decision; uninstall cleanly if declined
+- [x] Subtask 6 — ~~Re-run user-mode gates + `/analyze`~~ MOOT: the driver was removed instead (user chose option 2)
+- [x] Subtask 7 — ~~ABI audit vs `GadgetPerfClient.cs`~~ MOOT: the client was deleted
+- [x] Subtask 8 — User decision taken (option 2 then 3): driver uninstalled, cert + test signing removed, code/docs purged, GPU TDR investigation delivered
 
 ### Full Context Notes for AI Agents
 
@@ -1276,6 +1275,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 10-12-2026 00:30:00 | [T25: BSOD incident 2026-12-10 - driver crash root-caused (malformed security descriptor + start= auto), machine made boot-safe, kernel-driver route removed from the product](#task-t25-bsod-incident-2026-12-10--root-cause-machine-made-safe-driver-hardened) | <span style="background-color:#da3633;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">hotfix</span> | 8/8 | 1h 20m |
 | 02-12-2026 07:37:18 | [T6: Review round 3 — update-check, P/E/H cores, icons, taskbar, graph/layout fixes](#task-t6-review-round-3--update-check-peh-cores-icons-taskbar-graphlayout-fixes) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 9/10 (S9 = user desktop check) | 40m |
 | 24-11-2026 04:21:45 | [T3: Review round 2 — 21 global + 17 gadget-specific fixes](#task-t3-review-round-2--21-global--17-gadget-specific-fixes) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 14/14 | 6h 5m |
 | 02-12-2026 06:16:01 | [T5: Windows Restart Manager registration for all 4 gadgets (auto-relaunch after reboot)](#task-t5-windows-restart-manager-registration-for-all-4-gadgets-auto-relaunch-after-reboot)  <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>  5/5  18m |
