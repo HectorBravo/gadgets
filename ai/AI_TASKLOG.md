@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 10-12-2026 00:30:00 | [T25: BSOD incident 2026-12-10 — driver crash root-caused (malformed security descriptor + start= auto), machine made boot-safe, installers switched to start= demand, driver hardened (documented SD + RtlValidSecurityDescriptor pre-check + CPUID ARAT gate)](#task-t25-bsod-incident-2026-12-10--root-cause-machine-made-safe-driver-hardened) | <span style="background-color:#da3633;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">blocked</span> | <span style="background-color:#da3633;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">hotfix</span> | 5/8 | 45m | user decision on the driver's future |
 | 06-12-2026 03:29:02 | [T24: Round 22 — real flag IMAGE (embedded flagcdn PNGs via LFS) + orange Google-Maps country link; bestia_full ext-IP fix via default-route fingerprint (route table changes without link transitions); CPU driver popup rework (no auto-notification, "Activate real clock metering" line flashes FOREVER, one-click INSTALL)](#task-t24-round-22--real-flag-image-embedded-flagcdn-pngs-via-lfs--orange-googlemaps-country-link-bestiafull-ext-ip-fix-via-default-route-fingerprint-route-table-changes-without-link-transitions-cpu-driver-popup-rework) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 6/7 | 30m | user reboot to activate driver |
 | 06-12-2026 01:45:00 | [T23: Round 21 — Last Change blinks on first stamp; country flag emoji (ip-api countryCode → regional indicators); GadgetPerf driver guidance line + one-time notification window in CpuMeter (install/enable-testsigning/reboot guidance, 30 s re-check); docs updated (root README, CpuMeter README, NetworkMeter README, new driver/README.md); driver files staged in bin\driver\; PowerShell quoting bug in the country fetch fixed](#task-t23-round-21--last-change-blinks-on-first-stamp-country-flag-emoji-ip-api-countrycode--regional-indicators-gadgetperf-driver-guidance-line--one-time-notification-window-in-cpumeter) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/8 | 25m | user reboot to activate driver |
 | 06-12-2026 01:11:00 | [T22: Round 20 — signed APERF/MPERF kernel driver built+signed+installed (test-signing on, reboot pending); GadgetPerfClient in CpuMeter (driver > PDH > heuristic); ext-IP delayed re-fetch (+3/+8/+20 s) for tunnel switches; single-interface aggregate shown when individual graphs hidden (network + drives)](#task-t22-round-20--signed-aperfmperr-kernel-driver-builtsignedinstalled-test-signing-on-reboot-pending-gadgetperfclient-in-cpumeter-driver--pdh--heuristic-ext-ip-delayed-re-fetch-3820-s-for-tunnel-switches-single-interface-aggregate-shown-when-individual) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/8 | 15m | user reboot to activate driver |
@@ -25,6 +26,72 @@
 
 > ✅ **6 completed task(s)** — [View completed tasks](#completed-tasks)
 ---
+## Task T25: BSOD incident 2026-12-10 — root cause, machine made safe, driver hardened
+
+- **Status**: <span style="background-color:#da3633;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">blocked</span>
+- **Type**: <span style="background-color:#da3633;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">hotfix</span>
+- **Created**: 10-12-2026 00:30:00
+- **Last Updated**: 10-12-2026 01:15:00
+- **Time Spent**: 45m
+- **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
+- **Commit(s)**: pending
+- **Blockers**: user decision — whether the driver is worth pursuing after this incident
+- **Findings & Notes**:
+  - **CRASH #1 (00:13, `121026-9437-01`) = MY DRIVER.** Bucket `AV_W_(null)_GadgetPerf!unknown_function`; trap shows `nt!IoCreateDeviceSecure+0x44: mov [r13],r10` writing through a wild pointer, called from `GadgetPerf+0x13ac`. Root cause: hand-rolled self-relative security descriptor used field order Owner/Group/**Sacl**/Dacl/Control instead of the documented `Revision, Sbz1, Control, Owner, Group, Dacl, Sacl` → kernel read `Sacl = 0x8000` (past the 68-byte buffer) and dereferenced garbage. It fired at BOOT because I registered the service with **`start= auto`** — the aggravating decision, worse than the bug itself.
+  - **CRASH #2 (00:31, `121026-17296-01`) and #3 (01:03, `121026-17078-01`) = NVIDIA GPU**: bucket `0x116_IMAGE_nvlddmkm.sys` (VIDEO_TDR_FAILURE, TDR recovery failed). **GadgetPerf was NOT loaded in the 01:03 session** — proved with `lm m Gadget` → empty module list inside that dump.
+  - **Instability predates the driver entirely**: Kernel-Power 41 on 28-11 (x2), 29-11, 02-12, 05-12; the 05-12 dump (`120526-19765-01`) is also `VIDEO_TDR_FAILURE`. The driver first existed 06-12 01:22.
+  - **My second mistake**: `SdTest.c` Gate 3 handed the descriptor to the kernel via `SetFileSecurityW` (ran 00:56, created `C:\temp\gp_sdtest.tmp`, process died 0xC0000005). Not the cause of crash #3 (proven above), but it contradicted "verify without loading" — **gate deleted, exe and temp file removed.**
+  - **Machine safety (verified live)**: service start type = **4 DISABLED**; binary renamed `GadgetPerf.sys.UNSAFE-DO-NOT-LOAD-20261210` (no boot path can load it); `driverquery` shows nothing Gadget-named loaded; test signing still ON (the watermark — removable with `bcdedit /set testsigning off`).
+  - **Repo safety (verified)**: `Install-GadgetPerf.ps1` `start= auto` → **`start= demand`**, copied into `bin\driver\` (the path the gadget INSTALL button resolves — it still held the auto-start version); both READMEs corrected, incident documented. An earlier attempt at that edit silently no-op'd (I called a non-existent tool name, `edit_files`) — caught only by re-auditing with `Select-String`.
+  - **Driver hardening (not loaded)**: SD built only from documented structures in `driver/GadgetPerfSd.h` with compile-time layout asserts (48-byte blob, SidStart at 36); `DriverEntry` pre-validates with `RtlValidSecurityDescriptor` and falls back to plain `IoCreateDevice`; RDMSR 0xE7/0xE8 gated on CPUID leaf 6 ECX bit 0 (ARAT); processor-group-correct affinity; guarded pool alloc.
+  - **NOT done yet**: clean `/analyze` run, ABI audit vs `GadgetPerfClient.cs`, and deciding whether to use `IoCreateDeviceSecure` at all (safer: default SD + elevated gadget, or SDDL validated in user mode).
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- [ ] (10-12-2026 01:15:00) After two crashes, do you still want the APERF/MPERF driver? (1) keep, but only ever a `start= demand` build that passed every gate, started manually by you; (2) uninstall completely and keep estimated clocks; (3) drop the kernel route for another clock source.
+- [ ] (10-12-2026 01:15:00) The NVIDIA TDRs (0x116 x2 today, plus 05-12) are unrelated to my code but will keep crashing the machine — want me to investigate them (clean driver install, temps, XMP/overclock, TDR delay)?
+
+**Confirmed (user provided):**
+
+- (10-12-2026 00:25:00) "install the system toolchains, I'll reboot later" → installed; the reboot produced the crashes analysed above.
+
+### Subtasks / Plan
+
+- [x] Subtask 1 — Attribute the three 10-12 dumps (`!analyze -v`, buckets, `lm m Gadget`)
+- [x] Subtask 2 — Make the machine boot-safe (service disabled, old .sys renamed)
+- [x] Subtask 3 — Remove the auto-start landmine from both installer copies + both READMEs
+- [x] Subtask 4 — Delete the kernel-facing SetFileSecurity gate and its artefacts
+- [x] Subtask 5 — Rebuild the SD from documented structs + compile-time asserts + `RtlValidSecurityDescriptor` pre-validation + `IoCreateDevice` fallback
+- [ ] Subtask 6 — Re-run user-mode gates (RtlValid + ConvertSecurityDescriptor only) and MSVC `/analyze` clean in our files
+- [ ] Subtask 7 — ABI audit driver vs `src/CpuMeter/GadgetPerfClient.cs` (struct sizes, IOCTL, buffer math, failure paths)
+- [ ] Subtask 8 — User decision; uninstall cleanly if declined
+
+### Full Context Notes for AI Agents
+
+> Self-contained recovery source.
+
+**Machine**: Windows 11 24H2 build 26100, i7-12700K (20 logical), NVIDIA GPU, VBS/Hyper-V on, Secure Boot off, **test signing ON**. Shell elevated. Power plan never-sleep (so idle sleep can't kill a running debugger).
+
+**Evidence** (scratch `%TEMP%\ai_artifacts\20261210_003000_driver-bsod-investigation\`): `kd_dec10.txt` (crash #1 GadgetPerf AV in IoCreateDeviceSecure), `kd_0103.txt` (crash #3 = 0x116 nvlddmkm), `kd_mods2.txt` (proof `lm m Gadget` is empty in crash #3), `kd_120526-19765-01.txt` (05-12 also 0x116), `disasm.txt`, `headers.txt`.
+
+**kd invocation that works** — symbols take 30-40 s, so launch with `Start-Process` + output redirects and poll (a foreground call dies at the 30 s tool timeout); feed commands through `-cf <file>` because inline `-c "!analyze -v; q"` quoting gets mangled:
+`kd -z "C:\Windows\Minidump\<name>.dmp" -y "srv*C:\Temp\sym*https://msdl.microsoft.com/download/symbols" -cf cmds.txt`
+
+**Compiler invocation that works** — write a .bat and run it with `cmd /c`; never inline PowerShell (quote mangling):
+`cl /c /Zl /Gs /Oxs /W4 GadgetPerf.c /I"C:\Program Files (x86)\Windows Kits\10\Include\10.0.26100.0\km" /I"...\km\crt" /I"...\shared" /D_AMD64_=1 /DAMD64 /DWINNT=1 /Fo:out.obj`
+Test exe: `cl /nologo /W4 SdTest.c /link advapi32.lib /OUT:sdtest.exe` (never put the .lib before `/link`).
+
+**Code state**: `driver/GadgetPerf.c` (rewritten), `driver/GadgetPerfSd.h` (new), `driver/SdTest.c` (Gate 3 removed) — driver compiles; the test needs `ConvertSecurityDescriptor` resolved dynamically (absent from the import lib).
+
+**NEVER repeat**: (1) hand-written SD bytes with guessed field order; (2) `start= auto` for anything I ship; (3) passing an unproven structure to a kernel entry point (SetFileSecurity, IoCreateDeviceSecure, ...) as a "safe test" — the kernel is not a harness; (4) assuming an edit applied — always re-audit with `Select-String`, and never call a tool name that is not in my toolset (a silently-ignored `edit_files` call left the auto-start landmine in place for a whole turn).
+
+**If the user declines the driver**: `sc stop GadgetPerf` → `sc delete GadgetPerf` → delete `C:\Program Files\GadgetPerf` → optionally `bcdedit /set testsigning off` → in `src/CpuMeter/` drop `GadgetPerfClient` usage (stay on PDH/heuristic), remove the guidance line + notification, delete the installer and the driver doc sections.
+
+
+
+
 ## Task T24: Round 22 — real flag image + Google Maps link; bestia_full route-fingerprint fix; driver popup rework
 
 - **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
