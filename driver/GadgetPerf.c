@@ -15,16 +15,35 @@
     with the TSC rate calibrated once in user mode (RDTSC + stopwatch),
     so the driver stays dumb and the formula stays tunable.
 
-    MSRs are read by pinning the calling thread to each logical processor
-    in turn (KeSetSystemAffinityThreadEx) — cheap at 1 Hz for ≤ 512 CPUs.
+    ── INCIDENT 2026-12-10 (BSOD 0x50 PAGE_FAULT_IN_NONPAGED_AREA) ──────────
+    Root cause: DriverEntry passed a hand-rolled security descriptor whose
+    header field order was wrong (Owner/Group/Sacl/Dacl/Control instead of
+    Revision/Sbz1/Control/Owner/Group/Dacl/Sacl). The kernel therefore read
+    Sacl = 0x8000 — past the end of the 68-byte buffer — and dereferenced
+    that garbage pointer inside IoCreateDeviceSecure (nt!IoCreateDeviceSecure
+    +0x44) at boot, crashing before anything else ran.
 
-    The device is created with the system default SD; the one-time install
-    script grants Everyone read access on \\.\GadgetPerf via Set-Acl so the
-    non-elevated gadget can open it (the counters are not sensitive).
+    Fixes in this revision:
+      1. The descriptor is composed ONLY from documented structures
+         (GadgetPerfSd.h) — no raw offsets — and is PRE-VALIDATED with
+         RtlValidSecurityDescriptor. If validation ever fails, or if
+         IoCreateDeviceSecure fails, the driver falls back to IoCreateDevice
+         with the default security (gadget degrades to fallback clocks,
+         it can never crash the system).
+      2. The APERF/MPERF RDMSR is CPUID-gated (leaf 6 ECX bit 0 — ARAT).
+         On CPUs without the counters the IOCTL returns STATUS_NOT_SUPPORTED
+         instead of executing RDMSR (which would #GP on unsupported parts).
+      3. Per-CPU pinning uses KeGetProcessorNumberFromIndex +
+         KeSetSystemGroupAffinityThread (group-correct, works on >64-CPU
+         systems) and always reverts the affinity.
+      4. Install runs as start=demand: the driver NEVER loads during boot;
+         activation is one explicit manual "sc start". A reboot is always
+         a clean recovery.
 
 --*/
 
 #include <ntddk.h>
+#include "GadgetPerfSd.h"
 
 #define GADGET_PERF_DEVICE_NAME  L"\\Device\\GadgetPerf"
 #define GADGET_PERF_LINK_NAME    L"\\GLOBAL??\\GadgetPerf"
@@ -32,7 +51,7 @@
 #define IOCTL_GADGET_PERF_CLOCKS CTL_CODE(FILE_DEVICE_UNKNOWN, 0x820, METHOD_BUFFERED, FILE_ANY_ACCESS)
 
 #define GADGET_PERF_MAX_CPUS     512
-#define GADGET_MSR_APERF         0xE8    /* IA32_APERF — actual core cycles   */
+#define GADGET_MSR_APERF         0xE8    /* IA32_APERF — actual core cycles    */
 #define GADGET_MSR_MPERF         0xE7    /* IA32_MPERF — reference (TSC) cycles */
 
 typedef struct _GADGET_PERF_CPU {
@@ -49,14 +68,27 @@ typedef struct _GADGET_PERF_DATA {
 
 DRIVER_UNLOAD GadgetPerfUnload;
 
-/* Read APERF+MPERF of ONE logical processor by pinning to it. */
-static NTSTATUS ReadCpuCounters(ULONG cpu, PULONGLONG aperf, PULONGLONG mperf)
+/* True when this CPU implements APERF/MPERF (CPUID.(EAX=6):ECX bit 0 — ARAT).
+   RDMSR of 0xE7/0xE8 on a part without it would #GP → must never run blind. */
+static BOOLEAN g_gpAratAvailable = FALSE;
+
+/* Read APERF+MPERF of ONE logical processor by pinning to it (group-correct). */
+static NTSTATUS ReadCpuCounters(ULONG index, PULONGLONG aperf, PULONGLONG mperf)
 {
-    KAFFINITY target = (KAFFINITY)(1ULL << cpu);
-    KAFFINITY old = KeSetSystemAffinityThreadEx(target);
+    PROCESSOR_NUMBER pn;
+    KGROUP_AFFINITY  newAffinity, oldAffinity;
+    NTSTATUS status = KeGetProcessorNumberFromIndex(index, &pn);
+    if (!NT_SUCCESS(status)) return status;
+
+    RtlZeroMemory(&newAffinity, sizeof(newAffinity));
+    newAffinity.Group = pn.Group;
+    newAffinity.Mask  = (KAFFINITY)(1ui64 << (pn.Number & 63));
+
+    KeSetSystemGroupAffinityThread(&newAffinity, &oldAffinity);
     *aperf = (ULONGLONG)__readmsr(GADGET_MSR_APERF);
     *mperf = (ULONGLONG)__readmsr(GADGET_MSR_MPERF);
-    KeSetSystemAffinityThreadEx(old);
+    KeRevertToUserGroupAffinityThread(&oldAffinity);
+
     return STATUS_SUCCESS;
 }
 
@@ -93,19 +125,24 @@ static NTSTATUS DispatchIoControl(PDEVICE_OBJECT DeviceObject, PIRP Irp)
     {
         status = STATUS_INVALID_DEVICE_REQUEST;
     }
+    else if (!g_gpAratAvailable)
+    {
+        /* CPU lacks APERF/MPERF — never RDMSR them; gadget falls back to PDH */
+        status = STATUS_NOT_SUPPORTED;
+    }
     else
     {
         ULONG count = KeQueryActiveProcessorCountEx(ALL_PROCESSOR_GROUPS);
         if (count > GADGET_PERF_MAX_CPUS) count = GADGET_PERF_MAX_CPUS;
 
-        ULONG needed = FIELD_OFFSET(GADGET_PERF_DATA, Cpus) + count * sizeof(GADGET_PERF_CPU);
+        ULONG needed = FIELD_OFFSET(GADGET_PERF_DATA, Cpus) + count * (ULONG)sizeof(GADGET_PERF_CPU);
         if (sl->Parameters.DeviceIoControl.OutputBufferLength < needed)
         {
             status = STATUS_BUFFER_TOO_SMALL;
         }
         else
         {
-            PGADGET_PERF_DATA data = (PGADGET_PERF_DATA)ExAllocatePoolWithQuotaTag(
+            PGADGET_PERF_DATA data = (PGADGET_PERF_DATA)ExAllocatePoolUninitialized(
                 NonPagedPool, needed, 'FPGC');
             if (data == NULL)
             {
@@ -133,57 +170,12 @@ static NTSTATUS DispatchIoControl(PDEVICE_OBJECT DeviceObject, PIRP Irp)
     return status;
 }
 
-/* Build a SELF-RELATIVE security descriptor granting GENERIC_READ to Everyone
-   (S-1-1-0) so the non-elevated gadget can open \\.\GadgetPerf. The counters
-   are not sensitive; writes are impossible (no write dispatch).
-   Layout (all offsets from the SD start):
-     [0]  Owner  -> 20   [4] Group -> 32   [8] Sacl -> 0   [12] Dacl -> 44
-     [16] Control = SE_SELF_RELATIVE
-     [20] Owner SID = World (12 bytes)      [32] Group SID = World (12 bytes)
-     [44] ACL rev2, size 26, 1 ace          [50] ACE allowed, GENERIC_READ, World SID
-*/
-static NTSTATUS BuildOpenSd(PSECURITY_DESCRIPTOR* SdOut)
-{
-    static const UCHAR worldSid[12] = {
-        0x01, 0x01,                                       /* rev=1, 1 subauth */
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,               /* world authority  */
-        0x00, 0x00, 0x00, 0x00                            /* subauth 0        */
-    };
-    const ULONG total = 68;
-    PUCHAR sd = (PUCHAR)ExAllocatePoolWithQuotaTag(NonPagedPool, total, 'FPSD');
-    if (sd == NULL) return STATUS_INSUFFICIENT_RESOURCES;
-    RtlZeroMemory(sd, total);
-
-    /* SECURITY_DESCRIPTOR header (self-relative: ULONG offsets) */
-    *(PULONG)(sd + 0)  = 20;          /* Owner  */
-    *(PULONG)(sd + 4)  = 32;          /* Group  */
-    *(PULONG)(sd + 8)  = 0;           /* Sacl   */
-    *(PULONG)(sd + 12) = 44;          /* Dacl   */
-    *(PULONG)(sd + 16) = 0x00008000;  /* SE_SELF_RELATIVE */
-
-    RtlCopyMemory(sd + 20, worldSid, 12);   /* Owner = World */
-    RtlCopyMemory(sd + 32, worldSid, 12);   /* Group = World */
-
-    /* ACL */
-    sd[44] = 0x02;                          /* AclRevision 2 */
-    sd[45] = 0x00;                          /* Sbz1 */
-    *(PUSHORT)(sd + 46) = 26;               /* AclSize = 6 + 20 */
-    *(PUSHORT)(sd + 48) = 1;                /* AceCount */
-
-    /* ACCESS_ALLOWED_ACE: type, flags, mask, sid */
-    sd[50] = 0x00;                          /* ACCESS_ALLOWED_ACE_TYPE */
-    sd[51] = 0x00;                          /* AceFlags */
-    *(PULONG)(sd + 52) = 0x80000000;        /* GENERIC_READ */
-    RtlCopyMemory(sd + 56, worldSid, 12);
-
-    *SdOut = (PSECURITY_DESCRIPTOR)sd;
-    return STATUS_SUCCESS;
-}
-
-/* IoCreateDeviceSecure is EXPORTED by ntoskrnl.exe (ordinal 346) but is
-   missing from the WDK import libraries, so it is resolved dynamically via
-   MmGetSystemRoutineAddress — the standard technique for this situation.
-   Falls back to plain IoCreateDevice (default SD) if resolution fails. */
+/* IoCreateDeviceSecure is EXPORTED by ntoskrnl.exe but missing from the WDK
+   import libraries, so it is resolved dynamically via MmGetSystemRoutineAddress.
+   Unlike the 2026-12-06 revision, the descriptor it receives was composed from
+   documented structures (GadgetPerfSd.h) AND accepted by
+   RtlValidSecurityDescriptor() first; on any failure we fall back to
+   IoCreateDevice with the default security — a degraded but SAFE boot. */
 typedef NTSTATUS (*PFN_IO_CREATE_DEVICE_SECURE)(
     _In_ PDRIVER_OBJECT DriverObject,
     _In_ ULONG DeviceExtensionSize,
@@ -200,27 +192,47 @@ NTSTATUS DriverEntry(_In_ DRIVER_OBJECT* DriverObject, _In_ PUNICODE_STRING Regi
 
     NTSTATUS status;
     PDEVICE_OBJECT dev = NULL;
-    PSECURITY_DESCRIPTOR sd = NULL;
     UNICODE_STRING devName = RTL_CONSTANT_STRING(GADGET_PERF_DEVICE_NAME);
     UNICODE_STRING linkName = RTL_CONSTANT_STRING(GADGET_PERF_LINK_NAME);
 
-    status = BuildOpenSd(&sd);
-    if (!NT_SUCCESS(status)) return status;
+    /* ── CPU feature gate (must precede any RDMSR of 0xE7/0xE8) ── */
+    int info[4];
+    __cpuidex(info, 6, 0);
+    g_gpAratAvailable = (info[2] & 0x1) != 0;
+    if (!g_gpAratAvailable)
+        DbgPrint("GadgetPerf: APERF/MPERF not supported by this CPU — IOCTL disabled\n");
+
+    /* ── security descriptor: documented composition + hard validation ── */
+    GP_SD_BLOB sdBlob;
+    GpBuildWorldReadSd(&sdBlob);
+    PSECURITY_DESCRIPTOR sd = NULL;
+    if (RtlValidSecurityDescriptor((PSECURITY_DESCRIPTOR)&sdBlob))
+        sd = (PSECURITY_DESCRIPTOR)&sdBlob;
+    else
+        DbgPrint("GadgetPerf: RtlValidSecurityDescriptor REJECTED the blob — default SD fallback\n");
 
     UNICODE_STRING fnName = RTL_CONSTANT_STRING(L"IoCreateDeviceSecure");
     PFN_IO_CREATE_DEVICE_SECURE pCreateSecure =
         (PFN_IO_CREATE_DEVICE_SECURE)MmGetSystemRoutineAddress(&fnName);
-    if (pCreateSecure != NULL)
+
+    if (pCreateSecure != NULL && sd != NULL)
     {
         status = pCreateSecure(DriverObject, 0, &devName, FILE_DEVICE_UNKNOWN,
                                FILE_DEVICE_SECURE_OPEN, FALSE, sd, &dev);
+        if (!NT_SUCCESS(status))
+        {
+            /* never let a device-security hiccup take the machine down */
+            DbgPrint("GadgetPerf: IoCreateDeviceSecure failed (%08x) — default SD fallback\n", status);
+            dev = NULL;
+            status = IoCreateDevice(DriverObject, 0, &devName, FILE_DEVICE_UNKNOWN,
+                                    FILE_DEVICE_SECURE_OPEN, FALSE, &dev);
+        }
     }
     else
     {
         status = IoCreateDevice(DriverObject, 0, &devName, FILE_DEVICE_UNKNOWN,
                                 FILE_DEVICE_SECURE_OPEN, FALSE, &dev);
     }
-    ExFreePool(sd);
     if (!NT_SUCCESS(status)) return status;
 
     dev->Flags &= ~DO_DEVICE_INITIALIZING;
@@ -236,7 +248,8 @@ NTSTATUS DriverEntry(_In_ DRIVER_OBJECT* DriverObject, _In_ PUNICODE_STRING Regi
     DriverObject->MajorFunction[IRP_MJ_DEVICE_CONTROL] = DispatchIoControl;
     DriverObject->DriverUnload = GadgetPerfUnload;
 
-    DbgPrint("GadgetPerf: loaded — %u logical processors, device %wS\n",
-             KeQueryActiveProcessorCountEx(ALL_PROCESSOR_GROUPS), GADGET_PERF_LINK_NAME);
+    DbgPrint("GadgetPerf: loaded — %u logical processors, ARAT=%u, device %wS\n",
+             KeQueryActiveProcessorCountEx(ALL_PROCESSOR_GROUPS), g_gpAratAvailable,
+             GADGET_PERF_LINK_NAME);
     return STATUS_SUCCESS;
 }
