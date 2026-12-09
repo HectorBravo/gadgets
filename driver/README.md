@@ -83,8 +83,28 @@ What the script does step by step:
 4. Copies it to `C:\Program Files\GadgetPerf\GadgetPerf.sys`.
 5. `bcdedit /set testsigning on` (requires the reboot to take effect; shows the
    desktop watermark until disabled).
-6. Registers the auto-start kernel service:
-   `sc create GadgetPerf type= kernel start= auto binPath= "C:\Program Files\GadgetPerf\GadgetPerf.sys"`.
+6. Registers the kernel service **on demand** (never auto-start):
+   `sc create GadgetPerf type= kernel start= demand binPath= "C:\Program Files\GadgetPerf\GadgetPerf.sys"`.
+7. Nothing loads yet — activation is explicit and deliberate: `sc start GadgetPerf`.
+
+### Why `demand` and never `auto` — incident 2026-12-10
+
+A build of this driver registered with `start= auto` panicked the machine at
+boot (BSOD 0x50 inside `nt!IoCreateDeviceSecure+0x44`, minidump
+`121026-9437-01`) because of a malformed security descriptor. An auto-start
+driver loads *before* you can react, so any defect in it makes Windows
+unbootable. With `start= demand` the driver runs only when you explicitly
+start it: a reboot is always a clean recovery, and a bad build costs you one
+`sc stop GadgetPerf`.
+
+**Repo rule: never register or re-enable this driver as auto-start, and never
+load a build that has not passed the user-mode gates in `driver/SdTest.c`
+plus MSVC `/analyze`.**
+
+After `sc start GadgetPerf`, `sc query GadgetPerf` shows RUNNING and the device
+is usable; CpuMeter picks it up automatically (no gadget changes needed). It
+does NOT come back after a reboot by itself — by design; start it again, or
+leave the estimated (PDH/heuristic) clocks.
 
 After the reboot, `sc query GadgetPerf` shows RUNNING and `\\.\GadgetPerf` exists;
 CpuMeter picks it up automatically (no gadget changes needed).

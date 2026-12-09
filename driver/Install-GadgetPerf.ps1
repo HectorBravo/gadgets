@@ -95,7 +95,11 @@ New-Item -ItemType Directory -Path $dst -Force | Out-Null
 Copy-Item (Join-Path $BuildDir 'GadgetPerf.sys') (Join-Path $dst 'GadgetPerf.sys') -Force
 
 bcdedit /set testsigning on | Out-Null
-sc.exe create GadgetPerf type= kernel start= auto binPath= "$dst\GadgetPerf.sys" DisplayName= 'Gadget Performance Clocks' | Out-Null
+# start= demand ON PURPOSE (incident 2026-12-10): a kernel driver registered
+# with start= auto loads during boot, so any defect in it bricks the machine
+# before you can react. demand means it NEVER loads unless you run
+# 'sc start GadgetPerf' explicitly — so a reboot is always a clean recovery.
+sc.exe create GadgetPerf type= kernel start= demand binPath= "$dst\GadgetPerf.sys" DisplayName= 'Gadget Performance Clocks' | Out-Null
 sc.exe description GadgetPerf 'Per-logical-CPU APERF/MPERF counters for the CpuMeter gadget (true effective clock).' | Out-Null
 
 Write-Host ''
