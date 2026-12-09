@@ -192,6 +192,13 @@ public class LineGraph : FrameworkElement
     /// <summary>Optional legend formatter (e.g. v => Fmt.Rate(v)).</summary>
     public Func<double, string>? LegendFormat { get; set; }
 
+    /// <summary>
+    /// Font size for the max-value label. Matches the per-core clock text in the
+    /// CPU gadget (CpuMeter\MainWindow.cs, the "mhz" TextBlock = 11) so the number
+    /// is comfortably legible (r28: it was a barely-readable 9).
+    /// </summary>
+    public const double LabelFontSize = 11;
+
     private void DrawLabel(DrawingContext dc, string text, double x, double y, HorizontalAlignment align, Brush brush)
     {
         var ft = new FormattedText(
@@ -199,7 +206,7 @@ public class LineGraph : FrameworkElement
             System.Globalization.CultureInfo.InvariantCulture,
             FlowDirection.LeftToRight,
             new Typeface(Theme.Mono, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
-            9, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            LabelFontSize, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
         double tx = align == HorizontalAlignment.Right ? x - ft.Width : x;
         dc.DrawText(ft, new Point(Math.Max(1, tx), y));
     }
