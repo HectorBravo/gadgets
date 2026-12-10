@@ -969,7 +969,7 @@ None yet.
 - [x] S7 — DrivesMeter: graphs showing data (verify volume IOCTL); layout Used+Free / Total+bar on one line
 - [x] S8 — Build all 4 + screenshot verification (launch new builds, capture PNGs, iterate until matching the spec)
 - [x] S9 — Menus screenshot check (BLOCKED: popups need an interactive desktop; user to verify) (submenus not open at right-click) (user verified menus working, round 31)
-- [ ] S10 — Docs + commit/push + releases (self-contained, all four) + merge to main + delete branch + final log
+- [x] S10 — Docs + commit/push + releases (all four) + merge to main + delete branch + final log (DONE 10-12-2026: merged `feat/ai-round-14` → `main` (`37b5710`), releases stamped `*/20261210_0510` published for all four gadgets (framework-dependent — the `-sc` self-contained tags were NOT used this round), AI branches deleted, this final log commit)
 
 ### Full Context Notes for AI Agents
 
@@ -1194,7 +1194,7 @@ None yet.
 - [x] S7 — `dotnet build` all 4; fix compile errors until clean ✅ all Release OK (0 errors); fixed NetworkMeter ni.Speed long→ulong cast + removed unused _openOptions field
 - [x] S8 — Push to `feat/ai-rust-desktop-gadgets` (upstream already set) ✅ pushed; remote tip = local HEAD `107a4c9`, branch synced with origin
 - [x] S9 — GitHub Releases for the C# builds: added `release-csharp.ps1` (framework-dependent + `-SelfContained` single-file modes); published framework-dependent releases tag `<gadget>/20261123_1220`; later self-contained `_1226-sc` removed per user, plus old Rust-era releases (`_1054`, `_0903`) deleted → only the 4 C# `_1220` releases remain
-- [ ] S10 — Docs + cleanup: deleted all Rust source folders (cpu-meter/, drives-meter/, network-meter/, digital-clock/, gadget-core/) + build_env.bat via `git rm`; rewrote root README to C#/WPF canonical; added per-gadget READMEs under src/; cleaned `.gitignore` of Rust patterns. Commit `5e7e2f3`.
+- [x] S10 — Docs + cleanup: deleted all Rust source folders (cpu-meter/, drives-meter/, network-meter/, digital-clock/, gadget-core/) + build_env.bat via `git rm`; rewrote root README to C#/WPF canonical; added per-gadget READMEs under src/; cleaned `.gitignore` of Rust patterns. Commit `5e7e2f3`. (Migration fully closed 10-12-2026: C# branch merged to `main`, all four C# gadgets released `*/20261210_0510` (framework-dependent).)
 
 ### Full Context Notes for AI Agents
 
