@@ -1,5 +1,8 @@
 # Digital Clock gadget (DigitalClock)
 
+![Digital Clock](../../docs/screenshots/DigitalClock.png)
+
+
 Shows:
 
 - **Big clock** — `HH:MM` with smaller `:SS` (or AM/PM in 12-hour mode)
