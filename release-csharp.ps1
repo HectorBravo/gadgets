@@ -21,10 +21,29 @@ $ErrorActionPreference = 'Stop'
 $Repo = 'HectorBravo/gadgets'
 $Root = $PSScriptRoot
 
-# Optional release notes (markdown) shared by all gadget releases of this stamp.
-$Notes = ''
-if ($NotesFile -and (Test-Path $NotesFile)) { $Notes = Get-Content $NotesFile -Raw }
-if (-not $Notes) { $Notes = "C#/WPF build (stamp $Stamp)." }
+# Optional release notes (markdown) for this stamp's releases.
+# Read as UTF-8 explicitly — PS 5.1's Get-Content defaults to ANSI and would
+# double-encode any emoji in the notes (round 31 release incident).
+$NotesRaw = ''
+if ($NotesFile -and (Test-Path $NotesFile)) { $NotesRaw = [System.IO.File]::ReadAllText($NotesFile, [System.Text.Encoding]::UTF8) }
+
+# Split the shared notes file into top-level (## ) sections so each gadget's
+# release carries ONLY the Common block + that gadget's own section (Rule 6) —
+# not every component's changes pasted into every release.
+function Split-Notes([string]$text) {
+    $map = [ordered]@{}
+    $key = ''; $sb = New-Object System.Text.StringBuilder
+    foreach ($line in ($text -split "\r?\n")) {
+        if ($line -match '^##\s+(.+?)\s*$') {
+            if ($key) { $map[$key] = $sb.ToString().TrimEnd() }
+            $key = $matches[1]; $sb = New-Object System.Text.StringBuilder
+        }
+        if ($key) { [void]$sb.AppendLine($line) }
+    }
+    if ($key) { $map[$key] = $sb.ToString().TrimEnd() }
+    return $map
+}
+$Sections = if ($NotesRaw) { Split-Notes $NotesRaw } else { $null }
 
 # gadget slug -> assembly name
 $Gadgets = [ordered]@{
@@ -70,14 +89,31 @@ foreach ($slug in $Gadgets.Keys) {
     $ErrorActionPreference = $prevEa
     if ($exists) { Write-Host "[skip] $tag already exists" -ForegroundColor Gray; continue }
 
-    if ($SelfContained) {
-        $notes = "C#/WPF build of the $asm gadget (stamp $Stamp). Self-contained single-file: no .NET install required, runs on any 64-bit Windows. Contents: $asm.exe.`n`n" + $Notes
+    # Rule 6 body = intro + Common section + THIS gadget's own section only.
+    # NOTE: Split-Notes stores each section's value WITH its own "## " heading,
+    # so the sections are concatenated as-is (do NOT re-prefix the heading).
+    $ownSection  = if ($Sections -and $Sections.Contains("$asm changes")) { $Sections["$asm changes"] } else { '' }
+    $commonSec   = if ($Sections) { ($Sections.Keys | Where-Object { $_ -like 'Common*' } | Select-Object -First 1) } else { $null }
+    $commonBlock = if ($commonSec) { $Sections[$commonSec] } else { '' }
+    $buildIntro = if ($SelfContained) {
+        "C#/WPF build of the $asm gadget (stamp $Stamp). Self-contained single-file: no .NET install required, runs on any 64-bit Windows. Contents: $asm.exe."
     } else {
-        $notes = "C#/WPF build of the $asm gadget (stamp $Stamp). Framework-dependent: install the .NET 8 Desktop Runtime to run. Contents: $asm.exe + GadgetCore.dll + runtime manifests.`n`n" + $Notes
+        "C#/WPF build of the $asm gadget (stamp $Stamp). Framework-dependent: install the .NET 8 Desktop Runtime to run. Contents: $asm.exe + GadgetCore.dll + runtime manifests."
     }
+    $tail = @($buildIntro, $commonBlock, $ownSection) | Where-Object { $_ } 
+    $notes = ($tail -join "`r`n`r`n")
+    if (-not $notes) { $notes = "C#/WPF build (stamp $Stamp)." }
     # gh --notes chokes on multiline strings → always pass a per-gadget notes FILE.
+    # UTF8Encoding($true): with BOM, matching the encoding of previous release bodies.
     $NotesTmp = Join-Path $env:TEMP "gadgets-release-notes-$Stamp-$slug.md"
-    Set-Content -LiteralPath $NotesTmp -Value $notes -Encoding UTF8
+    [System.IO.File]::WriteAllText($NotesTmp, $notes, (New-Object System.Text.UTF8Encoding($true)))
+    # Idempotent create-or-update so a re-run refreshes the body of an existing tag.
+    if ($exists) {
+        gh release edit $tag --repo $Repo --notes-file $NotesTmp 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "release edit $tag FAILED" }
+        Write-Host "[ok] updated body of existing $tag" -ForegroundColor Green
+        continue
+    }
     gh release create $tag $zip --repo $Repo --title "$asm ($slug) - $Stamp$(if ($SelfContained) { ' [self-contained]' })" --notes-file $NotesTmp
     if ($LASTEXITCODE -ne 0) { throw "release $tag FAILED" }
 
