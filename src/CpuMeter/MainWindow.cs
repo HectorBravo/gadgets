@@ -115,6 +115,10 @@ public class MainWindow : GadgetWindow<CpuSettings>
         // â”€â”€ total history graph â”€â”€
         _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
         _graph.Capacity = _histCap;
+        // Fixed 0-100% axis (r29): CPU usage is a percentage, so the graph must not auto-zoom
+        // to the plotted peak - a 20% load should read as low, not fill the height. FixedMax
+        // pins the ceiling to 100 (the top-right label then reads 100%).
+        _graph.FixedMax = 100;
         _graph.LegendFormat = v => $"{v:0}%";
         root.Children.Add(_graph);
 
