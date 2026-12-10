@@ -1408,10 +1408,10 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 - **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#8250df;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span>
 - **Created**: 10-12-2026 05:54:00
-- **Last Updated**: 10-12-2026 06:05:00
-- **Time Spent**: 15m
-- **Branch**: [`docs/ai-add-gadget-screenshots`](https://github.com/HectorBravo/gadgets/tree/docs/ai-add-gadget-screenshots)
-- **Commit(s)**: [35e0a86](https://github.com/HectorBravo/gadgets/commit/35e0a86)
+- **Last Updated**: 10-12-2026 06:20:00
+- **Time Spent**: 20m
+- **Branch**: merged into `main` ([`8d6b587`](https://github.com/HectorBravo/gadgets/commit/8d6b587)); the `docs/ai-add-gadget-screenshots` branch was deleted after merge
+- **Commit(s)**: [35e0a86](https://github.com/HectorBravo/gadgets/commit/35e0a86), [d65c3e7](https://github.com/HectorBravo/gadgets/commit/d65c3e7), merge [8d6b587](https://github.com/HectorBravo/gadgets/commit/8d6b587)
 - **Blockers**: none
 - **Findings & Notes**:
   - Captured all four running gadgets via off-screen window-rect capture (`GetWindowRect`/`DwmGetWindowAttribute` + `CopyFromScreen`), saved to `docs/screenshots/{CpuMeter,NetworkMeter,DrivesMeter,DigitalClock}.png`.
