@@ -4,7 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
-| 10-12-2026 04:16:00 | [T29: CPU optimization - remove AllowsTransparency software rendering, event-driven footer, pause timers when minimized, 1Hz clock, cached graph pens](#task-t29-cpu-optimization---remove-per-pixel-transparency-software-rendering-event-driven-footer-pause-timers-when-minimized) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 0/9 | 15m | none |
+| 10-12-2026 04:16:00 | [T29: CPU optimization - remove AllowsTransparency software rendering, event-driven footer, pause timers when minimized, 1Hz clock, cached graph pens](#task-t29-cpu-optimization---remove-per-pixel-transparency-software-rendering-event-driven-footer-pause-timers-when-minimized) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 9/9 | 30m | none |
 | 10-12-2026 03:05:00 | [T26: Network meter net-a ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â hand cursor over the country link (Tag=clickable was set without Cursor=Hand); cursor change verified on the shipped binary via UIA-free pointer probe (GetCursorInfo vs IDC_HAND)](#task-t26-network-meter-net-a--hand-cursor-over-the-country-link) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 25m | none |
 | 06-12-2026 03:29:02 | [T24: Round 22 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â real flag IMAGE (embedded flagcdn PNGs via LFS) + orange Google-Maps country link; bestia_full ext-IP fix via default-route fingerprint (route table changes without link transitions); CPU driver popup rework (no auto-notification, "Activate real clock metering" line flashes FOREVER, one-click INSTALL)](#task-t24-round-22--real-flag-image-embedded-flagcdn-pngs-via-lfs--orange-googlemaps-country-link-bestiafull-ext-ip-fix-via-default-route-fingerprint-route-table-changes-without-link-transitions-cpu-driver-popup-rework) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 6/7 | 30m | user reboot to activate driver |
 | 06-12-2026 01:45:00 | [T23: Round 21 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Last Change blinks on first stamp; country flag emoji (ip-api countryCode ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ regional indicators); GadgetPerf driver guidance line + one-time notification window in CpuMeter (install/enable-testsigning/reboot guidance, 30 s re-check); docs updated (root README, CpuMeter README, NetworkMeter README, new driver/README.md); driver files staged in bin\driver\; PowerShell quoting bug in the country fetch fixed](#task-t23-round-21--last-change-blinks-on-first-stamp-country-flag-emoji-ip-api-countrycode--regional-indicators-gadgetperf-driver-guidance-line--one-time-notification-window-in-cpumeter) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/8 | 25m | user reboot to activate driver |
@@ -32,10 +32,10 @@
 - **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
 - **Type**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span>
 - **Created**: 10-12-2026 04:16:00
-- **Last Updated**: 10-12-2026 04:16:00
-- **Time Spent**: 15m
+- **Last Updated**: 10-12-2026 04:27:00
+- **Time Spent**: 30m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
-- **Commit(s)**: pending
+- **Commit(s)**: [08dba3e](https://github.com/HectorBravo/gadgets/commit/08dba3e) (log), [6d20b26](https://github.com/HectorBravo/gadgets/commit/6d20b26) (code)
 - **Blockers**: none
 - **Findings & Notes**:
   - Measured: the four gadgets (CpuMeter/DrivesMeter/NetworkMeter/DigitalClock) each burn 2.6-3.6% of one core (~0.2 cores total, ~1% of the 20-core machine) - NOT the cause of the user's core spikes (those were DNS-client churn + Cline webview), but worth reducing since they run 24/7.
@@ -56,15 +56,16 @@
 
 ### Subtasks / Plan
 
-- [ ] T29.1 Remove AllowsTransparency; opaque window background (Theme.PanelBg)
-- [ ] T29.2 Footer: drop the 1s `vt` timer; one-shot expiry timer for status messages
-- [ ] T29.3 Snap rect republish 2s -> 9s (reader staleness threshold is 10s, Snap.cs:179)
-- [ ] T29.4 Pause gadget timers while the window is minimized (RegisterPausableTimer)
-- [ ] T29.5 DigitalClock: second-boundary-aligned timer (1Hz instead of 4Hz)
-- [ ] T29.6 LineGraph: cache frozen Pens per series color
-- [ ] T29.7 Build all 5 projects - 0 errors
-- [ ] T29.8 GUI verification: launch the new build (my own PID only), screenshot into ai_artifacts, measure CPU delta vs the old build, kill only my instance
-- [ ] T29.9 Report DNS churn monitor results (background PID 23260) + clean up ai_artifacts
+- [x] T29.1 Remove AllowsTransparency; opaque window background (Theme.PanelBg)
+- [x] T29.2 Footer: drop the 1s `vt` timer; one-shot expiry timer for status messages
+- [x] T29.3 Snap rect republish 2s -> 9s (reader staleness threshold is 10s, Snap.cs:179)
+- [x] T29.4 Pause gadget timers while the window is minimized (RegisterPausableTimer)
+- [x] T29.5 DigitalClock: second-boundary-aligned timer (1Hz instead of 4Hz)
+- [x] T29.6 LineGraph: cache frozen Pens per series color
+- [x] T29.7 Build all 5 projects - 0 errors
+- [x] T29.8 GUI verification: launched my own instances (PIDs 39548/10884, killed after), screenshots in session ai_artifacts (CpuMeter renders correctly, opaque panel, DWM corners), 40s A/B CPU: new 3.6/2.9% vs old 3.2/3.1% of one core - within noise; NOTE my test build ran the 60fps UpdateFlasher (pending update) while the user's bin build does not, so the rendering win is masked in the numbers
+- [x] T29.9 DNS churn monitor (background PID 23260): Dnscache 14.03s CPU / 120s (~12% of one core sustained); churn sources = play.googleapis.com + signaler-pa.googleapis.com (16x each = Chromium/WebView2 push), mozilla.map.fastly.net + mozilla sync/push/accounts (Firefox), one-offs Spotify/NuGet/AppInsights; gadget github checks only 4x. NOT gadget-related, not malicious.
+- [ ] T29.10 (user) close the running gadgets and deploy the new build to bin\ (running exes lock the files)
 
 ### Full Context Notes for AI Agents
 
