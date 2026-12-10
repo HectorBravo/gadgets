@@ -1403,10 +1403,31 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 
 
+## Task T31: Add gadget screenshots to READMEs
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#8250df;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span>
+- **Created**: 10-12-2026 05:54:00
+- **Last Updated**: 10-12-2026 06:05:00
+- **Time Spent**: 15m
+- **Branch**: [`docs/ai-add-gadget-screenshots`](https://github.com/HectorBravo/gadgets/tree/docs/ai-add-gadget-screenshots)
+- **Commit(s)**: [35e0a86](https://github.com/HectorBravo/gadgets/commit/35e0a86)
+- **Blockers**: none
+- **Findings & Notes**:
+  - Captured all four running gadgets via off-screen window-rect capture (`GetWindowRect`/`DwmGetWindowAttribute` + `CopyFromScreen`), saved to `docs/screenshots/{CpuMeter,NetworkMeter,DrivesMeter,DigitalClock}.png`.
+  - Root `README.md`: added a `## Screenshots` 2×2 table (HTML) before the right-click-menu section. Each `src/*/README.md`: added `![...](../../docs/screenshots/<Name>.png)` under the title.
+  - PNGs stored via **Git LFS** (`.gitattributes` `*.png → lfs`); `git lfs ls-files` confirms all four.
+  - Redaction history: first black-bar, then value-only Gaussian-style blur (downscale→upscale), then per explicit user decision **"leave it non blurred"** — the Network Meter screenshot was published **un-blurred** (public IP 176.205…, country UAE, ISP e&/etisalat). User acknowledged the public exposure before commit+push.
+
+### Subtasks / Plan
+- [x] Subtask 1 — capture 4 screenshots + wire into root + per-gadget READMEs; commit + push on `docs/ai-add-gadget-screenshots`
+
 ## Completed Tasks
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 10-12-2026 06:05:00 | [T31: Add gadget screenshots (docs/screenshots, Git LFS) to root + each per-gadget README; Network Meter published un-blurred per user decision](#task-t31-add-gadget-screenshots-to-readmes) | <span style="background-color:#8250df;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span> | 1/1 | 15m |
+
 | 10-12-2026 04:38:00 | [T30: Round 30 - CPU usage graph fixed 0-100% axis (FixedMax=100); total% + graph confirmed system-wide average across all logical processors (Nt class 8), not one processor](#task-t30-round-30--cpu-usage-graph-fixed-0-100-axis) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 15m |
 | 10-12-2026 04:16:00 | [T29: CPU optimization - remove AllowsTransparency software rendering, event-driven footer, pause timers when minimized, 1Hz clock, cached graph pens](#task-t29-cpu-optimization---remove-per-pixel-transparency-software-rendering-event-driven-footer-pause-timers-when-minimized) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 11/11 | 35m |
 | 10-12-2026 03:37:00 | [T27: Round 27 — graph max label over the VISIBLE window only (scrolled-out spike ignored); floor pinned to 0; bottom-right min label removed; label white; hover realigned (GadgetCore\LineGraph → Cpu/Network/Drives)](#task-t27-round-27--graph-max-label-over-the-visible-window-only) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 20m |
