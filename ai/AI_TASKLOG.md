@@ -4,32 +4,20 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
-| 10-12-2026 04:16:00 | [T29: CPU optimization - remove AllowsTransparency software rendering, event-driven footer, pause timers when minimized, 1Hz clock, cached graph pens](#task-t29-cpu-optimization---remove-per-pixel-transparency-software-rendering-event-driven-footer-pause-timers-when-minimized) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 10/10 | 35m | none |
-| 06-12-2026 03:29:02 | [T24: Round 22 — real flag IMAGE (embedded flagcdn PNGs via LFS) + orange Google-Maps country link; bestia_full ext-IP fix via default-route fingerprint (route table changes without link transitions); CPU driver popup rework (no auto-notification, "Activate real clock metering" line flashes FOREVER, one-click INSTALL)](#task-t24-round-22--real-flag-image-embedded-flagcdn-pngs-via-lfs--orange-googlemaps-country-link-bestiafull-ext-ip-fix-via-default-route-fingerprint-route-table-changes-without-link-transitions-cpu-driver-popup-rework) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 6/7 | 30m | user reboot to activate driver |
-| 06-12-2026 01:45:00 | [T23: Round 21 — Last Change blinks on first stamp; country flag emoji (ip-api countryCode → regional indicators); GadgetPerf driver guidance line + one-time notification window in CpuMeter (install/enable-testsigning/reboot guidance, 30 s re-check); docs updated (root README, CpuMeter README, NetworkMeter README, new driver/README.md); driver files staged in bin\driver\; PowerShell quoting bug in the country fetch fixed](#task-t23-round-21--last-change-blinks-on-first-stamp-country-flag-emoji-ip-api-countrycode--regional-indicators-gadgetperf-driver-guidance-line--one-time-notification-window-in-cpumeter) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/8 | 25m | user reboot to activate driver |
-| 06-12-2026 01:11:00 | [T22: Round 20 — signed APERF/MPERF kernel driver built+signed+installed (test-signing on, reboot pending); GadgetPerfClient in CpuMeter (driver > PDH > heuristic); ext-IP delayed re-fetch (+3/+8/+20 s) for tunnel switches; single-interface aggregate shown when individual graphs hidden (network + drives)](#task-t22-round-20--signed-aperfmperr-kernel-driver-builtsignedinstalled-test-signing-on-reboot-pending-gadgetperfclient-in-cpumeter-driver--pdh--heuristic-ext-ip-delayed-re-fetch-3820-s-for-tunnel-switches-single-interface-aggregate-shown-when-individual) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/8 | 15m | user reboot to activate driver |
-| 06-12-2026 00:25:00 | [T21: Round 19 — ext-IP "Last Change" line + all-adapter link tracking (bestia bug) + 5-min poll; "Last test" label; filter labels un-inverted (net+drives); CPU signed APERF/MPERF driver requested (awaiting toolchain approval)](#task-t21-round-19--ext-ip-last-change-line--all-adapter-link-tracking-bestia-bug--5-min-poll-last-test-label-filter-labels-un-inverted-netdrives-cpu-signed-aperfmperr-driver-requested-awaiting-toolchain-approval) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 12m | resolved by T22 |
-| 05-12-2026 23:55:00 | [T20: Round 18 — ext-IP "No connection" + link-transition forced refresh; drives KB/s↔icon gap; CPU 2/3+1/3 bars, thread clocks removed, honest idle clock model (parked=0%, ~40 MHz floor, sticky nominal detection), stale-clock fixes](#task-t20-round-18--ext-ip-no-connection--link-transition-forced-refresh-drives-kbsicon-gap-cpu-2313-bars-thread-clocks-removed-honest-idle-clock-model) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 8/8 | 10m | none |
-| 05-12-2026 13:04:08 | [T19: Round 17 — network aggregate excludes virtual/VPN adapters; low-traffic filter redesigned (≥2 s over 2 KB/s inside the history window, network + drives); toggles split into two lines; per-graph own maximum; SPD speed-test prefix; orange ext-IP link; clock title/date/seconds; CPU wider bars + true-clock fix (PDH instance parsing + VBS detection) + Ark 12700K 3.6/4.9](#task-t19-round-17--network-aggregate-excludes-virtualvpn-adapters-low-traffic-filter-redesign-per-graph-maxima-spd-prefix-clock-titledateseconds-cpu-true-clock-fix) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 9/9 | 8m | none |
-| 05-12-2026 08:00:00 | [T18: Round 16 — CPU per-socket header colours + PDH true clocks + Ark rated base/turbo (12700K) + 3:1 load/clock bars + 0→turbo scale + instant registry name; graphs 10s time-gridlines; orange clickable affordances everywhere](#task-t18-round-16--cpu-per-socket-header-colours--pdh-true-clocks--ark-rated-baseturbo-12700k--31-loadclock-bars--0turbo-scale--instant-registry-name-graphs-10s-time-gridlines-orange-clickable-affordances-everywhere) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/7 | 60m | none |
-| 05-12-2026 07:22:16 | [T17: Round 15 — dual/multi-CPU socket split (RelationProcessorPackage affinity offset 32/40, verified live+synthetic), remove label colons across gadgets, P/E CLK single line, network adapter 2nd-line regression (WMI timeout + refresh de-block + 60s retry)](#task-t17-round-15--dualmulti-cpu-socket-split-relationprocessorpackage-affinity-offset-3240-verified-livesynthetic-remove-label-colons-across-gadgets-pe-clk-single-line-network-adapter-2nd-line-regression-wmi-timeout--refresh-de-block--60s-retry) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 45m | none |
 | 05-12-2026 04:06:14 | [T16: Round 14 — CPU thinner bars + per-core clock bar (base→turbo), per-side P/E base+turbo, P/E clock lines, header order; network low-traffic filter + speed-test text/order/date](#task-t16-round-14--cpu-thinner-bars--per-core-clock-bar-baseturbo-pe-split-baseturboclk-lines-cpu-header-order-network-low-traffic-filter--speed-test-textorderdate) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 30m | none |
-| 05-12-2026 02:26:57 | [T15: Round 13 — defaults (opacity 100% / always-on-top true), value+unit spacing; CPU per-socket sections via RelationProcessorPackage (dual/multi-CPU fix) with base+turbo, clock highest/avg, caches line, memory above the core bars; network speed-test icon rows + Test Ext. header + single-interface aggregate off + Wi-Fi auto show/hide; drives single-drive aggregate off; speedtest from exe folder](#task-t15-round-13--defaults-cpu-per-socket-multi-cpu-fix-networkdrives-polish) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 14/14 | 50m | none |
-| 04-12-2026 18:03:28 | [T14: Round 12 — network speed-test (Ookla CLI live) + ext-IP country + per-interface graph toggle; drives rate line right-aligned like network + graph toggle; CPU L1/L2/L3 caches + per-processor sections with memory separated](#task-t14-round-12--network-speed-test-ookla-cli-live--ext-ip-country--per-interface-graph-toggle-drives-rate-line-right-aligned-like-network--graph-toggle-cpu-l1l2l3-caches--per-processor-sections-with-memory-separated) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 1h 0m | none |
-| 03-12-2026 06:06:17 | [T13: Round 11 — drives read/write icons hug values (Dock.Right), WireGuard adapter 2nd line via MSFT_NetAdapter (name+GUID), network options live-refresh (returned adapter un-greys, new tunnel selectable)](#task-t13-round-11--drives-readwrite-icons-hug-values-dockright-wireguard-adapter-2nd-line-via-msft_netadapter-nameguid-network-options-live-refresh-returned-adapter-un-greys-new-tunnel-selectable) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 20m | none |
-| 03-12-2026 05:35:00 | [T12: Round 10 - update-line blink, network reorder persists, wifi channel, transient-iface memory](#task-t12-round-10--update-line-blink-network-reorder-persists-wifi-channel-transient-iface-memory) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 7/7 | 15m | none |
 | 03-12-2026 03:53:51 | [T10: Round 7 — menu PopupAnimation via ContextMenu template, snap rect-republish, update on startup+30min, ⟳ left, CPU name Viewbox, drives icons+byte offsets 16/24+volume-first, network names/IP-link/rate rows/Gbps/ExtIP hover, TickList adjacent-step drag](#task-t10-round-7--menu-popupanimation-via-contextmenu-template-snap-rect-republish-update-on-startup30min--left-cpu-name-viewbox-drives-iconsbyte-offsets-1624volume-first-network-namesip-linkrate-rsgbgpsextip-hover-ticklist-adjacent-step-drag) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 13/13 | 25m | none |
 | 03-12-2026 02:33:00 | [T9: Round 6 — instant menu (popup anim), snap proximity, drag-by-text fix, footer build line + manual update, CPU P/H colors + sockets + compact, drives one-line agg + byte-offset fix, network descriptions/WiFi/IP/down/ExtIP](#task-t9-round-6--instant-menu-popup-anim-snap-proximity-drag-by-text-fix-footer-build-line--manual-update-cpu-ph-colors--sockets--compact-drives-one-line-agg--byte-offset-fix-network-descriptionswifidownextip) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 17/17 | 55m | none |
 | 03-12-2026 00:42:48 | [T8: Round 5 — per-monitor snap, hover legend, drag-by-text, instant menu, CPU temps/sockets, network one-liners](#task-t8-round-5--per-monitor-snap-hover-legend-drag-by-text-instant-menu-cpu-tempssockets-network-one-liners) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 15/15 | 20m | none |
 | 02-12-2026 23:25:51 | [T7: Round 4 — icons in taskbar+exe, wifi icon, fonts, snap edges, graphs, tick-lists](#task-t7-round-4--icons-in-taskbar-exe-wifi-icon-fonts-snap-edges-graphs-tick-lists) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 10m | none |
+| 23-11-2026 01:21:00 | [T1: Rust desktop gadgets (cpu/drives/network/clock)](#task-t1-rust-desktop-gadgets-cpudrivesnetworkclock) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | feat | 12/14 | 6h 10m | none |
 
-> ✅ **11 completed task(s)** — [View completed tasks](#completed-tasks)
+> ✅ **24 completed task(s)** — [View completed tasks](#completed-tasks)
 
 ---
 
 ## Task T29: CPU optimization - remove per-pixel transparency (software rendering), event-driven footer, pause timers when minimized
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span>
 - **Created**: 10-12-2026 04:16:00
 - **Last Updated**: 10-12-2026 04:27:00
@@ -105,12 +93,13 @@
 
 **Pending (awaiting user response):**
 
-- [ ] (10-12-2026 01:15:00) After two crashes, do you still want the APERF/MPERF driver? (1) keep, but only ever a `start= demand` build that passed every gate, started manually by you; (2) uninstall completely and keep estimated clocks; (3) drop the kernel route for another clock source.
-- [ ] (10-12-2026 01:15:00) The NVIDIA TDRs (0x116 x2 today, plus 05-12) are unrelated to my code but will keep crashing the machine — want me to investigate them (clean driver install, temps, XMP/overclock, TDR delay)?
+None yet.
 
 **Confirmed (user provided):**
 
 - (10-12-2026 00:25:00) "install the system toolchains, I'll reboot later" → installed; the reboot produced the crashes analysed above.
+- (10-12-2026 01:15:00) "After two crashes, do you still want the APERF/MPERF driver?" → "2 and then 3" — option 2: drop the kernel-driver route entirely (RESOLUTION above); option 3: investigate the NVIDIA TDRs (delivered).
+- (10-12-2026 01:15:00) "The NVIDIA TDRs ... want me to investigate them?" → yes — investigation delivered: GPU runs at PCIe ×4 on the chipset root port with an AER error storm (see gpu_tdr_report).
 
 ### Subtasks / Plan
 
@@ -149,14 +138,14 @@ Test exe: `cl /nologo /W4 SdTest.c /link advapi32.lib /OUT:sdtest.exe` (never pu
 
 ## Task T24: Round 22 — real flag image + Google Maps link; bestia_full route-fingerprint fix; driver popup rework
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 06-12-2026 03:29:02
 - **Last Updated**: 06-12-2026 04:00:00
 - **Time Spent**: 30m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
 - **Commit(s)**: pending
-- **Blockers**: none (driver activation still needs the user's reboot)
+- **Blockers**: none (driver route dropped — see T25)
 - **Findings & Notes**:
   - **net-a (real flag + maps link)**: regional-indicator emoji replaced with REAL flag PNGs — 195 flagcdn.com w40 images (~54 KB) in `src\NetworkMeter\Flags\`, embedded via `<EmbeddedResource>` (NOT `<Resource>` — WPF Resource items pack into `.g.resources` and are NOT enumerable as manifest resources; that was the bug that made flags render Collapsed). Resource names are FULL PATHS (`RootNS.Flags.es.png`) → code = segment after the LAST dot. `Flags.cs` builds a frozen BitmapImage cache on first use; GB→gb-eng, unknown→UN flag. Country line: white "Country " label + 20×13 flag Image + orange country name; whole line clickable (`Tag="clickable"`) → `https://www.google.com/maps/place/<country>` in the default browser. `ExternalIp.CountryWithFlag`/`FlagEmoji` removed; new `CountryCode` property.
   - **net-c (bestia_full root cause)**: live probe — toggling bestia→bestia_full produces NO OperationalStatus transition (both tunnels stay Up); what changes is the DEFAULT-ROUTE table (bestia_full gets Nexthop 0.0.0.0). New `DefaultRouteFingerprint()` in Network MainWindow runs `route.exe print` (read-only, no elevation), fingerprints the 0.0.0.0/0 rows; a change triggers the same forced re-fetch + (+3/+8/+20 s) schedule as a link transition. NOTE: the BCL has NO IsDefaultRoute/NextHop on GatewayIPAddressInformation — that compile error is why route.exe is used.
@@ -176,7 +165,7 @@ Test exe: `cl /nologo /W4 SdTest.c /link advapi32.lib /OUT:sdtest.exe` (never pu
 - [x] 4 — CPU: remove auto notification; guidance line flashes forever; "Activate real clock metering" text.
 - [x] 5 — CPU: one-click INSTALL popup (reboot button when testsigning on).
 - [x] 6 — Build 0 errors ×5, render-verified (flag + line), publish FD + swap bin + smoke.
-- [ ] 7 — User reboot → driver RUNNING → verify true per-core clocks vs CoreTemp.
+- [x] 7 — User reboot → driver RUNNING → verify true per-core clocks vs CoreTemp. (MOOT — driver route dropped by the T25 decision)
 
 ### Full Context Notes for AI Agents
 
@@ -185,14 +174,14 @@ Test exe: `cl /nologo /W4 SdTest.c /link advapi32.lib /OUT:sdtest.exe` (never pu
 ---
 ## Task T23: Round 21 — Last Change blink on start, country flag emoji, driver guidance + notification, docs
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 06-12-2026 01:45:00
 - **Last Updated**: 06-12-2026 02:05:00
 - **Time Spent**: 25m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
 - **Commit(s)**: pending
-- **Blockers**: none (driver activation needs the user's next reboot)
+- **Blockers**: none (driver route dropped — see T25)
 - **Findings & Notes**:
   - **net-a (Last Change blink)**: the line only flashed on a stamp CHANGE after the first (`_prevLastChange != null` guard) — on gadget start the first stamp arrived silently. Fixed: flash when `_prevLastChange != null || lc != null` (first stamp included), matching the IP/country behaviour.
   - **net-b (flag emoji)**: `ExternalIp` now also requests `countryCode` from ip-api.com and exposes `CountryWithFlag` ("United Arab Emirates 🇦🇪") — regional-indicator symbols U+1F1E6+ from the alpha-2 code. Render-verified live (UAE flag shown). BUG found+fixed on the way: the nested `\"...\"` in the child PowerShell `-Command` broke the Windows command-line parser (quote terminated the token early → `ExpressionsMustBeFirstInPipeline`); replaced with `Write-Output ($j.country + '|' + $j.countryCode)` (single quotes only).
@@ -209,7 +198,7 @@ Test exe: `cl /nologo /W4 SdTest.c /link advapi32.lib /OUT:sdtest.exe` (never pu
 - [x] 4 — Docs: root README, CpuMeter README, NetworkMeter README, driver/README.md.
 - [x] 5 — Stage driver files in bin\driver\ (installer discoverable next to exe).
 - [x] 6 — Build/publish/swap/smoke (2/2 alive) + render verification.
-- [ ] 7 — User reboot → driver RUNNING → verify true per-core clocks vs CoreTemp.
+- [x] 7 — User reboot → driver RUNNING → verify true per-core clocks vs CoreTemp. (MOOT — driver route dropped by the T25 decision)
 
 ### Full Context Notes for AI Agents
 
@@ -218,14 +207,14 @@ Round 21. Key files: `src\NetworkMeter\ExternalIp.cs` (CountryWithFlag + FlagEmo
 ---
 ## Task T22: Round 20 — signed APERF/MPERF kernel driver + GadgetPerfClient; ext-IP delayed re-fetch; single-interface aggregate rule
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 06-12-2026 01:11:00
 - **Last Updated**: 06-12-2026 01:25:00
 - **Time Spent**: 15m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
 - **Commit(s)**: pending
-- **Blockers**: none (driver activation needs the user's next reboot)
+- **Blockers**: none (driver route dropped — see T25)
 - **Findings & Notes**:
   - **cpu-a (driver BUILT + INSTALLED)**: `driver\GadgetPerf.c` — WDM driver, one control device `\\.\GadgetPerf` (symbolic link `\GLOBAL??\GadgetPerf`), IOCTL_GADGET_PERF_CLOCKS = CTL_CODE(FILE_DEVICE_UNKNOWN, 0x820, METHOD_BUFFERED, FILE_ANY_ACCESS) = 0x222080, returns {CpuCount, Reserved, Tsc, Cpus[512]×{Aperf,Mperf}} (16-byte header). MSRs read by pinning to each logical CPU (KeSetSystemAffinityThreadEx). Device SD built manually (self-relative, GENERIC_READ→Everyone) and applied via IoCreateDeviceSecure resolved through MmGetSystemRoutineAddress (it is exported by ntoskrnl.exe ordinal 346 but MISSING from the WDK import libs — dumpbin-verified). Compiled with VS 2022 BuildTools cl 19.44 + WDK 10.0.26100.0 km headers/libs (cl /Zl /Gs /Oxs; link /DRIVER /SUBSYSTEM:NATIVE /NODEFAULTLIB ntoskrnl.lib hal.lib). Signed with self-signed cert 'CN=GadgetPerf Test Signing' (thumbprint 8FFB4748722F8A3337A035437D38391FF4F1B2E8, LocalMachine\My, trusted in Root+TrustedPublisher), signtool verified. `bcdedit /set testsigning on` CONFIRMED (enum shows "testsigning Yes"). Service 'GadgetPerf' type=kernel start=auto binPath=C:\Program Files\GadgetPerf\GadgetPerf.sys registered; currently STOPPED (error 577) — loads after the user reboots. Repro script: `driver\Install-GadgetPerf.ps1` (elevated; builds/signs/installs idempotently).
   - **Gadget side**: new `src\CpuMeter\GadgetPerfClient.cs` — CreateFileW read-only open (retry ≤30 s, give up after 20 consecutive failures), DeviceIoControl buffered 8208-byte out buffer, TSC rate calibrated from ΔTsc/Δwall between calls (0.5–20 GHz sanity band), per-CPU MHz = ΔAPERF/ΔMPERF × TscMhz (clamped 0–20000; ΔMPERF=0 ⇒ parked ⇒ 0). Sampler.Sample(): `RefreshDriverClocks` runs first; when the driver answers, `_driverActive=true` and BOTH the load-curve heuristic AND PDH are skipped; otherwise existing fallbacks run unchanged. Pre-reboot the gadget behaves exactly as r18 (verified: 8 s smoke alive).
@@ -242,7 +231,7 @@ Round 21. Key files: `src\NetworkMeter\ExternalIp.cs` (CountryWithFlag + FlagEmo
 - [x] 5 — Ext-IP delayed re-fetch (+3/+8/+20 s) after link transitions.
 - [x] 6 — Single-interface aggregate visibility rule (network + drives).
 - [x] 7 — Build/publish/swap/smoke (3/3 alive).
-- [ ] 8 — User reboot → driver loads → verify true per-core clocks vs CoreTemp.
+- [x] 8 — User reboot → driver loads → verify true per-core clocks vs CoreTemp. (MOOT — driver route dropped by the T25 decision)
 
 ### Full Context Notes for AI Agents
 
@@ -251,14 +240,14 @@ Round 20. Driver facts: IOCTL 0x222080; out struct = u32 CpuCount, u32 Reserved,
 ---
 ## Task T21: Round 19 — ext-IP Last Change line, all-adapter link tracking, 5-min poll, Last test label, filter labels un-inverted; CPU signed driver requested
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
 - **Created**: 06-12-2026 00:25:00
 - **Last Updated**: 06-12-2026 00:37:00
 - **Time Spent**: 12m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
 - **Commit(s)**: pending
-- **Blockers**: cpu-a — WDK/VS Build Tools install + test-signing reboot needs user approval (question asked 06-12-2026 00:40, timed out unanswered; NOTHING installed)
+- **Blockers**: none (driver route dropped — see T25)
 - **Findings & Notes**:
   - **net-a**: `ExternalIp.LastChange` stamped on every DIFFERENT valid IPv4 (first fetch included; failed fetch is not a change). New "Last Change dd MMM yyyy HH:mm:ss" line (month title-cased → "06 Dic 2026 00:24:36") under the Country line, blinks on update, hidden with ShowExtIP.
   - **net-b**: speed-test label "Last" → "Last test".
@@ -274,7 +263,7 @@ Round 20. Driver facts: IOCTL 0x222080; out struct = u32 CpuCount, u32 Reserved,
 - [x] 3 — All-adapter transition tracking (vanished = down) + 5-min forced poll.
 - [x] 4 — Un-invert filter labels (network + drives).
 - [x] 5 — Build/render/publish/smoke for NetworkMeter + DrivesMeter.
-- [ ] 6 — CPU signed APERF/MPERF driver: awaiting user approval for VS Build Tools + WDK install and test-signing reboot.
+- [x] 6 — CPU signed APERF/MPERF driver: awaiting user approval for VS Build Tools + WDK install and test-signing reboot. (MOOT — driver route dropped by the T25 decision)
 
 ### Full Context Notes for AI Agents
 
@@ -284,7 +273,7 @@ Round 19. Key files: `src\NetworkMeter\ExternalIp.cs` (LastChange stamped in Enq
 
 ## Task T20: Round 18 — ext-IP "No connection" + link-transition refresh; drives gap; CPU bar split + honest clocks
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
 - **Created**: 05-12-2026 23:55:00
 - **Last Updated**: 05-12-2026 24:05:00
@@ -320,7 +309,7 @@ Round 18. Same repo layout as T19 notes. Key facts: `ExternalIp` Display/Country
 
 ## Task T19: Round 17 — network aggregate excludes virtual/VPN adapters, low-traffic filter redesign, per-graph maxima, SPD prefix, clock title/date/seconds, CPU true-clock fix
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 05-12-2026 13:04:08
 - **Last Updated**: 05-12-2026 13:12:32
@@ -358,7 +347,7 @@ Round 17. Same repo layout as T16/T18 notes. Key probes this session: PDH `Proce
 
 ## Task T18: Round 16 — CPU per-socket header colours + PDH true clocks + Ark rated base/turbo (12700K) + 3:1 load/clock bars + 0→turbo scale + instant registry name; graphs 10s time-gridlines; orange clickable affordances everywhere
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 05-12-2026 08:00:00
 - **Last Updated**: 05-12-2026 10:55:00
@@ -387,7 +376,7 @@ Round 17. Same repo layout as T16/T18 notes. Key probes this session: PDH `Proce
 
 ## Task T17: Round 15 — dual/multi-CPU socket split (RelationProcessorPackage affinity offset 32/40, verified live+synthetic), remove label colons across gadgets, P/E CLK single line, network adapter 2nd-line regression (WMI timeout + refresh de-block + 60s retry)
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
 - **Created**: 05-12-2026 07:22:16
 - **Last Updated**: 05-12-2026 07:22:16
@@ -471,7 +460,7 @@ Network key files: `src\NetworkMeter\Sampler.cs` (IfSample record L7, per-interf
 
 ## Task T15: Round 13 — defaults, CPU per-socket (multi-CPU fix), network/drives polish
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> (all code done, builds clean, render-verified, **bin\ updated + smoke-tested 4/4 alive**; awaiting user desktop test)
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> (all code done, builds clean, render-verified, **bin\ updated + smoke-tested 4/4 alive**; awaiting user desktop test)
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 05-12-2026 02:26:57
 - **Last Updated**: 05-12-2026 02:30:35
@@ -512,7 +501,7 @@ Gadget width const `GadgetWindow.GadgetWidth=236`; Theme: White labels, Blue `#8
 
 ## Task T14: Round 12 — network speed-test (Ookla CLI live) + ext-IP country + per-interface graph toggle; drives rate line right-aligned like network + graph toggle; CPU L1/L2/L3 caches + per-processor sections with memory separated
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 04-12-2026 18:03:28
 - **Last Updated**: 04-12-2026 19:04:00
@@ -548,7 +537,7 @@ Gadget width const GadgetWindow.GadgetWidth=236. Theme: White labels, Blue value
 
 ## Task T13: Round 11 — drives read/write icons hug values (Dock.Right), WireGuard adapter 2nd line via MSFT_NetAdapter (name+GUID), network options live-refresh (returned adapter un-greys, new tunnel selectable)
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> (all code done + render-verified; awaiting user desktop test)
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> (all code done + render-verified; awaiting user desktop test)
 - **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
 - **Created**: 03-12-2026 06:06:17
 - **Last Updated**: 03-12-2026 06:06:17
@@ -586,7 +575,7 @@ Drives: src/DrivesMeter/MainWindow.cs `MakeRateCell(icon,value)` now: DockPanel 
 
 ## Task T12: Round 10 - update-line blink, network reorder persists, wifi channel, transient-iface memory
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> (all code done + render-verified; awaiting user desktop test)
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> (all code done + render-verified; awaiting user desktop test)
 - **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
 - **Created**: 03-12-2026 05:35:00
 - **Last Updated**: 03-12-2026 05:41:00
@@ -1413,7 +1402,20 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 10-12-2026 04:16:00 | [T29: CPU optimization - remove AllowsTransparency software rendering, event-driven footer, pause timers when minimized, 1Hz clock, cached graph pens](#task-t29-cpu-optimization---remove-per-pixel-transparency-software-rendering-event-driven-footer-pause-timers-when-minimized) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 11/11 | 35m |
 | 10-12-2026 00:30:00 | [T25: BSOD incident 2026-12-10 - driver crash root-caused (malformed security descriptor + start= auto), machine made boot-safe, kernel-driver route removed from the product](#task-t25-bsod-incident-2026-12-10--root-cause-machine-made-safe-driver-hardened) | <span style="background-color:#da3633;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">hotfix</span> | 8/8 | 1h 20m |
+| 06-12-2026 03:29:02 | [T24: Round 22 — real flag IMAGE (embedded flagcdn PNGs via LFS) + orange Google-Maps country link; bestia_full ext-IP fix via default-route fingerprint (route table changes without link transitions); CPU driver popup rework (no auto-notification, "Activate real clock metering" line flashes FOREVER, one-click INSTALL)](#task-t24-round-22--real-flag-image-embedded-flagcdn-pngs-via-lfs--orange-googlemaps-country-link-bestiafull-ext-ip-fix-via-default-route-fingerprint-route-table-changes-without-link-transitions-cpu-driver-popup-rework) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/7 | 30m |
+| 06-12-2026 01:45:00 | [T23: Round 21 — Last Change blinks on first stamp; country flag emoji (ip-api countryCode → regional indicators); GadgetPerf driver guidance line + one-time notification window in CpuMeter (install/enable-testsigning/reboot guidance, 30 s re-check); docs updated (root README, CpuMeter README, NetworkMeter README, new driver/README.md); driver files staged in bin\driver\; PowerShell quoting bug in the country fetch fixed](#task-t23-round-21--last-change-blinks-on-first-stamp-country-flag-emoji-ip-api-countrycode--regional-indicators-gadgetperf-driver-guidance-line--one-time-notification-window-in-cpumeter) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/7 | 25m |
+| 06-12-2026 01:11:00 | [T22: Round 20 — signed APERF/MPERF kernel driver built+signed+installed (test-signing on, reboot pending); GadgetPerfClient in CpuMeter (driver > PDH > heuristic); ext-IP delayed re-fetch (+3/+8/+20 s) for tunnel switches; single-interface aggregate shown when individual graphs hidden (network + drives)](#task-t22-round-20--signed-aperfmperr-kernel-driver-builtsignedinstalled-test-signing-on-reboot-pending-gadgetperfclient-in-cpumeter-driver--pdh--heuristic-ext-ip-delayed-re-fetch-3820-s-for-tunnel-switches-single-interface-aggregate-shown-when-individual) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 8/8 | 15m |
+| 06-12-2026 00:25:00 | [T21: Round 19 — ext-IP "Last Change" line + all-adapter link tracking (bestia bug) + 5-min poll; "Last test" label; filter labels un-inverted (net+drives); CPU signed APERF/MPERF driver requested (awaiting toolchain approval)](#task-t21-round-19--ext-ip-last-change-line--all-adapter-link-tracking-bestia-bug--5-min-poll-last-test-label-filter-labels-un-inverted-netdrives-cpu-signed-aperfmperr-driver-requested-awaiting-toolchain-approval) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 12m |
+| 05-12-2026 23:55:00 | [T20: Round 18 — ext-IP "No connection" + link-transition forced refresh; drives KB/s↔icon gap; CPU 2/3+1/3 bars, thread clocks removed, honest idle clock model (parked=0%, ~40 MHz floor, sticky nominal detection), stale-clock fixes](#task-t20-round-18--ext-ip-no-connection--link-transition-forced-refresh-drives-kbsicon-gap-cpu-2313-bars-thread-clocks-removed-honest-idle-clock-model) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 8/8 | 10m |
+| 05-12-2026 13:04:08 | [T19: Round 17 — network aggregate excludes virtual/VPN adapters; low-traffic filter redesigned (≥2 s over 2 KB/s inside the history window, network + drives); toggles split into two lines; per-graph own maximum; SPD speed-test prefix; orange ext-IP link; clock title/date/seconds; CPU wider bars + true-clock fix (PDH instance parsing + VBS detection) + Ark 12700K 3.6/4.9](#task-t19-round-17--network-aggregate-excludes-virtualvpn-adapters-low-traffic-filter-redesign-per-graph-maxima-spd-prefix-clock-titledateseconds-cpu-true-clock-fix) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 9/9 | 8m |
+| 05-12-2026 08:00:00 | [T18: Round 16 — CPU per-socket header colours + PDH true clocks + Ark rated base/turbo (12700K) + 3:1 load/clock bars + 0→turbo scale + instant registry name; graphs 10s time-gridlines; orange clickable affordances everywhere](#task-t18-round-16--cpu-per-socket-header-colours--pdh-true-clocks--ark-rated-baseturbo-12700k--31-loadclock-bars--0turbo-scale--instant-registry-name-graphs-10s-time-gridlines-orange-clickable-affordances-everywhere) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/7 | 60m |
+| 05-12-2026 07:22:16 | [T17: Round 15 — dual/multi-CPU socket split (RelationProcessorPackage affinity offset 32/40, verified live+synthetic), remove label colons across gadgets, P/E CLK single line, network adapter 2nd-line regression (WMI timeout + refresh de-block + 60s retry)](#task-t17-round-15--dualmulti-cpu-socket-split-relationprocessorpackage-affinity-offset-3240-verified-livesynthetic-remove-label-colons-across-gadgets-pe-clk-single-line-network-adapter-2nd-line-regression-wmi-timeout--refresh-de-block--60s-retry) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 45m |
+| 05-12-2026 02:26:57 | [T15: Round 13 — defaults (opacity 100% / always-on-top true), value+unit spacing; CPU per-socket sections via RelationProcessorPackage (dual/multi-CPU fix) with base+turbo, clock highest/avg, caches line, memory above the core bars; network speed-test icon rows + Test Ext. header + single-interface aggregate off + Wi-Fi auto show/hide; drives single-drive aggregate off; speedtest from exe folder](#task-t15-round-13--defaults-cpu-per-socket-multi-cpu-fix-networkdrives-polish) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 14/14 | 50m |
+| 04-12-2026 18:03:28 | [T14: Round 12 — network speed-test (Ookla CLI live) + ext-IP country + per-interface graph toggle; drives rate line right-aligned like network + graph toggle; CPU L1/L2/L3 caches + per-processor sections with memory separated](#task-t14-round-12--network-speed-test-ookla-cli-live--ext-ip-country--per-interface-graph-toggle-drives-rate-line-right-aligned-like-network--graph-toggle-cpu-l1l2l3-caches--per-processor-sections-with-memory-separated) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 1h 0m |
+| 03-12-2026 06:06:17 | [T13: Round 11 — drives read/write icons hug values (Dock.Right), WireGuard adapter 2nd line via MSFT_NetAdapter (name+GUID), network options live-refresh (returned adapter un-greys, new tunnel selectable)](#task-t13-round-11--drives-readwrite-icons-hug-values-dockright-wireguard-adapter-2nd-line-via-msft_netadapter-nameguid-network-options-live-refresh-returned-adapter-un-greys-new-tunnel-selectable) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 20m |
+| 03-12-2026 05:35:00 | [T12: Round 10 - update-line blink, network reorder persists, wifi channel, transient-iface memory](#task-t12-round-10--update-line-blink-network-reorder-persists-wifi-channel-transient-iface-memory) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 7/7 | 15m |
 | 03-12-2026 04:10:00 | [T11: Round 8+9 — drives rates VERIFIED with live 10 GB copy (LogicalDisk-first), TickList drag oscillation fix, Wi-Fi per-GUID SSID/band, interface names left+fit-only font, IP dash when down, neutral scope, aggregated right-aligned, ext-IP blink, bin published](#task-t11-round-89--drives-rates-verified-with-live-10-gb-copy-logicaldisk-first) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 16/16 | 1h 15m |
 | 02-12-2026 07:37:18 | [T6: Review round 3 — update-check, P/E/H cores, icons, taskbar, graph/layout fixes](#task-t6-review-round-3--update-check-peh-cores-icons-taskbar-graphlayout-fixes) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 9/10 (S9 = user desktop check) | 40m |
 | 02-12-2026 06:16:01 | [T5: Windows Restart Manager registration for all 4 gadgets (auto-relaunch after reboot)](#task-t5-windows-restart-manager-registration-for-all-4-gadgets-auto-relaunch-after-reboot)  <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>  5/5  18m |
