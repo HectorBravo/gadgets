@@ -48,9 +48,11 @@
 
 **Pending (awaiting user response):**
 
-- [ ] (10-12-2026 04:36:00) Flashing update line points to an OLDER release (20261202_0809-sc) because CheckAsync offers newer-OR-older: publish a real release for this build, stamp the exe to the release time, leave as-is, or change CheckAsync to newer-only?
+- None yet.
 
 **Confirmed (user provided):**
+
+- (10-12-2026 04:36:00) Flashing update line points to an OLDER release (20261202_0809-sc) -> "Leave it as-is (flasher keeps running)"
 
 - (10-12-2026 04:10:00) Optimization level -> "Micro-optimizations + remove AllowsTransparency (biggest CPU win; may need DWM corner preference for rounded corners)"
 
@@ -66,7 +68,7 @@
 - [x] T29.8 GUI verification: launched my own instances (PIDs 39548/10884, killed after), screenshots in session ai_artifacts (CpuMeter renders correctly, opaque panel, DWM corners), 40s A/B CPU: new 3.6/2.9% vs old 3.2/3.1% of one core - within noise; NOTE my test build ran the 60fps UpdateFlasher (pending update) while the user's bin build does not, so the rendering win is masked in the numbers
 - [x] T29.9 DNS churn monitor (background PID 23260): Dnscache 14.03s CPU / 120s (~12% of one core sustained); churn sources = play.googleapis.com + signaler-pa.googleapis.com (16x each = Chromium/WebView2 push), mozilla.map.fastly.net + mozilla sync/push/accounts (Firefox), one-offs Spotify/NuGet/AppInsights; gadget github checks only 4x. NOT gadget-related, not malicious.
 - [x] T29.10 (user) close the running gadgets and deploy the new build to bin\ (running exes lock the files) — DONE 04:35: old exes backed up as <Name>.20261210_043*.old, framework-dependent publish (exe + GadgetCore.dll + deps + runtimeconfig) copied per gadget (.NET 8 Desktop Runtime 8.0.34 present), all 4 gadgets relaunched from bin\, screenshot-verified, steady-state CPU 2.8-5.6% of one core each
-- [ ] T29.11 (user decision) flashing "New version available (20261202_0809-sc)" line: latest GitHub release is OLDER than the local build, so CheckAsync offers it (by design "newer OR older") -> 60fps UpdateFlasher runs + click would downgrade. Options: publish a real release via release-csharp.ps1 / stamp exe LastWriteTime to the release time / leave as-is / change CheckAsync to offer newer-only
+- [x] T29.11 (user decision) flashing "New version available (20261202_0809-sc)" line: latest GitHub release is OLDER than the local build, so CheckAsync offers it (by design "newer OR older") -> user chose 10-12-2026 04:38: LEAVE AS-IS (flasher keeps running); no code/release/stamp change
 
 ### Full Context Notes for AI Agents
 
