@@ -1326,6 +1326,27 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 
 ---
+## Task T30: Round 30 - CPU usage graph fixed 0-100% axis; total% confirmed system-wide
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+
+- **Created**: 10-12-2026 04:38:00
+- **Last Updated**: 10-12-2026 04:52:00
+- **Time Spent**: 15m
+- **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
+- **Commit(s)**: [eb0c596](https://github.com/HectorBravo/gadgets/commit/eb0c596)
+- **Blockers**: none
+- **Findings & Notes**:
+  - User asked: (1) does the CPU graph reflect ALL processors on a dual Xeon, (2) is the total % only one processor, (3) pin the CPU graph max to 100.
+  - Verified in code: totalPct = sumPct/cur.Length where cur = NtQuerySystemInformation class 8 (SystemProcessorPerformanceInformation) = every logical processor system-wide, _nCpu = Environment.ProcessorCount; NO socket/NUMA filtering in the total path. So the header total % AND the graph (which plots the TotalPct history) are the system-wide AVERAGE across all logical processors on all sockets - NOT one processor. On a dual Xeon it averages both sockets; a partially-loaded box reads under 100% because it is an average (standard Task-Manager semantics).
+  - The graph plots a single aggregate "total" series (per-core detail lives in the rows below).
+  - Fix (3): CpuMeter\MainWindow.cs graph setup now sets _graph.FixedMax = 100, pinning the axis to 0-100% so it no longer auto-zooms to the plotted peak; the top-right label then reads 100%. Network/Drives graphs keep auto-scale (shared LineGraph untouched).
+  - Deployment: user authorized killing the running gadgets; stopped all 4, found the other 3 bin exes were bad 170-173 KB partial builds (04:14), re-published all 4 fresh (CpuMeter 651 KB 9FAA4532, NetworkMeter 735 KB 8154B539, DrivesMeter 326 KB B8DC0E9E, DigitalClock 322 KB 54B9B7D7, all SHA-matched), relaunched all 4 (running). 5 projects build 0 errors; render artefact showed a ~20% load staying LOW on a 0-100 axis with the label reading 100%.
+
+---
+
 ## Task T28: Round 28 - enlarge the graph max-value label (font 9 to 11)
 
 - **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
@@ -1392,6 +1413,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 10-12-2026 04:38:00 | [T30: Round 30 - CPU usage graph fixed 0-100% axis (FixedMax=100); total% + graph confirmed system-wide average across all logical processors (Nt class 8), not one processor](#task-t30-round-30--cpu-usage-graph-fixed-0-100-axis) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 15m |
 | 10-12-2026 03:47:00 | [T28: Round 28 - enlarge graph max-value label 9 to 11 to match per-core clock font (LineGraph, Cpu/Network/Drives)](#task-t28-round-28--enlarge-the-graph-max-value-label-font-9-to-11) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 10m |
 | 10-12-2026 03:37:00 | [T27: Round 27 Ã¢â‚¬â€ graph max label over the VISIBLE window only (scrolled-out spike ignored); floor pinned to 0; bottom-right min label removed; label white; hover realigned (GadgetCore\LineGraph Ã¢â€ â€™ Cpu/Network/Drives)](#task-t27-round-27--graph-max-label-over-the-visible-window-only) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 20m |
 | 10-12-2026 00:30:00 | [T25: BSOD incident 2026-12-10 - driver crash root-caused (malformed security descriptor + start= auto), machine made boot-safe, kernel-driver route removed from the product](#task-t25-bsod-incident-2026-12-10--root-cause-machine-made-safe-driver-hardened) | <span style="background-color:#da3633;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">hotfix</span> | 8/8 | 1h 20m |
