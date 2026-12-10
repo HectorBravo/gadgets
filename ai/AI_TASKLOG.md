@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 10-12-2026 04:16:00 | [T29: CPU optimization - remove AllowsTransparency software rendering, event-driven footer, pause timers when minimized, 1Hz clock, cached graph pens](#task-t29-cpu-optimization---remove-per-pixel-transparency-software-rendering-event-driven-footer-pause-timers-when-minimized) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 0/9 | 15m | none |
 | 10-12-2026 03:05:00 | [T26: Network meter net-a ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â hand cursor over the country link (Tag=clickable was set without Cursor=Hand); cursor change verified on the shipped binary via UIA-free pointer probe (GetCursorInfo vs IDC_HAND)](#task-t26-network-meter-net-a--hand-cursor-over-the-country-link) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 25m | none |
 | 06-12-2026 03:29:02 | [T24: Round 22 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â real flag IMAGE (embedded flagcdn PNGs via LFS) + orange Google-Maps country link; bestia_full ext-IP fix via default-route fingerprint (route table changes without link transitions); CPU driver popup rework (no auto-notification, "Activate real clock metering" line flashes FOREVER, one-click INSTALL)](#task-t24-round-22--real-flag-image-embedded-flagcdn-pngs-via-lfs--orange-googlemaps-country-link-bestiafull-ext-ip-fix-via-default-route-fingerprint-route-table-changes-without-link-transitions-cpu-driver-popup-rework) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 6/7 | 30m | user reboot to activate driver |
 | 06-12-2026 01:45:00 | [T23: Round 21 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Last Change blinks on first stamp; country flag emoji (ip-api countryCode ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ regional indicators); GadgetPerf driver guidance line + one-time notification window in CpuMeter (install/enable-testsigning/reboot guidance, 30 s re-check); docs updated (root README, CpuMeter README, NetworkMeter README, new driver/README.md); driver files staged in bin\driver\; PowerShell quoting bug in the country fetch fixed](#task-t23-round-21--last-change-blinks-on-first-stamp-country-flag-emoji-ip-api-countrycode--regional-indicators-gadgetperf-driver-guidance-line--one-time-notification-window-in-cpumeter) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/8 | 25m | user reboot to activate driver |
@@ -26,6 +27,56 @@
 
 > ÃƒÆ’Ã‚Â¢Ãƒâ€¦Ã¢â‚¬Å“ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ **9 completed task(s)** ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â [View completed tasks](#completed-tasks)
 ---
+## Task T29: CPU optimization - remove per-pixel transparency (software rendering), event-driven footer, pause timers when minimized
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span>
+- **Created**: 10-12-2026 04:16:00
+- **Last Updated**: 10-12-2026 04:16:00
+- **Time Spent**: 15m
+- **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - Measured: the four gadgets (CpuMeter/DrivesMeter/NetworkMeter/DigitalClock) each burn 2.6-3.6% of one core (~0.2 cores total, ~1% of the 20-core machine) - NOT the cause of the user's core spikes (those were DNS-client churn + Cline webview), but worth reducing since they run 24/7.
+  - Root cause #1: `GadgetWindow.AllowsTransparency = true` (GadgetWindow.cs:69) forces WPF SOFTWARE rendering - every 1s data tick re-rasterizes the whole window on the CPU. Windows 11 Pro build 26300: DWM rounds top-level window corners automatically, so per-pixel transparency is not needed for the rounded look; `Window.Opacity` keeps working via layered alpha (GPU-composited).
+  - Root cause #2: `UpdateFlasher` infinite `ColorAnimation` (RepeatBehavior.Forever) runs on the ~60fps animation clock - only while an "update available" line shows; sustained CPU when active.
+  - Other contributors: DigitalClock ticks at 250ms (4 wakeups/s) just to catch the second boundary; GadgetWindow re-evaluates the footer every 1s via the `vt` timer although UpdateNotifier already pushes changes through `InvalidateUpdateLine()`; Snap rect republished every 2s per gadget; LineGraph.OnRender allocates fresh Pen/Brush/FormattedText each render; timers keep running while minimized.
+  - Plan (user-approved via question): micro-optimizations + remove AllowsTransparency.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- None yet.
+
+**Confirmed (user provided):**
+
+- (10-12-2026 04:10:00) Optimization level -> "Micro-optimizations + remove AllowsTransparency (biggest CPU win; may need DWM corner preference for rounded corners)"
+
+### Subtasks / Plan
+
+- [ ] T29.1 Remove AllowsTransparency; opaque window background (Theme.PanelBg)
+- [ ] T29.2 Footer: drop the 1s `vt` timer; one-shot expiry timer for status messages
+- [ ] T29.3 Snap rect republish 2s -> 9s (reader staleness threshold is 10s, Snap.cs:179)
+- [ ] T29.4 Pause gadget timers while the window is minimized (RegisterPausableTimer)
+- [ ] T29.5 DigitalClock: second-boundary-aligned timer (1Hz instead of 4Hz)
+- [ ] T29.6 LineGraph: cache frozen Pens per series color
+- [ ] T29.7 Build all 5 projects - 0 errors
+- [ ] T29.8 GUI verification: launch the new build (my own PID only), screenshot into ai_artifacts, measure CPU delta vs the old build, kill only my instance
+- [ ] T29.9 Report DNS churn monitor results (background PID 23260) + clean up ai_artifacts
+
+### Full Context Notes for AI Agents
+
+> Repo: D:\Repos\gadgets (github.com/HectorBravo/gadgets), branch feat/ai-round-14 (AI branch from previous rounds; clean tree at start). Windows 11 Pro build 26300. No .sln - build each csproj.
+> Key files: src\GadgetCore\GadgetWindow.cs (AllowsTransparency line 69, Background=Brushes.Transparent line 71, Opacity line 74, vt 1s footer timer lines 167-170, pt 2s snap timer lines 172-177, SetUpdateStatus lines 45-50, RefreshUpdateLineVisibility lines 197-236), src\GadgetCore\UpdateFlasher.cs (infinite color animation), src\GadgetCore\LineGraph.cs (OnRender allocates Pen/Brush/StreamGeometry/FormattedText; SetSeries -> InvalidateVisual), src\DigitalClock\MainWindow.cs (250ms timer lines 133-137), src\CpuMeter\MainWindow.cs:125-128, src\DrivesMeter\MainWindow.cs:130-133, src\NetworkMeter\MainWindow.cs:361-364 (1s timers), src\GadgetCore\Snap.cs (Publish writes %TEMP%\RustGadgets\<name>.rect; OtherRects treats >10s-old files as stale, line 179), src\GadgetCore\UpdateNotifier.cs (calls host.InvalidateUpdateLine() when _info changes - lines 41, 67; 30-min timer + 6s startup check).
+> MenuStyle.cs:91 popups keep AllowsTransparency=True (transient, open only while menu shown) - leave as-is.
+> Build: `dotnet build src\<Proj>\<Proj>.csproj -c Release`. Shipped exes live in bin\ and the USER'S gadgets are running from there - never kill user processes; for verification launch my own instance (env GADGET_TEST_XY="x,y" sets startup position), screenshot via GetWindowRect + CopyFromScreen into the session ai_artifacts folder, then kill ONLY my PID.
+> Window.Opacity without AllowsTransparency: WPF applies uniform alpha via SetLayeredWindowAttributes (GPU-composited, no software-render mode). Verify visually + measure CPU after the change; if opacity misbehaves, revisit.
+> Parallel task: DNS churn monitor background process PID 23260 writes c:\temp\ai_artifacts\20261210_041151_gadget-cpu-dns\dns_churn.txt after a 120s window - read it, report findings, and delete the session ai_artifacts folder at the end.
+
+---
+
 ## Task T25: BSOD incident 2026-12-10 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â root cause, machine made safe, driver hardened
 
 - **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
