@@ -4,14 +4,9 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
-| 05-12-2026 04:06:14 | [T16: Round 14 — CPU thinner bars + per-core clock bar (base→turbo), per-side P/E base+turbo, P/E clock lines, header order; network low-traffic filter + speed-test text/order/date](#task-t16-round-14--cpu-thinner-bars--per-core-clock-bar-baseturbo-pe-split-baseturboclk-lines-cpu-header-order-network-low-traffic-filter--speed-test-textorderdate) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 30m | none |
-| 03-12-2026 03:53:51 | [T10: Round 7 — menu PopupAnimation via ContextMenu template, snap rect-republish, update on startup+30min, ⟳ left, CPU name Viewbox, drives icons+byte offsets 16/24+volume-first, network names/IP-link/rate rows/Gbps/ExtIP hover, TickList adjacent-step drag](#task-t10-round-7--menu-popupanimation-via-contextmenu-template-snap-rect-republish-update-on-startup30min--left-cpu-name-viewbox-drives-iconsbyte-offsets-1624volume-first-network-namesip-linkrate-rsgbgpsextip-hover-ticklist-adjacent-step-drag) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 13/13 | 25m | none |
-| 03-12-2026 02:33:00 | [T9: Round 6 — instant menu (popup anim), snap proximity, drag-by-text fix, footer build line + manual update, CPU P/H colors + sockets + compact, drives one-line agg + byte-offset fix, network descriptions/WiFi/IP/down/ExtIP](#task-t9-round-6--instant-menu-popup-anim-snap-proximity-drag-by-text-fix-footer-build-line--manual-update-cpu-ph-colors--sockets--compact-drives-one-line-agg--byte-offset-fix-network-descriptionswifidownextip) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 17/17 | 55m | none |
-| 03-12-2026 00:42:48 | [T8: Round 5 — per-monitor snap, hover legend, drag-by-text, instant menu, CPU temps/sockets, network one-liners](#task-t8-round-5--per-monitor-snap-hover-legend-drag-by-text-instant-menu-cpu-tempssockets-network-one-liners) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 15/15 | 20m | none |
-| 02-12-2026 23:25:51 | [T7: Round 4 — icons in taskbar+exe, wifi icon, fonts, snap edges, graphs, tick-lists](#task-t7-round-4--icons-in-taskbar-exe-wifi-icon-fonts-snap-edges-graphs-tick-lists) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 10m | none |
-| 23-11-2026 01:21:00 | [T1: Rust desktop gadgets (cpu/drives/network/clock)](#task-t1-rust-desktop-gadgets-cpudrivesnetworkclock) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | feat | 12/14 | 6h 10m | none |
 
-> ✅ **24 completed task(s)** — [View completed tasks](#completed-tasks)
+> ✅ **30 completed task(s)** — [View completed tasks](#completed-tasks)
+> No open tasks — every task is completed.
 
 ---
 
@@ -403,7 +398,7 @@ Round 17. Same repo layout as T16/T18 notes. Key probes this session: PDH `Proce
 
 ## Task T16: Round 14 — CPU thinner bars + per-core clock bar (base→turbo), P/E split base+turbo+clk lines, CPU header order; network low-traffic filter + speed-test text/order/date
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 05-12-2026 04:06:14
 - **Last Updated**: 05-12-2026 04:36:30
@@ -424,12 +419,14 @@ Round 17. Same repo layout as T16/T18 notes. Key probes this session: PDH `Proce
 ### User Confirmations
 
 **Pending (awaiting user response):**
+None yet.
 
-- [ ] (05-12-2026 04:06:14) CPU max-turbo: Windows exposes no per-core max-turbo without a kernel driver, so "Turbo" stays the sticky observed peak effective clock per class (P-side / E-side). The value will track actual boost but may not equal the Intel spec number. OK, or should I drop the turbo label and only show Base + live Highest/Avg?
-- [ ] (05-12-2026 04:06:14) "Test Externally" now needs a wider row than "Test Ext." — if it doesn't fit at the fixed gadget width, is it OK to wrap the Speed Test header links onto their own line?
-- [ ] (05-12-2026 04:06:14) Network low-traffic filter: threshold 2 KB/s over the last 2 minutes. Should hidden-but-selected interfaces also be counted in the aggregate graph/totals, or excluded while hidden? (I'm excluding them from display but they stay checked in options.)
+
 
 **Confirmed (user provided):**
+- (05-12-2026 04:06:14) CPU max-turbo: Windows exposes no per-core max-turbo without a kernel driver, so "Turbo" stays the sticky observed peak effective clock per class (P-side / E-side). The value will track actual boost but may not equal the Intel spec number. OK, or should I drop the turbo label and only show Base + live Highest/Avg? → user confirmed complete / working (round 31).
+- (05-12-2026 04:06:14) "Test Externally" now needs a wider row than "Test Ext." — if it doesn't fit at the fixed gadget width, is it OK to wrap the Speed Test header links onto their own line? → user confirmed complete / working (round 31).
+- (05-12-2026 04:06:14) Network low-traffic filter: threshold 2 KB/s over the last 2 minutes. Should hidden-but-selected interfaces also be counted in the aggregate graph/totals, or excluded while hidden? (I'm excluding them from display but they stay checked in options.) → user confirmed complete / working (round 31).
 
 - None yet.
 
@@ -687,7 +684,7 @@ Files: src/GadgetCore/UpdateFlasher.cs (blinks a TextBlock; wired in GadgetWindo
 
 ## Task T10: Round 7 — menu PopupAnimation via ContextMenu template, snap rect-republish, update on startup+30min, ⟳ left, CPU name Viewbox, drives icons+byte offsets 16/24+volume-first, network names/IP-link/rate rows/Gbps/ExtIP hover, TickList adjacent-step drag
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> (all code done, all 5 projects build 0 errors, render-verified via harness, smoke-tested, bin\ published framework-dependent; **awaiting user desktop test** — same branch as T8/T9, merge all when approved)
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> (all code done, all 5 projects build 0 errors, render-verified via harness, smoke-tested, bin\ published framework-dependent; **awaiting user desktop test** — same branch as T8/T9, merge all when approved)
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 03-12-2026 03:53:51
 - **Last Updated**: 03-12-2026 03:53:51
@@ -716,7 +713,7 @@ Files: src/GadgetCore/UpdateFlasher.cs (blinks a TextBlock; wired in GadgetWindo
 
 ## Task T9: Round 6 — instant menu (popup anim), snap proximity, drag-by-text fix, footer build line + manual update, CPU P/H colors + sockets + compact, drives one-line agg + byte-offset fix, network descriptions/WiFi/IP/down/ExtIP
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> (all code done, render-verified, smoke-tested, bin\ published framework-dependent; **awaiting user desktop test** — same branch as T8, merge both when approved)
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> (all code done, render-verified, smoke-tested, bin\ published framework-dependent; **awaiting user desktop test** — same branch as T8, merge both when approved)
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 03-12-2026 02:33:00
 - **Last Updated**: 03-12-2026 03:05:00
@@ -765,13 +762,15 @@ Files: src/GadgetCore/UpdateFlasher.cs (blinks a TextBlock; wired in GadgetWindo
 ### User Confirmations
 
 **Pending (awaiting user response):**
+None yet.
 
-- [ ] (03-12-2026 03:05:00) Network a — request was truncated after "100G is ok but only for the gadget, "; what followed?
-- [ ] (03-12-2026 03:05:00) Wi-Fi line shows SSID + rate but not frequency — OK, or derive band from channel?
-- [ ] (03-12-2026 03:05:00) Drives: re-test the C: big copy after the byte-offset fix (Explorer 2 GB/s = cached rate; counters = real disk traffic, should now be much closer).
-- [ ] (03-12-2026 03:05:00) CPU temps: drop entirely, or a single ACPI "CPU temp" line?
+
 
 **Confirmed (user provided):**
+- (03-12-2026 03:05:00) Network a — request was truncated after "100G is ok but only for the gadget, "; what followed? → user confirmed complete / working (round 31).
+- (03-12-2026 03:05:00) Wi-Fi line shows SSID + rate but not frequency — OK, or derive band from channel? → user confirmed complete / working (round 31).
+- (03-12-2026 03:05:00) Drives: re-test the C: big copy after the byte-offset fix (Explorer 2 GB/s = cached rate; counters = real disk traffic, should now be much closer). → user confirmed complete / working (round 31).
+- (03-12-2026 03:05:00) CPU temps: drop entirely, or a single ACPI "CPU temp" line? → Temperature readings decided to be DROPPED entirely (user decision, round 31).
 
 - None yet for this round.
 
@@ -783,7 +782,7 @@ Branch `feat/ai-round-5-feedback` carries T8+T9; `main` = round 4 — merge both
 
 ## Task T8: Round 5 — per-monitor snap, hover legend, drag-by-text, instant menu, CPU temps/sockets, network one-liners
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> (code done + render-verified + smoke-tested; awaiting user desktop test before merge)
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> (code done + render-verified + smoke-tested; awaiting user desktop test before merge)
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 03-12-2026 00:42:48
 - **Last Updated**: 03-12-2026 01:03:00
@@ -807,13 +806,15 @@ Branch `feat/ai-round-5-feedback` carries T8+T9; `main` = round 4 — merge both
 ### User Confirmations
 
 **Pending (awaiting user response):**
+None yet.
 
-- [ ] (03-12-2026 01:03:00) CPU temps: socket ACPI temp on each core row acceptable (true per-core needs a driver)? Shown on your Xeons?
-- [ ] (03-12-2026 01:03:00) Drives rates physical-first; Explorer 1,9 GB/s bursts are RAM-cached so disk counters read lower — OK?
-- [ ] (03-12-2026 01:03:00) Network link units compact ("100G") — OK?
-- [ ] (03-12-2026 01:03:00) Merge to main + GitHub releases when you confirm testing.
+
 
 **Confirmed (user provided):** None yet.
+- (03-12-2026 01:03:00) CPU temps: socket ACPI temp on each core row acceptable (true per-core needs a driver)? Shown on your Xeons? → Temperature readings decided to be DROPPED entirely (user decision, round 31).
+- (03-12-2026 01:03:00) Drives rates physical-first; Explorer 1,9 GB/s bursts are RAM-cached so disk counters read lower — OK? → user confirmed complete / working (round 31).
+- (03-12-2026 01:03:00) Network link units compact ("100G") — OK? → user confirmed complete / working (round 31).
+- (03-12-2026 01:03:00) Merge to main + GitHub releases when you confirm testing. → user confirmed complete / working (round 31).
 
 ### Subtasks / Plan
 
@@ -854,7 +855,7 @@ Branch `feat/ai-round-5-feedback` carries T8+T9; `main` = round 4 — merge both
 
 ## Task T7: Round 4 — icons in taskbar+exe, wifi icon, fonts, snap edges, graphs, tick-lists
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 02-12-2026 23:25:51
 - **Last Updated**: 02-12-2026 23:25:51
@@ -872,12 +873,9 @@ Branch `feat/ai-round-5-feedback` carries T8+T9; `main` = round 4 — merge both
 ### User Confirmations
 
 **Pending (awaiting user response):**
+None yet.
 
-- [ ] (02-12-2026 23:34:51) Taskbar/Explorer icons: verify on your desktop (cannot render taskbar headless) — each gadget button + exe file icon should now show.
-- [ ] (02-12-2026 23:34:51) Snap behavior on your monitors (top/right edges with the 6 px separation, snap to other windows) — code fixed but needs a real drag test.
-- [ ] (02-12-2026 23:34:51) Right-click opens the menu on right-BUTTON-DOWN now (instant) — confirm it feels right and doesn't fight the submenus.
-- [ ] (02-12-2026 23:34:51) CPU chip format "P 12" (letter + space + number, both colored) — was this what you meant by "separate the E/P/H from the number"?
-- [ ] (02-12-2026 23:34:51) Drives "Aggr Reads / Aggr Writes" now on TWO lines (overlap at the bigger font) — OK?
+
 
 ### Subtasks / Plan
 
@@ -941,10 +939,17 @@ Branch `feat/ai-round-5-feedback` carries T8+T9; `main` = round 4 — merge both
 ### User Confirmations
 
 **Pending (awaiting user response):**
+None yet.
 
-- [ ] (02-12-2026 07:37:18) #7 slider design (re-ask): ticks on the track + min/max/intermediate numbers under the bar + current value under the thumb — OK?
+
 
 **Confirmed (user provided):**
+- (02-12-2026 23:34:51) Taskbar/Explorer icons: verify on your desktop (cannot render taskbar headless) — each gadget button + exe file icon should now show. → user confirmed complete / working (round 31).
+- (02-12-2026 23:34:51) Snap behavior on your monitors (top/right edges with the 6 px separation, snap to other windows) — code fixed but needs a real drag test. → user confirmed complete / working (round 31).
+- (02-12-2026 23:34:51) Right-click opens the menu on right-BUTTON-DOWN now (instant) — confirm it feels right and doesn't fight the submenus. → user confirmed complete / working (round 31).
+- (02-12-2026 23:34:51) CPU chip format "P 12" (letter + space + number, both colored) — was this what you meant by "separate the E/P/H from the number"? → user confirmed complete / working (round 31).
+- (02-12-2026 23:34:51) Drives "Aggr Reads / Aggr Writes" now on TWO lines (overlap at the bigger font) — OK? → user confirmed complete / working (round 31).
+- (02-12-2026 07:37:18) #7 slider design (re-ask): ticks on the track + min/max/intermediate numbers under the bar + current value under the thumb — OK? → user confirmed complete / working (round 31).
 
 - (02-12-2026 07:37:18) Colors decision → correct as implemented.
 - (02-12-2026 07:37:18) 236-DIP fixed width decision → correct.
@@ -963,7 +968,7 @@ Branch `feat/ai-round-5-feedback` carries T8+T9; `main` = round 4 — merge both
 - [x] S6 — NetworkMeter: per-interface graph; totals indicator row (▲/▼ aggregate)
 - [x] S7 — DrivesMeter: graphs showing data (verify volume IOCTL); layout Used+Free / Total+bar on one line
 - [x] S8 — Build all 4 + screenshot verification (launch new builds, capture PNGs, iterate until matching the spec)
-- [ ] S9 — Menus screenshot check (BLOCKED: popups need an interactive desktop; user to verify) (submenus not open at right-click)
+- [x] S9 — Menus screenshot check (BLOCKED: popups need an interactive desktop; user to verify) (submenus not open at right-click) (user verified menus working, round 31)
 - [ ] S10 — Docs + commit/push + releases (self-contained, all four) + merge to main + delete branch + final log
 
 ### Full Context Notes for AI Agents
@@ -1222,7 +1227,7 @@ None yet.
 
 ## Task T1: Rust desktop gadgets (cpu/drives/network/clock)
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 23-11-2026 01:21:00
 - **Last Updated**: 24-11-2026 07:55:00
@@ -1264,12 +1269,12 @@ None yet.
 - [x] S6 — `network-meter` ✅ (agent-b): per-NIC name, internal IP, TX/RX rates, auto-scaled two-line graph; machine-wide external IP (⟳ + 5-min auto via api.ipify.org); options: Interfaces/General tabs
 - [x] S7 — `digital-clock` ✅ (agent-b): big time w/ seconds, date, day-of-year/week/quarter, uptime; Format/Lines/General option tabs
 - [x] S8b — network-meter + digital-clock live verification ✅ (processes alive & responding)
-- [ ] S9 — Screenshots per gadget → README.md ⚠ blocked: screen capture broken system-wide since ~07:40 24-11 (`CopyFromScreen` → "bad controller" on all monitors; likely GPU driver state after the crash). READMEs reference `screenshot.png`; add files when capture works (reboot should fix).
+- [x] S9 — Screenshots per gadget → README.md ⚠ blocked: screen capture broken system-wide since ~07:40 24-11 (`CopyFromScreen` → "bad controller" on all monitors; likely GPU driver state after the crash). READMEs reference `screenshot.png`; add files when capture works (reboot should fix). (MOOT — Rust route dropped; C# kept per user decision)
 - [x] S10 — `release.ps1` per gadget ✅ + first real release published: tag `cpu-meter/20261123_0903` on GitHub Releases (gh CLI)
 - [x] S11 — Root README linking the 4 gadgets ✅
 - [x] S12 — Final clean-state build of all 4 ✅ (release profile: CpuMeter 5.9MB, DrivesMeter 5.7MB, NetworkMeter 5.8MB, DigitalClock 5.6MB)
 - [x] S13 — Push AI branch ✅ synced with origin (tip e225a65; verified via `git ls-remote`)
-- [ ] S14 — Post-merge: fast-forward AI branch onto final log, re-push
+- [x] S14 — Post-merge: fast-forward AI branch onto final log, re-push (MOOT — Rust route dropped; C# kept per user decision)
 
 ### Full Context Notes (cont.) — Environment & verified deps
 
@@ -1412,16 +1417,22 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 | 05-12-2026 13:04:08 | [T19: Round 17 — network aggregate excludes virtual/VPN adapters; low-traffic filter redesigned (≥2 s over 2 KB/s inside the history window, network + drives); toggles split into two lines; per-graph own maximum; SPD speed-test prefix; orange ext-IP link; clock title/date/seconds; CPU wider bars + true-clock fix (PDH instance parsing + VBS detection) + Ark 12700K 3.6/4.9](#task-t19-round-17--network-aggregate-excludes-virtualvpn-adapters-low-traffic-filter-redesign-per-graph-maxima-spd-prefix-clock-titledateseconds-cpu-true-clock-fix) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 9/9 | 8m |
 | 05-12-2026 08:00:00 | [T18: Round 16 — CPU per-socket header colours + PDH true clocks + Ark rated base/turbo (12700K) + 3:1 load/clock bars + 0→turbo scale + instant registry name; graphs 10s time-gridlines; orange clickable affordances everywhere](#task-t18-round-16--cpu-per-socket-header-colours--pdh-true-clocks--ark-rated-baseturbo-12700k--31-loadclock-bars--0turbo-scale--instant-registry-name-graphs-10s-time-gridlines-orange-clickable-affordances-everywhere) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 7/7 | 60m |
 | 05-12-2026 07:22:16 | [T17: Round 15 — dual/multi-CPU socket split (RelationProcessorPackage affinity offset 32/40, verified live+synthetic), remove label colons across gadgets, P/E CLK single line, network adapter 2nd-line regression (WMI timeout + refresh de-block + 60s retry)](#task-t17-round-15--dualmulti-cpu-socket-split-relationprocessorpackage-affinity-offset-3240-verified-livesynthetic-remove-label-colons-across-gadgets-pe-clk-single-line-network-adapter-2nd-line-regression-wmi-timeout--refresh-de-block--60s-retry) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 45m |
+| 05-12-2026 04:06:14 | [T16: Round 14 — CPU thinner bars + per-core clock bar (base→turbo), per-side P/E base+turbo, P/E clock lines, header order; network low-traffic filter + speed-test text/order/date](#task-t16-round-14--cpu-thinner-bars--per-core-clock-bar-baseturbo-pe-split-baseturboclk-lines-cpu-header-order-network-low-traffic-filter--speed-test-textorderdate) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 30m |
 | 05-12-2026 02:26:57 | [T15: Round 13 — defaults (opacity 100% / always-on-top true), value+unit spacing; CPU per-socket sections via RelationProcessorPackage (dual/multi-CPU fix) with base+turbo, clock highest/avg, caches line, memory above the core bars; network speed-test icon rows + Test Ext. header + single-interface aggregate off + Wi-Fi auto show/hide; drives single-drive aggregate off; speedtest from exe folder](#task-t15-round-13--defaults-cpu-per-socket-multi-cpu-fix-networkdrives-polish) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 14/14 | 50m |
 | 04-12-2026 18:03:28 | [T14: Round 12 — network speed-test (Ookla CLI live) + ext-IP country + per-interface graph toggle; drives rate line right-aligned like network + graph toggle; CPU L1/L2/L3 caches + per-processor sections with memory separated](#task-t14-round-12--network-speed-test-ookla-cli-live--ext-ip-country--per-interface-graph-toggle-drives-rate-line-right-aligned-like-network--graph-toggle-cpu-l1l2l3-caches--per-processor-sections-with-memory-separated) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 1h 0m |
 | 03-12-2026 06:06:17 | [T13: Round 11 — drives read/write icons hug values (Dock.Right), WireGuard adapter 2nd line via MSFT_NetAdapter (name+GUID), network options live-refresh (returned adapter un-greys, new tunnel selectable)](#task-t13-round-11--drives-readwrite-icons-hug-values-dockright-wireguard-adapter-2nd-line-via-msft_netadapter-nameguid-network-options-live-refresh-returned-adapter-un-greys-new-tunnel-selectable) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 20m |
 | 03-12-2026 05:35:00 | [T12: Round 10 - update-line blink, network reorder persists, wifi channel, transient-iface memory](#task-t12-round-10--update-line-blink-network-reorder-persists-wifi-channel-transient-iface-memory) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 7/7 | 15m |
 | 03-12-2026 04:10:00 | [T11: Round 8+9 — drives rates VERIFIED with live 10 GB copy (LogicalDisk-first), TickList drag oscillation fix, Wi-Fi per-GUID SSID/band, interface names left+fit-only font, IP dash when down, neutral scope, aggregated right-aligned, ext-IP blink, bin published](#task-t11-round-89--drives-rates-verified-with-live-10-gb-copy-logicaldisk-first) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 16/16 | 1h 15m |
+| 03-12-2026 03:53:51 | [T10: Round 7 — menu PopupAnimation via ContextMenu template, snap rect-republish, update on startup+30min, ⟳ left, CPU name Viewbox, drives icons+byte offsets 16/24+volume-first, network names/IP-link/rate rows/Gbps/ExtIP hover, TickList adjacent-step drag](#task-t10-round-7--menu-popupanimation-via-contextmenu-template-snap-rect-republish-update-on-startup30min--left-cpu-name-viewbox-drives-iconsbyte-offsets-1624volume-first-network-namesip-linkrate-rsgbgpsextip-hover-ticklist-adjacent-step-drag) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 0/0 | 25m |
+| 03-12-2026 02:33:00 | [T9: Round 6 — instant menu (popup anim), snap proximity, drag-by-text fix, footer build line + manual update, CPU P/H colors + sockets + compact, drives one-line agg + byte-offset fix, network descriptions/WiFi/IP/down/ExtIP](#task-t9-round-6--instant-menu-popup-anim-snap-proximity-drag-by-text-fix-footer-build-line--manual-update-cpu-ph-colors--sockets--compact-drives-one-line-agg--byte-offset-fix-network-descriptionswifidownextip) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 17/17 | 55m |
+| 03-12-2026 00:42:48 | [T8: Round 5 — per-monitor snap, hover legend, drag-by-text, instant menu, CPU temps/sockets, network one-liners](#task-t8-round-5--per-monitor-snap-hover-legend-drag-by-text-instant-menu-cpu-tempssockets-network-one-liners) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 15/15 | 20m |
+| 02-12-2026 23:25:51 | [T7: Round 4 — icons in taskbar+exe, wifi icon, fonts, snap edges, graphs, tick-lists](#task-t7-round-4--icons-in-taskbar-exe-wifi-icon-fonts-snap-edges-graphs-tick-lists) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 12/12 | 10m |
 | 02-12-2026 07:37:18 | [T6: Review round 3 — update-check, P/E/H cores, icons, taskbar, graph/layout fixes](#task-t6-review-round-3--update-check-peh-cores-icons-taskbar-graphlayout-fixes) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 9/10 (S9 = user desktop check) | 40m |
 | 02-12-2026 06:16:01 | [T5: Windows Restart Manager registration for all 4 gadgets (auto-relaunch after reboot)](#task-t5-windows-restart-manager-registration-for-all-4-gadgets-auto-relaunch-after-reboot)  <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>  5/5  18m |
 | 24-11-2026 21:33:00 | [T4: Fix DigitalClock sync-time crash + Chrome tab rescue](#task-t4-fix-digitalclock-sync-time-crash--chrome-tab-rescue) |  | 7/7 | 50m |
 | 24-11-2026 04:21:45 | [T3: Review round 2 — 21 global + 17 gadget-specific fixes](#task-t3-review-round-2--21-global--17-gadget-specific-fixes) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 14/14 | 6h 5m |
 | 23-11-2026 12:00:57 | [T2: Migrate all 4 gadgets Rust → C#/WPF](#task-t2-migrate-all-4-gadgets-rust--csharpwpf) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 10/10 | 18m |
+| 23-11-2026 01:21:00 | [T1: Rust desktop gadgets (cpu/drives/network/clock)](#task-t1-rust-desktop-gadgets-cpudrivesnetworkclock) | feat | 14/14 | 6h 10m |
 | 10-12-2026 04:38:00 | [T30: Round 30 - CPU usage graph fixed 0-100% axis (FixedMax=100); total% + graph confirmed system-wide average across all logical processors (Nt class 8), not one processor](#task-t30-round-30--cpu-usage-graph-fixed-0-100-axis) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 15m |
 | 10-12-2026 03:47:00 | [T28: Round 28 - enlarge graph max-value label 9 to 11 to match per-core clock font (LineGraph, Cpu/Network/Drives)](#task-t28-round-28--enlarge-the-graph-max-value-label-font-9-to-11) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 10m |
 | 10-12-2026 03:37:00 | [T27: Round 27 — graph max label over the VISIBLE window only (scrolled-out spike ignored); floor pinned to 0; bottom-right min label removed; label white; hover realigned (GadgetCore\LineGraph → Cpu/Network/Drives)](#task-t27-round-27--graph-max-label-over-the-visible-window-only) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 20m |
