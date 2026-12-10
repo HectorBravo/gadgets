@@ -13,7 +13,7 @@ Shows, top to bottom:
 - **Per-core rows** — `P/H/E n` label, load bar (2/3 of the bar space), clock bar
   (1/3, scaled 0 → max turbo, coloured by clock step), live MHz and %; SMT threads
   show no clock (the silicon reports one clock per physical core)
-- Mini history graph of total CPU load
+- Mini history graph of total CPU load (fixed **0–100%** axis; the white top-right label is the max of the visible points)
 
 Clock sources, in priority order:
 
@@ -27,6 +27,8 @@ Right-click anywhere for the common menu: **Always on top**, **Scale**
 (100–200%), **Opacity** (20–100%), **Options…**, **Exit**. The window drags by
 its header and snaps to screen edges and other gadgets. Settings persist in
 `%APPDATA%\CpuMeter\config.json`.
+
+Options → **General**: graph height and history length.
 
 ## Build
 
