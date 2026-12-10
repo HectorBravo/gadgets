@@ -18,7 +18,7 @@ Above the adapters:
   when there is no internet. It re-fetches on every link up/down transition (with
   delayed retries at +3/+8/+20 s so VPN/tunnel switches settle), every 5 minutes,
   and on demand (⟳).
-- **Country** line with the country's **flag emoji** (e.g. "Spain 🇪🇸").
+- **Country** line — an embedded **flag image** (from flagcdn) next to the country name; the whole line is an orange link that opens that country in **Google Maps** in the default browser.
 - **Last Change** line — when the external IP last changed
   ("Last Change 06 Dic 2026 18:33:21"); blinks on every update, including the
   first value after gadget start.
@@ -36,9 +36,12 @@ Right-click anywhere for the common menu: **Always on top**, **Scale**
 (100–200%), **Opacity** (20–100%), **Options…**, **Exit**. Settings persist in
 `%APPDATA%\NetworkMeter\config.json`.
 
-Options → **Interfaces**: pick Auto (all connected adapters) or specific ones.
-Options → **General**: graph height, history length, external-IP refresh interval,
-low-traffic filter.
+Options → **Interfaces**: tick the adapters to show (drag to reorder; the list
+live-refreshes while the window is open, so a tunnel that just appeared is offered).
+Options → **Graphs**: graph height and history length.
+Options → **Units**: upload/download rate unit (Auto / GB/s / MB/s / KB/s).
+Options → **Misc**: "Show external IP line" toggle. (The low-traffic filter is not a
+checkbox here — it is the toggle line on the gadget itself.)
 
 ## Build
 
