@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -6,12 +6,22 @@
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyName>NetworkMeter</AssemblyName>
     <RootNamespace>HectorBravo.Gadgets.NetworkMeter</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="System.Management" Version="8.0.0" />
     <ProjectReference Include="..\GadgetCore\GadgetCore.csproj" />
   </ItemGroup>
 
+  <!-- r22 net-a: embedded country flag images (flagcdn.com w40 PNGs, ~54 KB total).
+       EmbeddedResource (NOT Resource) so each PNG keeps a readable manifest-resource
+       name — WPF Resource items are packed into .g.resources and cannot be enumerated. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Flags\**\*.png" />
+  </ItemGroup>
+
 </Project>
+

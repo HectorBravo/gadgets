@@ -16,5 +16,13 @@ public class DrivesSettings : BaseSettings
 
     /// <summary>Unit for both reads and writes (#D5).</summary>
     public RateUnit ReadWriteUnit { get; set; } = RateUnit.Auto;
+
+    /// <summary>Hide drives without activity (r17 drives-b, same rule as the network meter):
+    /// a drive is shown only when its max read/write exceeded 2 KB/s in at least 2 different
+    /// seconds inside the history window; with no history yet it stays hidden (default on).</summary>
+    public bool FilterLowTraffic { get; set; } = true;
+
+    /// <summary>Graph history length in seconds (#g round 4 — default 2 min, max 10).</summary>
+    public double HistorySeconds { get; set; } = 120;
 }
 

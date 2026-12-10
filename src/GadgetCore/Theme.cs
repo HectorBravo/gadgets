@@ -37,6 +37,7 @@ public static class Theme
     public static readonly Brush GraphBg   = Frozen(Color.FromArgb(255, 6, 8, 12));
     public static readonly Pen GridPen     = FrozenPen(Hex("#1c2130"));
     public static readonly Pen BorderPen   = FrozenPen(Hex("#46506e"));
+    public static readonly Pen TimeGridPen = FrozenPen(Hex("#2f3e5c"));   // vertical 10-second slots (r16 global-b)
 
     /// <summary>Green → yellow → red ramp for a 0..1 usage fraction (percent-of-load values keep this).</summary>
     public static Brush Usage(double frac) =>
@@ -52,7 +53,12 @@ public static class Theme
     public static readonly FontFamily Ui = new("Segoe UI");
     public static readonly FontFamily Mono = new("Consolas, Courier New, monospace");
 
+    /// <summary>Standard size for gadget body labels and values (#f round 4 — bigger, closer to the originals).</summary>
+    public const double Body = 13;
+
     private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
     private static Pen FrozenPen(Color c) { var p = new Pen(new SolidColorBrush(c), 1); p.Freeze(); return p; }
+    /// <summary>Frozen brush from a hex string — for palette arrays outside the theme (r16).</summary>
+    public static Brush FrozenBrush(string hex) => Frozen(Hex(hex));
 }
 

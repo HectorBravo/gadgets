@@ -28,7 +28,39 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
     private readonly Border _panel;
     private readonly Grid _layout;
     private readonly TextBlock _updateLine;
+    private TextBlock _checkBtn = null!;
     private readonly UpdateFlasher _flasher;
+
+    // footer-line state (r6d): build stamp ↔ flashing update notice ↔ transient status
+    private enum UpdateMode { Build, Update, Status }
+    private UpdateMode _mode = UpdateMode.Build;
+    private string? _statusMsg;
+    private DateTime _statusUntil;
+    private bool _checking;
+
+    /// <summary>Manual "check now" callback (wired by UpdateNotifier).</summary>
+    public Func<Task>? OnManualCheck { get; set; }
+
+    private DispatcherTimer? _statusExpiry;
+
+    /// <summary>Shows a transient (8 s) muted message on the footer line (r6d).</summary>
+    public void SetUpdateStatus(string msg)
+    {
+        _statusMsg = msg;
+        _statusUntil = DateTime.Now.AddSeconds(8);
+        RefreshUpdateLineVisibility();
+        // r29 CPU: one-shot expiry instead of a 1 s polling timer — refresh once when the
+        // message expires, then stop.
+        _statusExpiry?.Stop();
+        _statusExpiry = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+        _statusExpiry.Tick += (_, _) =>
+        {
+            _statusExpiry?.Stop();
+            _statusExpiry = null;
+            RefreshUpdateLineVisibility();
+        };
+        _statusExpiry.Start();
+    }
 
     /// <summary>Set by the gadget to open its Options window from the menu.</summary>
     public Action? OpenOptions { get; set; }
@@ -47,9 +79,12 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
 
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;                 // gadgets are never user-resizable
-        AllowsTransparency = true;                        // rounded corners + window opacity
+        // r29 CPU: NO AllowsTransparency — per-pixel transparency forces WPF into
+        // SOFTWARE rendering (every tick re-rasterizes the whole window on the CPU).
+        // Windows 11 DWM rounds top-level window corners on its own, and Window.Opacity
+        // still fades the window via layered alpha (GPU-composited).
         ShowInTaskbar = true;                             // taskbar button: switch / close (system menu)
-        Background = Brushes.Transparent;
+        Background = Theme.PanelBg;                      // opaque panel color (was Transparent for per-pixel alpha)
         SizeToContent = SizeToContent.WidthAndHeight;     // exactly the space content needs
         Topmost = s.AlwaysOnTop;
         Opacity = Math.Clamp(s.Opacity, 0.2, 1.0);
@@ -67,23 +102,51 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         _panel.Child = _layout;
         Content = _panel;
 
-        // bottom-of-gadget update line (flashing light blue) — hidden until an update exists
+        // ── footer line (r6d): ALWAYS visible. Normally shows the build stamp; hosts the
+        //    flashing update notice when one exists; ⟳ re-checks manually on demand ──
+        var footer = new Grid { Margin = new Thickness(6, 2, 6, 3) };
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });   // ⟳ on the LEFT (r7d)
+        footer.ColumnDefinitions.Add(new ColumnDefinition());                              // build/update text
+
         _updateLine = new TextBlock
         {
-            Foreground = Theme.Blue,
-            FontSize = 11,
-            FontWeight = FontWeights.Bold,
-            TextAlignment = TextAlignment.Center,
-            Margin = new Thickness(6, 2, 6, 4),
-            Visibility = Visibility.Collapsed,
-            Cursor = Cursors.Hand,
+            Foreground = Theme.Muted,
+            FontSize = 10,
+            VerticalAlignment = VerticalAlignment.Center,
+            Tag = "clickable",                       // presses here never start a drag
         };
         _updateLine.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
-            if (_updateLine.Visibility == Visibility.Visible) OnUpdateClick?.Invoke();
+            if (_mode == UpdateMode.Update) OnUpdateClick?.Invoke();
         };
-        _layout.Children.Add(_updateLine);
+        Grid.SetColumn(_updateLine, 1); footer.Children.Add(_updateLine);
+
+        _checkBtn = new TextBlock
+        {
+            Text = "\u27F3",
+            Foreground = Theme.Orange,             // clickable affordances are orange (r16 global-c)
+            FontSize = 11,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 6, 0),
+            Cursor = Cursors.Hand,
+            ToolTip = "Check for updates now",
+            Tag = "clickable",
+        };
+        _checkBtn.MouseLeftButtonUp += async (_, e) =>
+        {
+            e.Handled = true;
+            if (_checking || OnManualCheck == null) return;
+            _checking = true; _checkBtn.Text = "\u2026";
+            try { await OnManualCheck(); } catch { /* offline etc. */ }
+            finally { _checking = false; _checkBtn.Text = "\u27F3"; RefreshUpdateLineVisibility(); }
+        };
+        Grid.SetColumn(_checkBtn, 0); footer.Children.Add(_checkBtn);
+
+        _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });                 // gadget content
+        _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });                 // footer
+        Grid.SetRow(footer, 1);
+        _layout.Children.Add(footer);
 
         _flasher = new UpdateFlasher(_updateLine);
 
@@ -113,14 +176,42 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         _scale.ScaleX = _scale.ScaleY = ScaleValue(s.Scale);
 
         MouseLeftButtonDown += OnMouseDown;
-        ContextMenuOpening += OnContextMenuOpening;       // instant, light menu at the cursor
+        ContextMenuOpening += OnContextMenuOpening;       // keyboard Menu key (mouse path = WndProc hook)
         LocationChanged += (_, _) => Snap.Publish(_snapName, new WindowInteropHelper(this).Handle);
+        StateChanged += (_, _) => SetTimersPaused(WindowState == WindowState.Minimized);   // r29 CPU
         Closing += (_, _) => { SaveGeometry(); Application.Current.Shutdown(); };
 
-        // keep the bottom update line in sync with UpdateLineProvider
-        var vt = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        vt.Tick += (_, _) => RefreshUpdateLineVisibility();
-        vt.Start();
+        // r29 CPU: the footer used to be re-evaluated by a 1 s polling timer; it is now
+        // event-driven — UpdateNotifier calls InvalidateUpdateLine() when an update appears,
+        // SetUpdateStatus() schedules its own one-shot expiry, and we paint once here.
+        RefreshUpdateLineVisibility();
+
+        // republish our rect periodically so OTHER gadgets always see a fresh rect while we
+        // sit still — without this their .rect goes stale (>10 s) and magnetism only starts
+        // working again after this window moves (r7b). r29 CPU: 2 s -> 9 s (the staleness
+        // cutoff in Snap.OtherRects is 10 s) — 4x fewer wake-ups + file writes per gadget.
+        var pt = new DispatcherTimer { Interval = TimeSpan.FromSeconds(9) };
+        pt.Tick += (_, _) => Snap.Publish(_snapName, new WindowInteropHelper(this).Handle);
+        RegisterPausableTimer(pt);
+        pt.Start();
+    }
+
+    // ── r29 CPU: pause gadget timers while the window is minimized ─────────────────
+    private readonly List<DispatcherTimer> _pausableTimers = new();
+    private bool _timersPaused;
+
+    /// <summary>Register a timer that stops while the window is minimized (gadgets use this
+    /// for their data timer). Paused timers restart automatically on restore.</summary>
+    protected void RegisterPausableTimer(DispatcherTimer timer) => _pausableTimers.Add(timer);
+
+    private void SetTimersPaused(bool paused)
+    {
+        if (_timersPaused == paused) return;
+        _timersPaused = paused;
+        foreach (var t in _pausableTimers)
+        {
+            if (paused) t.Stop(); else t.Start();
+        }
     }
 
     /// <summary>Content host inside the scaled panel (gadgets add their root here).</summary>
@@ -144,16 +235,40 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
     {
         string? txt = null;
         try { txt = UpdateLineProvider(); } catch { /* provider not ready */ }
-        if (string.IsNullOrEmpty(txt))
+
+        if (!string.IsNullOrEmpty(txt))
         {
-            _updateLine.Visibility = Visibility.Collapsed;
+            // update available → flashing light-blue, clickable (the current procedure).
+            // Use the flasher's OWN brush: overwriting Foreground with Theme.Blue here on
+            // every footer tick silently cancelled the animation (r10a — no blink seen).
+            _mode = UpdateMode.Update;
+            _updateLine.Text = txt;
+            _updateLine.Foreground = _flasher.Brush;
+            _updateLine.FontWeight = FontWeights.Bold;
+            _updateLine.Cursor = Cursors.Hand;
+            _flasher.Start();
+        }
+        else if (_statusMsg != null && DateTime.Now < _statusUntil)
+        {
+            // transient result of a manual check
+            _mode = UpdateMode.Status;
+            _updateLine.Text = _statusMsg;
+            _updateLine.Foreground = Theme.Muted;
+            _updateLine.FontWeight = FontWeights.Normal;
+            _updateLine.Cursor = Cursors.Arrow;
             _flasher.Stop();
         }
         else
         {
-            if (_updateLine.Text != txt) _updateLine.Text = txt;
-            _updateLine.Visibility = Visibility.Visible;
-            _flasher.Start();
+            // idle: the build stamp
+            _mode = UpdateMode.Build;
+            _updateLine.Text = UpdateService.BuildStamp == DateTime.MinValue
+            ? "build ?"                                  // stamp unavailable (never crash the UI)
+            : $"build {UpdateService.BuildStamp:yyyyMMdd HH:mm}";
+            _updateLine.Foreground = Theme.Muted;
+            _updateLine.FontWeight = FontWeights.Normal;
+            _updateLine.Cursor = Cursors.Arrow;
+            _flasher.Stop();
         }
     }
 
@@ -164,6 +279,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
     private void OnMouseDown(object sender, MouseButtonEventArgs e)
     {
         if (e.ButtonState != MouseButtonState.Pressed) return;
+        if (IsClickable(e.OriginalSource as DependencyObject)) return;   // links/buttons get the press, not the drag (r6)
 
         var hwnd = new WindowInteropHelper(this).Handle;
         Win32Drag.GetCursorPos(out var pt);
@@ -173,6 +289,19 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
 
         _dragActive = true;
         Mouse.Capture(this, CaptureMode.SubTree);
+    }
+
+    /// <summary>True when the press originated on an element tagged "clickable"
+    /// (Hyperlink runs included — they bubble as their parent TextBlock source).</summary>
+    private static bool IsClickable(DependencyObject? d)
+    {
+        while (d != null)
+        {
+            if (d is FrameworkElement fe && (fe.Tag as string) == "clickable") return true;
+            if (d is System.Windows.Documents.TextElement te) { d = te.Parent as DependencyObject; continue; }
+            try { d = VisualTreeHelper.GetParent(d); } catch { d = null; }
+        }
+        return false;
     }
 
     /// <summary>While captured, mouse-move reaches us even outside the window.</summary>
@@ -222,14 +351,82 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
             Win32Drag.SWP_NOSIZE | Win32Drag.SWP_NOZORDER | Win32Drag.SWP_NOACTIVATE);
     }
 
-    // ── right-click common menu (opens instantly, light styling) ──────────────
+    // ── right-click common menu: opens straight from WM_RBUTTONDOWN — the WPF routed
+    //    event may not fire until the mouse MOVES after the click (r5d) ─────────────
+    private ContextMenu? _openMenu;
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        (PresentationSource.FromVisual(this) as HwndSource)?.AddHook(MenuHook);
+    }
+
+    private IntPtr MenuHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WM_RBUTTONDOWN = 0x0204;
+        if (msg == WM_RBUTTONDOWN && _openMenu?.IsOpen != true)
+            Dispatcher.BeginInvoke(new Action(OpenMenu));
+        return IntPtr.Zero;
+    }
+
     private void OnContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
+        // the right-button hook already opened the menu (it also captured the mouse);
+        // this handler only covers the keyboard Menu key
+        if (_openMenu?.IsOpen != true) OpenMenu();
+        e.Handled = true;
+    }
+
+    private void OpenMenu()
+    {
         var menu = BuildMenu();
+        // the instant-show fix (r7a) lives in MenuStyle.ContextMenuTemplate: the PART_Popup
+        // of the ContextMenu template is created with PopupAnimation=None, so the default
+        // Slide fade that the WS_EX_LAYERED gadget window fails to composite until the next
+        // mouse pass is gone.
         menu.PlacementTarget = this;
-        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+
+        // exact cursor position (device px → screen DIP): PlacementMode.MousePoint would
+        // use the last WPF-known mouse point, which can be stale on a stationary click
+        Win32Drag.GetCursorPos(out var pt);
+        var dip = PointFromScreen(new Point(pt.X, pt.Y));
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.AbsolutePoint;
+        menu.HorizontalOffset = Left + dip.X;
+        menu.VerticalOffset = Top + dip.Y;
+
+        _openMenu = menu;
+        menu.Opened += (_, _) =>
+        {
+            // keep the menu INSIDE the nearest monitor (submenus near the right edge used
+            // to flip to the left and vanish — r2#12): shift the whole popup if needed
+            if (_openMenu == null) return;
+            var src = PresentationSource.FromVisual(_openMenu) as HwndSource;
+            if (src?.CompositionTarget == null) return;
+            var rect = new System.Windows.Int32Rect(
+                (int)_openMenu.HorizontalOffset, (int)_openMenu.VerticalOffset,
+                (int)_openMenu.ActualWidth, (int)_openMenu.ActualHeight);
+            var sw = System.Windows.SystemParameters.VirtualScreenLeft;
+            var sh = System.Windows.SystemParameters.VirtualScreenTop;
+            var fixX = 0.0; var fixY = 0.0;
+            if (rect.X + rect.Width > sw + System.Windows.SystemParameters.VirtualScreenWidth)
+                fixX = sw + System.Windows.SystemParameters.VirtualScreenWidth - (rect.X + rect.Width) - 4;
+            if (rect.Y + rect.Height > sh + System.Windows.SystemParameters.VirtualScreenHeight)
+                fixY = sh + System.Windows.SystemParameters.VirtualScreenHeight - (rect.Y + rect.Height) - 4;
+            if (fixX != 0 || fixY != 0)
+            {
+                _openMenu.HorizontalOffset += fixX;
+                _openMenu.VerticalOffset += fixY;
+            }
+        };
+        menu.Closed += (_, _) => { if (_openMenu == menu) _openMenu = null; };
+
+        // THE fix for "menu only appears after I jiggle the mouse": this window is
+        // WS_EX_LAYERED (AllowsTransparency) and WPF popups with an animation are not
+        // shown by the layered-window compositor until the next mouse pass (r6a).
+        // ContextMenu has no PopupAnimation property — the app-wide implicit Popup style
+        // in MenuStyle.Apply sets PopupAnimation=None on the template's PART_Popup.
+
         menu.IsOpen = true;                           // shown on this very event — no delay
-        e.Handled = true;                             // suppress the default (deferred) open
     }
 
     private ContextMenu BuildMenu()
@@ -284,6 +481,22 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
                 s.Opacity = captured;
                 Opacity = captured;                   // panel is opaque → true 100% at 1.0
                 Cfg.Save();
+
+                // re-arm snapping after the opacity change (#4c): republish our rect and
+                // settle against neighbours once the new layered window is composited.
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    var hwnd = new WindowInteropHelper(this).Handle;
+                    var px = PhysicalLeftTop(out _, out _);
+                    var (sx, sy) = Snap.Apply(hwnd, px.x, px.y, _snapName);
+                    if (sx != px.x || sy != px.y)
+                    {
+                        var (dx, dy) = DeviceToDip(sx - px.x, sy - px.y);
+                        Left += dx; Top += dy;
+                    }
+                    Snap.Publish(_snapName, hwnd);
+                    SaveGeometry();
+                }), DispatcherPriority.Background);
             };
             opac.Items.Add(mi);
         }

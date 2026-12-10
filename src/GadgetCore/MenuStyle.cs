@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Markup;
 using System.Windows.Media;
 
@@ -43,6 +44,9 @@ public static class MenuStyle
         var rd = new ResourceDictionary();
         rd[typeof(ContextMenu)] = ContextMenuStyle();
         rd[typeof(MenuItem)] = MenuItemStyle();
+        // implicit Popup style: kill the fade/slide animation — on a WS_EX_LAYERED gadget
+        // window the animated context popup stays invisible until the next mouse pass (r6a)
+        rd[typeof(Popup)] = Style(typeof(Popup), (Popup.PopupAnimationProperty, PopupAnimation.None));
         rd[typeof(Separator)] = SeparatorStyle();
         rd[typeof(Window)] = Style(typeof(Window), (Window.BackgroundProperty, Frozen("#f6f8fa")));
         rd[typeof(TabControl)] = Style(typeof(TabControl), (TabControl.BackgroundProperty, Bg));
@@ -72,7 +76,32 @@ public static class MenuStyle
             (ContextMenu.BackgroundProperty, Bg),
             (TextBlock.ForegroundProperty, Fg),
             (ContextMenu.BorderBrushProperty, Outline),
-            (ContextMenu.FontSizeProperty, 12.0));
+            (ContextMenu.FontSizeProperty, 12.0),
+            (Control.TemplateProperty, ContextMenuTemplate()));   // PART_Popup with PopupAnimation=None → shows instantly on the layered window (r7a)
+
+    /// <summary>Light ContextMenu template whose PART_Popup uses PopupAnimation=None —
+    /// the default Slide fade is not composited on a WS_EX_LAYERED gadget window until the
+    /// next mouse move, which is the "menu only appears after I jiggle the mouse" bug (r7a).</summary>
+    private static ControlTemplate ContextMenuTemplate()
+    {
+        const string xaml =
+            "<ControlTemplate TargetType=\"{x:Type ContextMenu}\"" +
+            " xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"" +
+            " xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">" +
+            "<Popup x:Name=\"PART_Popup\" AllowsTransparency=\"True\" PopupAnimation=\"None\"" +
+            " Placement=\"{TemplateBinding Placement}\" PlacementTarget=\"{TemplateBinding PlacementTarget}\"" +
+            " HorizontalOffset=\"{TemplateBinding HorizontalOffset}\" VerticalOffset=\"{TemplateBinding VerticalOffset}\"" +
+            " IsOpen=\"{TemplateBinding IsOpen}\">" +
+            "<Border Background=\"#ffffff\" BorderBrush=\"#b9c3cf\" BorderThickness=\"1\"" +
+            " TextElement.Foreground=\"#000000\" SnapsToDevicePixels=\"True\">" +
+            "<ScrollViewer CanContentScroll=\"True\" VerticalScrollBarVisibility=\"Auto\" HorizontalScrollBarVisibility=\"Auto\">" +
+            "<ItemsPresenter Margin=\"2\"/>" +
+            "</ScrollViewer>" +
+            "</Border>" +
+            "</Popup>" +
+            "</ControlTemplate>";
+        return (ControlTemplate)XamlReader.Parse(xaml);
+    }
 
     private static Style SeparatorStyle() =>
         Style(typeof(Separator),
