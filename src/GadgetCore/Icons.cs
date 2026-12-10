@@ -62,14 +62,16 @@ public static class Icons
         new GeometryDrawing(B("#3fb950"), null,
             new EllipseGeometry(new Point(96, 80), 6, 6)));                // LED
 
-    // ── Network: blue globe with meridians + up/down arrows ─────────────────
+    // ── Network: wifi signal (blue concentric arcs + dot) ───────────────────
     public static readonly ImageSource Network = Make(
-        new GeometryDrawing(B("#1f6feb"), P("#79c0ff", 3),
-            new EllipseGeometry(new Point(58, 64), 36, 36)),               // globe
-        new GeometryDrawing(null, P("#cce4ff", 3),
-            G("M22,64 H94 M58,28 C40,44 40,84 58,100 M58,28 C76,44 76,84 58,100")),
-        new GeometryDrawing(B("#3fb950"), null, G("M104,40 L118,58 L90,58 Z")),   // up
-        new GeometryDrawing(B("#e3b341"), null, G("M104,88 L118,70 L90,70 Z")));  // down
+        new GeometryDrawing(null, P("#1f6feb", 9),
+            G("M18,52 A66,66 0 0 1 110,52")),                              // outer arc
+        new GeometryDrawing(null, P("#58a6ff", 9),
+            G("M33,68 A44,44 0 0 1 95,68")),                               // middle arc
+        new GeometryDrawing(null, P("#79c0ff", 9),
+            G("M47,84 A23,23 0 0 1 81,84")),                               // inner arc
+        new GeometryDrawing(B("#87cefa"), null,
+            new EllipseGeometry(new Point(64, 100), 9, 9)));               // dot
 
     // ── Clock: white face, dark rim, blue hands ──────────────────────────────
     public static readonly ImageSource Clock = Make(
@@ -79,4 +81,21 @@ public static class Icons
         new GeometryDrawing(null, P("#1f6feb", 6), G("M64,64 H84")),
         new GeometryDrawing(B("#1f6feb"), null,
             new EllipseGeometry(new Point(64, 64), 5, 5)));
+
+    /// <summary>
+    /// Rasterize a vector icon to a BitmapSource. Window.Icon must survive the
+    /// shell's HICON conversion — DrawingImage does not convert reliably, which is
+    /// why the taskbar buttons showed no icon. Call on the UI thread.
+    /// </summary>
+    public static ImageSource Raster(ImageSource vector, int size = 32)
+    {
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+            dc.DrawImage(vector, new Rect(0, 0, size, size));
+        var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(
+            size, size, 96, 96, PixelFormats.Pbgra32);
+        rtb.Render(dv);
+        rtb.Freeze();
+        return rtb;
+    }
 }

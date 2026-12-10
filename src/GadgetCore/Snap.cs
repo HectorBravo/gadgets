@@ -20,15 +20,16 @@ internal static class Win32Drag
 
 /// <summary>
 /// Magnet snap: a dragged gadget is pulled (with a small separation Gap) to monitor
-/// edges and to other gadgets' rects — both live during the drag and when it settles.
-/// Other gadgets publish their rect (device px) to %TEMP%\RustGadgets\<name>.rect.
+/// edges, other gadgets' rects and other top-level windows' top edges — both live
+/// during the drag and when it settles. Other gadgets publish their rect (device px)
+/// to %TEMP%\RustGadgets\<name>.rect.
 /// </summary>
 public static class Snap
 {
     /// <summary>Pull radius in device px: within this distance an edge "grabs" the window.</summary>
     private const int Threshold = 18;
 
-    /// <small>Separation kept between two gadgets / between a gadget and the screen edge.</small>
+    /// <summary>Separation kept between two gadgets / between a gadget and the screen edge.</summary>
     public const int Gap = 6;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -66,7 +67,7 @@ public static class Snap
 
     /// <summary>
     /// Adjust a proposed window position (device px) so it snaps — with Gap separation —
-    /// to monitor edges and other gadget rects. Returns the adjusted (x, y).
+    /// to monitor edges, other gadgets and other windows. Returns the adjusted (x, y).
     /// </summary>
     public static (int x, int y) Apply(IntPtr hwnd, int x, int y, string selfName)
     {
@@ -76,36 +77,54 @@ public static class Snap
         var xs = new List<int>();
         var ys = new List<int>();
 
-        // monitor work areas (taskbar aware) + full monitors — one per monitor
-        foreach (var mon in Monitors())
-        {
-            AddPair(xs, mon.rcWork.Left, mon.rcWork.Right, w);
-            AddPair(ys, mon.rcWork.Top, mon.rcWork.Bottom, h);
-            AddPair(xs, mon.rcMonitor.Left, mon.rcMonitor.Right, w);
-            AddPair(ys, mon.rcMonitor.Top, mon.rcMonitor.Bottom, h);
-        }
+        // magnets are limited to the monitor the gadget is (will be) on — other monitors'
+        // edges, gadgets and windows are ignored unless they span into this one (r5a)
+        var mons = Monitors().ToList();
+        if (mons.Count == 0) return (x, y);
+        var mine = OwnMonitor(mons, x, y, w, h);
 
-        // other gadgets' rects (magnet on all four sides, with separation)
+        // monitor work area (taskbar aware) — window stays INSIDE by Gap
+        AddPair(xs, mine.rcWork.Left, mine.rcWork.Right, w);
+        AddPair(ys, mine.rcWork.Top, mine.rcWork.Bottom, h);
+
+        // other gadgets' rects ON THIS MONITOR (magnet on all four sides, with separation).
+        // nearby only (r6b): a magnet applies only when the rects overlap on the
+        // perpendicular axis — a far window must not grab the gadget across the screen
         foreach (var (l, t, ow, oh) in OtherRects(selfName))
         {
+            if (!CenterIn(mine.rcMonitor, l + ow / 2, t + oh / 2)) continue;
             int oright = l + ow, obottom = t + oh;
-            AddPair(xs, l - w - Gap, oright + Gap, 0);      // our right ↔ their left / ours left ↔ their right
-            AddPair(ys, t - h - Gap, obottom + Gap, 0);
-            // edge alignment (left↔left, right↔right) without the gap on the same axis
-            xs.Add(l); xs.Add(oright - w);
-            ys.Add(t); ys.Add(obottom - h);
+            bool vOver = Math.Min(obottom, y + h) - Math.Max(t, y) > 16;   // side-to-side pairing
+            bool hOver = Math.Min(oright, x + w) - Math.Max(l, x) > 16;    // top/bottom pairing
+            if (vOver) { AddPair(xs, l - w - Gap, oright + Gap, 0); xs.Add(l); xs.Add(oright - w); }
+            if (hOver) { AddPair(ys, t - h - Gap, obottom + Gap, 0); ys.Add(t); ys.Add(obottom - h); }
+        }
+
+        // other top-level windows: snap their edges with the same Gap (best effort — see Windows());
+        // only those lying on this monitor, or spanning into it — and nearby only (r6b)
+        foreach (var (l, t, ww, wh) in OtherWindows(hwnd, mine.rcMonitor))
+        {
+            int oright = l + ww, obottom = t + wh;
+            bool vOver = Math.Min(obottom, y + h) - Math.Max(t, y) > 16;
+            bool hOver = Math.Min(oright, x + w) - Math.Max(l, x) > 16;
+            // only pair up when we would sit fully above/below or left/right — the classic "tile" feel
+            if (vOver) { AddPair(xs, l - w - Gap, oright + Gap, 0); xs.Add(l); xs.Add(oright - w); }
+            if (hOver) { AddPair(ys, t - h - Gap, obottom + Gap, 0); ys.Add(t); ys.Add(obottom - h); }
         }
 
         return (Nearest(x, xs), Nearest(y, ys));
     }
 
-    /// <summary>Add both snap positions of an axis (min edge, max edge minus extent).</summary>
+    /// <summary>
+    /// Add both snap positions of an axis: window kept Gap px INSIDE [minEdge, maxEdge].
+    /// extent = our size on that axis (0 for the already-offset gadget-pair positions).
+    /// </summary>
     private static void AddPair(List<int> list, int minEdge, int maxEdge, int extent)
     {
         if (extent > 0)
         {
-            list.Add(minEdge - Gap);              // our near edge just inside the monitor
-            list.Add(maxEdge + Gap - extent);     // our far edge just inside
+            list.Add(minEdge + Gap);                    // our near edge Gap inside the monitor
+            list.Add(maxEdge - Gap - extent);           // our far edge Gap inside the monitor
         }
         else
         {
@@ -113,6 +132,24 @@ public static class Snap
             list.Add(maxEdge);
         }
     }
+
+    /// <summary>The monitor whose area overlaps the proposed rect the most.</summary>
+    private static MONITORINFO OwnMonitor(List<MONITORINFO> mons, int x, int y, int w, int h)
+    {
+        MONITORINFO best = mons[0];
+        long bestA = -1;
+        foreach (var m in mons)
+        {
+            long iw = Math.Min(x + w, m.rcMonitor.Right) - Math.Max(x, m.rcMonitor.Left);
+            long ih = Math.Min(y + h, m.rcMonitor.Bottom) - Math.Max(y, m.rcMonitor.Top);
+            long a = iw > 0 && ih > 0 ? iw * ih : 0;
+            if (a > bestA) { bestA = a; best = m; }
+        }
+        return best;
+    }
+
+    private static bool CenterIn(RECT r, int cx, int cy) =>
+        cx >= r.Left && cx < r.Right && cy >= r.Top && cy < r.Bottom;
 
     private static IEnumerable<MONITORINFO> Monitors()
     {
@@ -151,6 +188,100 @@ public static class Snap
         return found;
     }
 
+    // ── other windows as snap partners ─────────────────────────────────────────
+    [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+    private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr64(IntPtr hWnd, int nIndex);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] private static extern int GetWindowLong32(IntPtr hWnd, int nIndex);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out RECT pv, int cb);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int pv, int cb);
+
+    private static int GWL(IntPtr hWnd, int nIndex) =>
+        IntPtr.Size == 8 ? (int)GetWindowLongPtr64(hWnd, nIndex) : GetWindowLong32(hWnd, nIndex);
+
+    private const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
+    private const int WS_CHILD = 0x40000000, WS_VISIBLE = 10485760;
+    private const int WS_EX_TOOLWINDOW = 0x00000080, WS_EX_NOACTIVATE = 0x08000000, WS_EX_LAYERED_TRANSPARENT_HIT = 0;
+    private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9, DWMWA_CLOAKED = 14;
+
+    private static readonly HashSet<string> SkipClasses = new(StringComparer.Ordinal)
+    {
+        "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Windows.UI.Core.CoreWindow",
+        "NotifyIconOverflowWindow", "XamlExplorerHostIslandWindow", "EdgeWindow", "Chrome_WidgetWin_2",
+    };
+
+    [ThreadStatic] private static IntPtr _selfHwnd;
+    [ThreadStatic] private static List<(int l, int t, int w, int h)>? _selfWins;
+
+    /// <summary>Visible top-level windows on (or spanning into) the given monitor, excluding
+    /// our own process, tool windows, cloaked and shell windows — real DWM bounds, snap magnets.</summary>
+    private static IEnumerable<(int l, int t, int w, int h)> OtherWindows(IntPtr self, RECT monRect)
+    {
+        var list = new List<(int, int, int, int)>();
+        _selfHwnd = self; _selfWins = list;
+        try
+        {
+            int selfPid = Environment.ProcessId;
+            EnumWindows((hWnd, _) =>
+            {
+                try
+                {
+                    if (hWnd == _selfHwnd || !IsWindowVisible(hWnd)) return true;
+
+                    int style = GWL(hWnd, GWL_STYLE), ex = GWL(hWnd, GWL_EXSTYLE);
+                    if ((style & (WS_CHILD | WS_VISIBLE)) != (WS_CHILD | WS_VISIBLE) && (style & WS_CHILD) != 0) return true;
+                    if ((style & WS_CHILD) != 0) return true;
+                    if ((ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) != 0) return true;
+
+                    // skip our own process (the other gadgets already magnet via .rect files)
+                    GetWindowThreadProcessId(hWnd, out int pid);
+                    if (pid == selfPid) return true;
+
+                    if (DwmGetWindowAttribute(hWnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return true;
+
+                    var cls = GetClass(hWnd);
+                    if (cls.Length > 0 && SkipClasses.Contains(cls)) return true;
+
+                    // real bounds (DWM excludes the invisible resize border); fall back to GetWindowRect
+                    RECT rc;
+                    if (DwmGetWindowAttribute(hWnd, DWMWA_EXTENDED_FRAME_BOUNDS, out rc, Marshal.SizeOf<RECT>()) != 0 &&
+                        !GetWindowRect(hWnd, out rc)) return true;
+
+                    int w = rc.Right - rc.Left, h = rc.Bottom - rc.Top;
+                    if (w < 80 || h < 60 || w > 7680 || h > 4320) return true;   // ignore slivers / full-screen wallpaper layers
+
+                    // same-monitor rule (r5a): ignore windows that do not meaningfully overlap
+                    // this monitor — a window spanning two monitors overlaps both and stays
+                    long iw = Math.Min(rc.Right, monRect.Right) - Math.Max(rc.Left, monRect.Left);
+                    long ih = Math.Min(rc.Bottom, monRect.Bottom) - Math.Max(rc.Top, monRect.Top);
+                    long area = iw > 0 && ih > 0 ? iw * ih : 0;
+                    long monArea = (long)(monRect.Right - monRect.Left) * (monRect.Bottom - monRect.Top);
+                    if (area < monArea / 8) return true;
+
+                    _selfWins!.Add((rc.Left, rc.Top, w, h));
+                }
+                catch { /* never break the drag */ }
+                return true;
+            }, IntPtr.Zero);
+        }
+        catch { /* best effort */ }
+        var res = _selfWins ?? list;
+        _selfWins = null;
+        return res;
+    }
+
+    [DllImport("user32.dll")] private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
+    private static string GetClass(IntPtr hWnd)
+    {
+        var sb = new System.Text.StringBuilder(64);
+        return GetClassName(hWnd, sb, sb.Capacity) > 0 ? sb.ToString() : "";
+    }
+
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out int lpdwProcessId);
+
     private static int Nearest(int v, List<int> targets)
     {
         int best = v, bestD = Threshold + 1;
@@ -162,4 +293,3 @@ public static class Snap
         return best;
     }
 }
-

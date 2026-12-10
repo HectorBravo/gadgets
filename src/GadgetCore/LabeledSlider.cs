@@ -105,10 +105,13 @@ public class LabeledSlider : StackPanel
             _ticks.Children.Add(line);
         }
 
-        // min, max + evenly spaced intermediate numbers (max 7 labels)
-        int labelEvery = Math.Max(1, steps / 6);
-        for (int i = 0; i <= steps; i += labelEvery)
+        // min, max + evenly spaced intermediate numbers — guaranteed min spacing so the
+        // right-most value never overlaps its neighbour (or the window edge)
+        int maxLabels = Math.Max(3, (int)(w / 52));
+        double lastX = double.MinValue;
+        for (int k = 0; k < maxLabels; k++)
         {
+            int i = (int)Math.Round(k * (double)steps / (maxLabels - 1));
             double x = w * i / steps;
             int v = _min + i * _step;
             var tb = new TextBlock
@@ -120,18 +123,11 @@ public class LabeledSlider : StackPanel
             tb.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double tx = x - tb.DesiredSize.Width / 2;
             tx = Math.Clamp(tx, 0, Math.Max(0, w - tb.DesiredSize.Width));
+            if (k != 0 && k != maxLabels - 1 && x - lastX < tb.DesiredSize.Width + 8) continue;
+            if (k == maxLabels - 1 && lastX > tx - 30) { /* keep max — it is the important one */ }
             Canvas.SetLeft(tb, tx);
             _labels.Children.Add(tb);
-        }
-
-        // always include the max label when the loop skipped it
-        int lastLabeled = steps - steps % labelEvery;
-        if (lastLabeled != steps)
-        {
-            var tb = new TextBlock { Text = _max + _suffix, FontSize = 9.5, Foreground = MenuStyle.Fg };
-            tb.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            Canvas.SetLeft(tb, Math.Max(0, w - tb.DesiredSize.Width));
-            _labels.Children.Add(tb);
+            lastX = x;
         }
     }
 }

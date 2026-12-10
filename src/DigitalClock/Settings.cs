@@ -11,7 +11,13 @@ public class ClockSettings : BaseSettings
     public bool Use12h { get; set; } = false;
     public bool ShowSeconds { get; set; } = true;
     public bool ShowDate { get; set; } = true;
-    public WeekdayPos Weekday { get; set; } = WeekdayPos.None;
+    /// <summary>Weekday position on the date line. Default Before since r17 — the user
+    /// asked for the "Sun, 5 December, 2026" format.</summary>
+    public WeekdayPos Weekday { get; set; } = WeekdayPos.Before;
+
+    /// <summary>One-time r17 migration flag: a stored `Weekday=None` (the pre-r17 default)
+    /// is upgraded to Before once; any explicit later choice sticks.</summary>
+    public bool WeekdayMigrated { get; set; }
     public bool ShowDayOfYear { get; set; } = true;
     public bool ShowWeek { get; set; } = true;
     public bool ShowQuarter { get; set; } = true;

@@ -18,6 +18,11 @@ public class MainWindow : GadgetWindow<ClockSettings>
     {
         "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
     };
+    // short weekday names for the date line (r17 clock-b: "Sun, 5 December, 2026")
+    private static readonly string[] WeekdaysShort =
+    {
+        "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"
+    };
 
     private readonly DispatcherTimer _timer;
 
@@ -34,28 +39,55 @@ public class MainWindow : GadgetWindow<ClockSettings>
     {
         Title = "Digital Clock";
 
+        // r17 clock-b migration: the pre-r17 default HID the weekday, but the user now wants
+        // "Sun, 5 December, 2026". Upgrade a stored None ONCE — an explicit later choice of
+        // "Hidden" sticks because the flag is already set.
+        if (!Cfg.Data.WeekdayMigrated && Cfg.Data.Weekday == WeekdayPos.None)
+        {
+            Cfg.Data.Weekday = WeekdayPos.Before;
+            Cfg.Data.WeekdayMigrated = true;
+            Cfg.Save();
+        }
+
         var root = new StackPanel { Margin = new Thickness(12, 8, 12, 8) };
         ContentHost.Children.Add(root);
 
-        // big time row: HH:MM + smaller :SS (or AM/PM in 12h mode) — all light blue
-        var iconRow = new StackPanel { Orientation = Orientation.Horizontal };
-        iconRow.Children.Add(new Image { Source = Icons.Clock, Width = 16, Height = 16, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Top });
-        Icon = Icons.Clock;
+        Icon = Icons.Raster(Icons.Clock);       // rasterized: the taskbar HICON conversion needs a BitmapSource
 
-        var timeRow = new StackPanel { Orientation = Orientation.Horizontal };
+        // ── header: [icon] Digital Clock (r17 clock-a — the gadget title is now shown) ──
+        var header = new Grid();
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition());
+        var icon = new Image { Source = Icons.Clock, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(icon, 0); header.Children.Add(icon);
+        var title = new TextBlock
+        {
+            Text = "Digital Clock",
+            Foreground = Theme.TitleFg,          // white + bold, like the other gadgets (#13)
+            FontSize = 15,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(6, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(title, 1); header.Children.Add(title);
+        root.Children.Add(header);
+
+        // big time row: HH:MM + :SS — the seconds share the SAME size as HH:MM but are
+        // NON-BOLD (r17 clock-c); all light blue. AM/PM (12h without seconds) shrinks.
+        var timeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0) };
         _time.Foreground = Theme.Blue;
         _time.FontSize = 40;
         _time.FontWeight = FontWeights.Bold;
         timeRow.Children.Add(_time);
 
         _suffix.Foreground = Theme.Blue;      // seconds share the HH:MM light blue (#C2)
-        _suffix.FontSize = 20;
+        _suffix.FontSize = 40;               // same size as HH:MM (r17 clock-c)
+        _suffix.FontWeight = FontWeights.Normal;   // …but non-bold
         _suffix.VerticalAlignment = VerticalAlignment.Bottom;
-        _suffix.Margin = new Thickness(2, 0, 0, 6);
+        _suffix.Margin = new Thickness(2, 0, 0, 0);
         timeRow.Children.Add(_suffix);
 
-        iconRow.Children.Add(timeRow);
-        root.Children.Add(iconRow);
+        root.Children.Add(timeRow);
 
         _date.Foreground = Theme.Yellow;
         _date.FontSize = 13;
@@ -84,7 +116,7 @@ public class MainWindow : GadgetWindow<ClockSettings>
         syncRow.Children.Add(new TextBlock
         {
             Text = " Sync time",
-            Foreground = Theme.Blue,
+            Foreground = Theme.Orange,             // clickable affordance (r16 global-c)
             FontSize = 12,
             VerticalAlignment = VerticalAlignment.Center,
         });
@@ -98,10 +130,18 @@ public class MainWindow : GadgetWindow<ClockSettings>
 
         OpenOptions = () => { var w = new OptionsWindow(Cfg) { Owner = this }; w.Show(); };
 
-        // refresh a hair after each wall-clock second boundary
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-        _timer.Tick += (_, _) => Refresh();
+        // r29 CPU: refresh just after each wall-clock second boundary — 1 wake-up per second
+        // instead of 4 (the old 250 ms poll). The interval re-arms to the next boundary on
+        // every tick, so the clock stays aligned without drift.
+        _timer = new DispatcherTimer();
+        _timer.Tick += (_, _) =>
+        {
+            Refresh();
+            _timer.Interval = TimeSpan.FromMilliseconds(1025 - DateTime.Now.Millisecond);
+        };
+        _timer.Interval = TimeSpan.FromMilliseconds(1025 - DateTime.Now.Millisecond);
         Loaded += (_, _) => Refresh();
+        RegisterPausableTimer(_timer);
         _timer.Start();
 
         var updater = new UpdateNotifier<ClockSettings>(this, new UpdateService("digital-clock", "DigitalClock.exe"));
@@ -148,14 +188,18 @@ public class MainWindow : GadgetWindow<ClockSettings>
             _time.Text = $"{h24:00}:{now.Minute:00}";
             _suffix.Text = opt.ShowSeconds ? $":{now.Second:00}" : "";
         }
+        // seconds keep the HH:MM size (r17 clock-c); AM/PM stays smaller so it doesn't
+        // dominate the 12-hour layout
+        _suffix.FontSize = opt.ShowSeconds ? 40 : 20;
 
         if (opt.ShowDate)
         {
-            string wd = Weekdays[(int)now.DayOfWeek];
+            // r17 clock-b: "Sun, 5 December, 2026" — short weekday + comma, full month name
+            string wd = WeekdaysShort[(int)now.DayOfWeek];
             string date = $"{now.Day} {Months[now.Month - 1]}, {now.Year}";
             _date.Text = opt.Weekday switch
             {
-                WeekdayPos.Before => $"{wd} {date}",
+                WeekdayPos.Before => $"{wd}, {date}",
                 WeekdayPos.After => $"{date} ({wd})",
                 _ => date,
             };

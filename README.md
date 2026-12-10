@@ -54,6 +54,16 @@ The published apps are **framework-dependent**: the target machine needs the
 **.NET 8 Desktop Runtime** installed. For a no-prerequisite single-file exe, use
 the self-contained mode of the release script (see below).
 
+### CpuMeter clock readings
+
+Per-core effective clocks come from **PDH** (`Processor Information\Processor Frequency`)
+when it reports true values, and from a **load-curve estimate** when the box runs with
+VBS/Hyper-V (where PDH only returns the constant nominal frequency). No kernel driver is
+needed or used: an earlier APERF/MPERF driver experiment caused boot-time crashes and was
+deliberately removed on 2026-12-10 - the gadgets require no elevation, no test signing and
+no reboot. The incident and its root cause are documented in [ai/AI_TASKLOG.md](ai/AI_TASKLOG.md)
+(task T25).
+
 ## Releasing
 
 `release-csharp.ps1` at the repo root builds, packages and publishes all four

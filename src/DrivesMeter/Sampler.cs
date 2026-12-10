@@ -55,7 +55,7 @@ public sealed class Sampler
 
     private readonly Dictionary<string, (ulong read, ulong write, DateTime at)> _prev = new();
 
-    public const int GraphLen = 160;
+    public const int GraphLen = 600;
 
     /// <summary>Per-drive history rings (read/write bytes/s), newest-last.</summary>
     private readonly Dictionary<string, (Ring read, Ring write)> _hist = new();
@@ -72,6 +72,27 @@ public sealed class Sampler
             _hist[letter] = h;
         }
         return h;
+    }
+
+    /// <summary>Low-traffic filter (r17 drives-b — same rule as the network meter): a drive
+    /// counts as active when its max read/write rate exceeded the threshold for at least
+    /// <see cref="LowMinSeconds"/> DIFFERENT seconds inside the observed window — any two of
+    /// them, whenever they fall. No history (gadget start) ⇒ nothing passes ⇒ hidden.</summary>
+    public const double LowThreshold = 2048.0;   // 2 KB/s
+    public const int LowMinSeconds = 2;
+
+    public bool MeetsTrafficThreshold(string letter, int windowSecs)
+    {
+        if (!_hist.TryGetValue(letter, out var h)) return false;
+        var rd = h.read.Snapshot();
+        var wr = h.write.Snapshot();
+        int n = Math.Min(windowSecs, Math.Min(rd.Length, wr.Length));
+        int hits = 0;
+        for (int i = rd.Length - n; i < rd.Length; i++)
+        {
+            if (Math.Max(rd[i], wr[i]) > LowThreshold && ++hits >= LowMinSeconds) return true;
+        }
+        return false;
     }
 
     public List<DriveSample> Sample(IReadOnlyList<string> letters)
@@ -126,9 +147,21 @@ public sealed class Sampler
         return result;
     }
 
-    /// <summary>Read/write bytes/s for a drive: volume IOCTL → physical IOCTL → perf counters.</summary>
+    /// <summary>
+    /// Read/write bytes/s for a drive. PRIMARY = the "LogicalDisk" performance counters
+    /// (Disk Read/Write Bytes/sec) — the SAME source Explorer and Task Manager use, and the
+    /// only one that reflects cached transfers. PROVEN by probe (copying a real 1.3 GB/s file
+    /// to C:\): LogicalDisk showed read ~1.6-2.4 GB/s / write ~1.6-1.9 GB/s, while the volume
+    /// IOCTL reported only ~12-534 MB/s read and ~0 write (it counts cache misses, not the
+    /// copy). IOCTL volume → physical → then kept ONLY as fallbacks if the counter category
+    /// is unavailable. (Drives b, r8.)
+    /// </summary>
     private (double read, double write) Counters(string driveColon, DateTime now)
     {
+        var (lOk, lr, lw) = LogicalRate(driveColon);
+        if (lOk) return (lr, lw);
+
+        // fallback: volume IOCTL, then physical IOCTL (both under-report cached copies)
         var (ok, r, w) = VolumeCounters(driveColon);
         if (!ok) (ok, r, w) = PhysicalCounters(driveColon);
 
@@ -149,15 +182,52 @@ public sealed class Sampler
             return (0, 0);
         }
 
-        // last resort: OS perf counters (slower; only when IOCTLs are blocked)
-        return PerfCounterRate(driveColon, now);
+        return (0, 0);
+    }
+
+    // ── PRIMARY rate source: LogicalDisk perf counters (Task Manager's numbers) ──
+    private readonly Dictionary<string, (PerformanceCounter read, PerformanceCounter write, bool primed)> _perf = new();
+
+    private (bool ok, double read, double write) LogicalRate(string driveColon)
+    {
+        try
+        {
+            if (!_perf.TryGetValue(driveColon, out var e))
+            {
+                string inst = driveColon.TrimEnd('\\').ToUpperInvariant();   // "C:"
+                var names = new PerformanceCounterCategory("LogicalDisk").GetInstanceNames();
+                string? m = names.FirstOrDefault(n => n.Equals(inst, StringComparison.OrdinalIgnoreCase))
+                         ?? names.FirstOrDefault(n => n.TrimEnd('\\').Equals(inst, StringComparison.OrdinalIgnoreCase));
+                if (m == null) return (false, 0, 0);
+
+                e = (
+                    new PerformanceCounter("LogicalDisk", "Disk Read Bytes/sec", m, readOnly: true),
+                    new PerformanceCounter("LogicalDisk", "Disk Write Bytes/sec", m, readOnly: true),
+                    primed: false);
+                _perf[driveColon] = e;
+            }
+
+            if (!e.primed)
+            {
+                e.read.NextValue(); e.write.NextValue();   // first read primes the sample base
+                _perf[driveColon] = (e.read, e.write, true);
+                return (true, 0, 0);
+            }
+
+            double r = Math.Max(0, e.read.NextValue());
+            double w = Math.Max(0, e.write.NextValue());
+            return (true, r, w);
+        }
+        catch { return (false, 0, 0); }
     }
 
     /// <summary>
     /// IOCTL_DISK_PERFORMANCE on \\.\C: — the reliable per-volume counter.
     /// NB: the kernel demands an EXACT-size buffer (88 bytes since Win10 1607 — old headers
-    /// say 80); any other size fails with ERROR_INVALID_PARAMETER(87). We allocate 128 and
-    /// parse ReadBytes/WriteBytes (offsets 16/24, stable across versions) from raw bytes.
+    /// say 80); any other size fails with ERROR_INVALID_PARAMETER(87). DISK_PERFORMANCE
+    /// puts the BYTE totals at offsets 16 (ReadTransferCount) and 24 (WriteTransferCount) —
+    /// r6a's 56/64 were ReadTime/WriteTime (durations), which is why the rates looked ~100×
+    /// wrong; the byte fields are back at 16/24 (r7 drives-b fix).
     /// </summary>
     private static (bool ok, ulong read, ulong write) VolumeCounters(string driveColon)
     {
@@ -181,7 +251,9 @@ public sealed class Sampler
         finally { CloseHandle(h); }
     }
 
-    /// <summary>IOCTL_DISK_PERFORMANCE on \\.\PhysicalDriveN (needs elevation; kept as a path).</summary>
+    /// <summary>IOCTL_DISK_PERFORMANCE on \\.\PhysicalDriveN (matches Task Manager's disk
+    /// activity). Byte counters at 16/24 — see VolumeCounters (r7 drives-b fix). Used as the
+    /// fallback for volumes whose per-volume perf is blocked.</summary>
     private (bool ok, ulong read, ulong write) PhysicalCounters(string driveColon)
     {
         int disk = PhysicalDiskFor(driveColon[0]);
@@ -205,38 +277,6 @@ public sealed class Sampler
             finally { Marshal.FreeHGlobal(buf); }
         }
         finally { CloseHandle(h); }
-    }
-
-    // ── fallback: LogicalDisk perf counters (cached instances; rarely needed) ──
-    private readonly Dictionary<string, (PerformanceCounter read, PerformanceCounter write)> _perfCounters = new();
-
-    private (double read, double write) PerfCounterRate(string driveColon, DateTime now)
-    {
-        try
-        {
-            if (!_perfCounters.TryGetValue(driveColon, out var pcs))
-            {
-                string inst = driveColon.Replace(":", "").ToUpperInvariant() + ":";
-                var cat = new PerformanceCounterCategory("LogicalDisk");
-                string[] names = cat.GetInstanceNames();
-                string? match = names.FirstOrDefault(n => n.Equals(inst, StringComparison.OrdinalIgnoreCase))
-                             ?? names.FirstOrDefault(n => n.TrimEnd('\\').Equals(driveColon, StringComparison.OrdinalIgnoreCase));
-                if (match == null) return (0, 0);
-
-                pcs = (
-                    new PerformanceCounter("LogicalDisk", "Disk Read Bytes/sec", match, readOnly: false),
-                    new PerformanceCounter("LogicalDisk", "Disk Write Bytes/sec", match, readOnly: false));
-                _perfCounters[driveColon] = pcs;
-                pcs.read.NextValue();          // first read primes the counter
-                pcs.write.NextValue();
-                return (0, 0);
-            }
-
-            double r = Math.Max(0, pcs.read.NextValue());
-            double w = Math.Max(0, pcs.write.NextValue());
-            return (r, w);
-        }
-        catch { return (0, 0); }
     }
 
     // ── volume → physical disk mapping via storage enums ──────────────────────

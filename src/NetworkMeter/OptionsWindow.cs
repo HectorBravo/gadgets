@@ -8,58 +8,123 @@ namespace HectorBravo.Gadgets.NetworkMeter;
 public class OptionsWindow : OptionsWindowBase
 {
     private readonly ConfigStore<NetSettings> _cfg;
+    private readonly TickList _tick = new();
 
-    // interface list UI state: index → checkbox, in display order (#N4)
-    private readonly List<(string id, string name, CheckBox cb)> _rows = new();
-    private StackPanel _listHost = new();
-
-    public OptionsWindow(ConfigStore<NetSettings> cfg) : base("Network Meter — Options")
+    public OptionsWindow(ConfigStore<NetSettings> cfg) : base("Network Meter \u2014 Options")
     {
         _cfg = cfg;
 
-        // ── Interfaces tab (#N4): All / None buttons + individual checkboxes + sort ──
+        // Interfaces tab (#N4 + r5): tick list only — drag the item text to reorder
         var ip = new StackPanel { Margin = new Thickness(12) };
+        ip.Children.Add(Hint("Check the interfaces to show. Drag an item onto another to change the order - saved immediately."));
 
-        var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
-        btnRow.Children.Add(MakeButton("Select all", () => { foreach (var r in _rows) r.cb.IsChecked = true; SaveSelection(); }));
-        btnRow.Children.Add(MakeButton("Select none", () => { foreach (var r in _rows) r.cb.IsChecked = false; SaveSelection(); }));
-        ip.Children.Add(btnRow);
+        AdapterInfo.RefreshDescriptionsAsync();
 
-        // sort controls
-        var sortRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
-        sortRow.Children.Add(new TextBlock { Text = "Sort:", Foreground = MenuStyle.Fg, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
-        foreach (var (key, label) in new[] { ("name", "Name"), ("speed", "Link speed") })
+        // Build the row list from (saved selection ∪ live adapters). Reused by the periodic
+        // refresh so that WHILE the window is open (r11): an "absent" adapter that comes back
+        // becomes live (un-greyed) at once, a tunnel created now (e.g. bestia_full) is offered,
+        // and descriptions that arrive late are added — all preserving the user's checks + order.
+        List<TickEntry> Build(List<TickEntry>? current)
         {
-            string captured = key;
-            sortRow.Children.Add(MakeButton(label, () => SortRows(captured)));
-        }
-        ip.Children.Add(sortRow);
+            var live = new List<System.Net.NetworkInformation.NetworkInterface>();
+            foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                if (ni.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Loopback)
+                    live.Add(ni);
 
-        _listHost = new StackPanel();
-        ip.Children.Add(_listHost);
-
-        foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
-        {
-            if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
-
-            bool selected = cfg.Data.Interfaces.Count == 0 || cfg.Data.Interfaces.Contains(ni.Id);
-            string id = ni.Id;
-            var cb = new CheckBox
+            TickEntry Live(System.Net.NetworkInformation.NetworkInterface ni2, bool selected)
             {
-                Content = $"{ni.Name}  ({ni.OperationalStatus})",
-                Foreground = MenuStyle.Fg,
-                IsChecked = selected,
-                Margin = new Thickness(0, 2, 0, 2),
-            };
-            cb.Checked += (_, _) => SaveSelection();
-            cb.Unchecked += (_, _) => SaveSelection();
-            _rows.Add((id, ni.Name, cb));
-            _listHost.Children.Add(cb);
+                string speed = ni2.Speed <= 0 ? "no link" : Fmt.LinkSpeedLong(ni2.Speed);
+                // second line with the adapter description (r6c) — guid-aware so WireGuard works (r11)
+                string? desc = AdapterInfo.Describe(ni2.Name, ni2.Id);
+                return new TickEntry(ni2.Id, $"{ni2.Name}  ({ni2.OperationalStatus}, {speed})", selected, ni2.Name, desc);
+            }
+
+            var result = new List<TickEntry>();
+            var consumed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (current != null)
+            {
+                // refresh: walk the CURRENT rows (order + checks preserved), re-attaching each
+                // to its live adapter by id first, then by saved connection name.
+                foreach (var e in current)
+                {
+                    var ni = live.FirstOrDefault(x => !consumed.Contains(x.Id) &&
+                                 string.Equals(x.Id, e.Key, StringComparison.OrdinalIgnoreCase))
+                          ?? live.FirstOrDefault(x => !consumed.Contains(x.Id) && !string.IsNullOrEmpty(e.Extra) &&
+                                 string.Equals(x.Name, e.Extra, StringComparison.OrdinalIgnoreCase));
+                    if (ni != null) { consumed.Add(ni.Id); result.Add(Live(ni, e.Checked)); }   // back ⇒ no longer dimmed
+                    else if (!string.IsNullOrEmpty(e.Extra))
+                        result.Add(new TickEntry(e.Key, $"{e.Extra}  (absent)", e.Checked, e.Extra, null) { Dimmed = true });
+                    // rows with no resolvable name are dropped
+                }
+                // live adapters not represented (just appeared) → append unchecked
+                foreach (var ni in live)
+                    if (!consumed.Contains(ni.Id)) result.Add(Live(ni, false));
+            }
+            else
+            {
+                // first build: from the saved selection (null = never configured → default all checked, r5a)
+                var saved = cfg.Data.Interfaces;
+                var savedNames = cfg.Data.InterfaceNames ?? new List<string>();
+                if (saved != null)
+                {
+                    for (int i = 0; i < saved.Count; i++)
+                    {
+                        string id = saved[i];
+                        string name = i < savedNames.Count ? savedNames[i] : "";
+                        var ni = live.FirstOrDefault(x => !consumed.Contains(x.Id) &&
+                                     string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase))
+                              ?? live.FirstOrDefault(x => !consumed.Contains(x.Id) && !string.IsNullOrEmpty(name) &&
+                                     string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+                        if (ni != null) { consumed.Add(ni.Id); result.Add(Live(ni, true)); }
+                        else if (!string.IsNullOrEmpty(name))
+                            // selected but not present right now: gray + checked, keeps its place (r10c)
+                            result.Add(new TickEntry(id, $"{name}  (absent)", true, name, null) { Dimmed = true });
+                    }
+                    // live adapters never seen before → append unchecked
+                    foreach (var ni in live)
+                        if (!consumed.Contains(ni.Id)) result.Add(Live(ni, false));
+                }
+                else foreach (var ni in live) result.Add(Live(ni, true));
+            }
+            return result;
         }
+
+        static string Sig(IEnumerable<TickEntry> es) =>
+            string.Join("|", es.Select(e => $"{e.Key}~{e.Checked}~{e.Dimmed}~{e.Label2}"));
+        static string SelSig(IEnumerable<TickEntry> es) =>
+            string.Join(",", es.Where(e => e.Checked).Select(e => e.Key));
+
+        _tick.SetItems(Build(null));
+        _tick.OnChanged = SaveSelection;
+        ip.Children.Add(_tick);
+
+        // periodic live refresh while the options window is open (r11) — see Build above. Only
+        // rebuilds when the row structure actually changed (so a mid-drag is never disturbed).
+        var liveRebuild = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = System.TimeSpan.FromMilliseconds(1500),
+        };
+        liveRebuild.Tick += (_, _) =>
+        {
+            // Do NOT block on AdapterInfo.Pending: with the WMI timeout it now always resolves
+            // within ~12 s, and the Sig() comparison below already makes the rebuild idempotent +
+            // cheap, so the second line appears the instant descriptions land instead of being
+            // suppressed for the whole (possibly long) query (network-a r14 regression).
+            if (_tick.IsBusy) return;                            // only skip while the user is dragging
+            var cur = _tick.Entries.ToList();
+            var again = Build(cur);
+            if (Sig(cur) == Sig(again)) return;                 // nothing changed — don't disturb
+            bool selChanged = SelSig(cur) != SelSig(again);
+            _tick.SetItems(again);
+            if (selChanged) SaveSelection();                    // a returned adapter's new id → persist
+        };
+        this.Loaded += (_, _) => liveRebuild.Start();
+        this.Closed += (_, _) => liveRebuild.Stop();
 
         AddTab("Interfaces", ip);
 
-        // ── Graphs tab ──
+        // Graphs tab
         var gp = new StackPanel { Margin = new Thickness(12) };
         gp.Children.Add(new LabeledSlider("Graph height (px):", 30, 240, 5, cfg.Data.GraphHeight, v =>
         {
@@ -73,7 +138,7 @@ public class OptionsWindow : OptionsWindowBase
         }, " s"));
         AddTab("Graphs", gp);
 
-        // ── Units tab (#N2) ──
+        // Units tab (#N2)
         var up = new StackPanel { Margin = new Thickness(12) };
         up.Children.Add(Hint("Unit for upload and download (both use the same setting). Auto always shows 4 digits with one dot, e.g. 4.345 MB/s."));
         foreach (var (u, label) in new[]
@@ -97,9 +162,10 @@ public class OptionsWindow : OptionsWindowBase
         }
         AddTab("Units", up);
 
-        // ── Misc tab ──
+        // Misc tab
         var mp = new StackPanel { Margin = new Thickness(12) };
         mp.Children.Add(Check("Show external IP line", cfg.Data.ShowExtIP, v => { cfg.Data.ShowExtIP = v; cfg.Save(); }));
+        // (r14 net-f) the low-traffic filter moved out of options onto the gadget's toggle line
         AddTab("Misc", mp);
 
         FinalizeSize();
@@ -120,22 +186,6 @@ public class OptionsWindow : OptionsWindowBase
         return b;
     }
 
-    /// <summary>Reorder the checkbox rows (display order) — persisted as the saved order (#N4).</summary>
-    private void SortRows(string by)
-    {
-        var sorted = by == "speed"
-            ? _rows.OrderBy(r => LinkSpeedOf(r.id)).ThenBy(r => r.name, StringComparer.OrdinalIgnoreCase).ToList()
-            : _rows.OrderBy(r => r.name, StringComparer.OrdinalIgnoreCase).ToList();
-
-        _rows.Clear();
-        _rows.AddRange(sorted);
-
-        // re-add in the new order (children are shared instances — Add moves existing children)
-        foreach (var r in _rows) _listHost.Children.Add(r.cb);
-
-        SaveSelection();
-    }
-
     private static long LinkSpeedOf(string id)
     {
         try
@@ -147,16 +197,11 @@ public class OptionsWindow : OptionsWindowBase
         catch { return 0; }
     }
 
-    /// <summary>Persist the checked interfaces in display order (indices + names for re-mapping).</summary>
+    /// <summary>Persist the checked interfaces in display order (ids + names for re-mapping).</summary>
     private void SaveSelection()
     {
-        _cfg.Data.Interfaces = _rows.Where(r => r.cb.IsChecked == true).Select(r => r.id).ToList();
-        _cfg.Data.InterfaceNames = _rows.Where(r => r.cb.IsChecked == true).Select(r => r.name).ToList();
-        _cfg.Save();                       // saved immediately (#8)
+        _cfg.Data.Interfaces = _tick.Entries.Where(r => r.Checked).Select(r => r.Key).ToList();
+        _cfg.Data.InterfaceNames = _tick.Entries.Where(r => r.Checked).Select(r => r.Extra ?? r.Label).ToList();
+        _cfg.Save();                       // saved immediately (#8) — empty list = user deselected all (r5a)
     }
 }
-
-
-
-
-
