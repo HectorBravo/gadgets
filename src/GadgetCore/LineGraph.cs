@@ -16,6 +16,21 @@ public record Series(string Name, IReadOnlyList<double> Samples, Color Color);
 public class LineGraph : FrameworkElement
 {
     private List<Series> _series = new();
+
+    // r29 CPU: pens are immutable once frozen — cache one per series color instead of
+    // allocating a Pen + SolidColorBrush on every render (1 Hz per gadget).
+    private readonly Dictionary<Color, Pen> _penCache = new();
+
+    private Pen PenFor(Color color)
+    {
+        if (!_penCache.TryGetValue(color, out var pen))
+        {
+            pen = new Pen(new SolidColorBrush(color), 1.2);
+            pen.Freeze();
+            _penCache[color] = pen;
+        }
+        return pen;
+    }
     private double _minY, _maxY;
     private bool _hasData;
 
@@ -162,8 +177,7 @@ public class LineGraph : FrameworkElement
             double offset = w * (cap - m) / (double)(cap - 1);
             if (offset < 0) offset = 0;
 
-            var pen = new Pen(new SolidColorBrush(s.Color), 1.2);
-            pen.Freeze();
+            var pen = PenFor(s.Color);
             var geo = new StreamGeometry();
             using (var gc = geo.Open())
             {

@@ -130,10 +130,18 @@ public class MainWindow : GadgetWindow<ClockSettings>
 
         OpenOptions = () => { var w = new OptionsWindow(Cfg) { Owner = this }; w.Show(); };
 
-        // refresh a hair after each wall-clock second boundary
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-        _timer.Tick += (_, _) => Refresh();
+        // r29 CPU: refresh just after each wall-clock second boundary — 1 wake-up per second
+        // instead of 4 (the old 250 ms poll). The interval re-arms to the next boundary on
+        // every tick, so the clock stays aligned without drift.
+        _timer = new DispatcherTimer();
+        _timer.Tick += (_, _) =>
+        {
+            Refresh();
+            _timer.Interval = TimeSpan.FromMilliseconds(1025 - DateTime.Now.Millisecond);
+        };
+        _timer.Interval = TimeSpan.FromMilliseconds(1025 - DateTime.Now.Millisecond);
         Loaded += (_, _) => Refresh();
+        RegisterPausableTimer(_timer);
         _timer.Start();
 
         var updater = new UpdateNotifier<ClockSettings>(this, new UpdateService("digital-clock", "DigitalClock.exe"));

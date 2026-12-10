@@ -361,6 +361,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += (_, _) => Refresh();
         Loaded += (_, _) => Refresh();
+        RegisterPausableTimer(_timer);   // r29 CPU: stop sampling while minimized
         _timer.Start();
 
         var updater = new UpdateNotifier<NetSettings>(this, new UpdateService("network-meter", "NetworkMeter.exe"));

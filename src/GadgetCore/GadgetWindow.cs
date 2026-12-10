@@ -41,12 +41,25 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
     /// <summary>Manual "check now" callback (wired by UpdateNotifier).</summary>
     public Func<Task>? OnManualCheck { get; set; }
 
+    private DispatcherTimer? _statusExpiry;
+
     /// <summary>Shows a transient (8 s) muted message on the footer line (r6d).</summary>
     public void SetUpdateStatus(string msg)
     {
         _statusMsg = msg;
         _statusUntil = DateTime.Now.AddSeconds(8);
         RefreshUpdateLineVisibility();
+        // r29 CPU: one-shot expiry instead of a 1 s polling timer — refresh once when the
+        // message expires, then stop.
+        _statusExpiry?.Stop();
+        _statusExpiry = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+        _statusExpiry.Tick += (_, _) =>
+        {
+            _statusExpiry?.Stop();
+            _statusExpiry = null;
+            RefreshUpdateLineVisibility();
+        };
+        _statusExpiry.Start();
     }
 
     /// <summary>Set by the gadget to open its Options window from the menu.</summary>
@@ -66,9 +79,12 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
 
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;                 // gadgets are never user-resizable
-        AllowsTransparency = true;                        // rounded corners + window opacity
+        // r29 CPU: NO AllowsTransparency — per-pixel transparency forces WPF into
+        // SOFTWARE rendering (every tick re-rasterizes the whole window on the CPU).
+        // Windows 11 DWM rounds top-level window corners on its own, and Window.Opacity
+        // still fades the window via layered alpha (GPU-composited).
         ShowInTaskbar = true;                             // taskbar button: switch / close (system menu)
-        Background = Brushes.Transparent;
+        Background = Theme.PanelBg;                      // opaque panel color (was Transparent for per-pixel alpha)
         SizeToContent = SizeToContent.WidthAndHeight;     // exactly the space content needs
         Topmost = s.AlwaysOnTop;
         Opacity = Math.Clamp(s.Opacity, 0.2, 1.0);
@@ -162,19 +178,40 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         MouseLeftButtonDown += OnMouseDown;
         ContextMenuOpening += OnContextMenuOpening;       // keyboard Menu key (mouse path = WndProc hook)
         LocationChanged += (_, _) => Snap.Publish(_snapName, new WindowInteropHelper(this).Handle);
+        StateChanged += (_, _) => SetTimersPaused(WindowState == WindowState.Minimized);   // r29 CPU
         Closing += (_, _) => { SaveGeometry(); Application.Current.Shutdown(); };
 
-        // keep the bottom update line in sync with UpdateLineProvider
-        var vt = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        vt.Tick += (_, _) => RefreshUpdateLineVisibility();
-        vt.Start();
+        // r29 CPU: the footer used to be re-evaluated by a 1 s polling timer; it is now
+        // event-driven — UpdateNotifier calls InvalidateUpdateLine() when an update appears,
+        // SetUpdateStatus() schedules its own one-shot expiry, and we paint once here.
+        RefreshUpdateLineVisibility();
 
         // republish our rect periodically so OTHER gadgets always see a fresh rect while we
         // sit still — without this their .rect goes stale (>10 s) and magnetism only starts
-        // working again after this window moves (r7b)
-        var pt = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        // working again after this window moves (r7b). r29 CPU: 2 s -> 9 s (the staleness
+        // cutoff in Snap.OtherRects is 10 s) — 4x fewer wake-ups + file writes per gadget.
+        var pt = new DispatcherTimer { Interval = TimeSpan.FromSeconds(9) };
         pt.Tick += (_, _) => Snap.Publish(_snapName, new WindowInteropHelper(this).Handle);
+        RegisterPausableTimer(pt);
         pt.Start();
+    }
+
+    // ── r29 CPU: pause gadget timers while the window is minimized ─────────────────
+    private readonly List<DispatcherTimer> _pausableTimers = new();
+    private bool _timersPaused;
+
+    /// <summary>Register a timer that stops while the window is minimized (gadgets use this
+    /// for their data timer). Paused timers restart automatically on restore.</summary>
+    protected void RegisterPausableTimer(DispatcherTimer timer) => _pausableTimers.Add(timer);
+
+    private void SetTimersPaused(bool paused)
+    {
+        if (_timersPaused == paused) return;
+        _timersPaused = paused;
+        foreach (var t in _pausableTimers)
+        {
+            if (paused) t.Stop(); else t.Start();
+        }
     }
 
     /// <summary>Content host inside the scaled panel (gadgets add their root here).</summary>
