@@ -3,12 +3,15 @@
 ![Drives Meter](../../docs/screenshots/DrivesMeter.png)
 
 
-Shows one block per configured drive, top to bottom:
+Shows, top to bottom:
 
-- **Drive letter** (+ volume label) and a usage **%** badge (green/yellow/red)
-- **Used / Free** space
-- **Total** space plus live **▲ read** / **▼ write** rates (MB/s)
-- A thin usage bar
+- Orange toggles: **Hide/Show individual graphs** and **Filter low traffic** (a drive is shown only when ≥2 different seconds inside the history window exceed 2 KB/s)
+- Then one block per configured drive:
+  - **Drive letter** (+ volume label) and a usage **%** badge (green/yellow/red)
+  - **Used / Free** space
+  - **Total** space plus live **▲ read** / **▼ write** rates (MB/s)
+  - A thin usage bar
+  - An optional per-drive activity graph (reads green / writes yellow), each scaled to its own maximum
 - At the bottom, an aggregated disk-activity graph across all shown drives
 
 Right-click anywhere for the common menu: **Always on top**, **Scale**
@@ -16,8 +19,10 @@ Right-click anywhere for the common menu: **Always on top**, **Scale**
 its header and snaps to screen edges and other gadgets. Settings persist in
 `%APPDATA%\DrivesMeter\config.json`.
 
-Options → **Drives**: set Drive 1..5 to a letter (e.g. `C:`) or `off` to end the list.
-Options → **General**: toggle the aggregated activity graph.
+Options → **Drives**: tick the drives to show (drag to reorder; saved immediately).
+Options → **Graphs**: "Show aggregate graph", "Show per-drive graphs", "Filter low
+traffic", graph height and history length.
+Options → **Units**: read/write rate unit (Auto / GB/s / MB/s / KB/s).
 
 ## Build
 

@@ -5,8 +5,8 @@
 
 Shows:
 
-- **Big clock** — `HH:MM` with smaller `:SS` (or AM/PM in 12-hour mode)
-- **Date line** — e.g. "23 November, 2026", optionally with the weekday before or after it
+- **Big clock** — `HH:MM` in bold, with `:SS` in the **same size but non-bold** (AM/PM shrinks in 12-hour mode)
+- **Date line** — e.g. "Sun, 5 December, 2026" (short weekday shown before the date by default; it can also be placed after or hidden)
 - **Info line** — Day-of-year, ISO week number and quarter (each optional)
 - **Uptime** — system uptime since last boot ("UT Current: 0d 5h 30m 45s")
 
@@ -14,9 +14,10 @@ Right-click anywhere for the common menu: **Always on top**, **Scale**
 (100–200%), **Opacity** (20–100%), **Options…**, **Exit**. Settings persist in
 `%APPDATA%\DigitalClock\config.json`.
 
-Options → **Format**: 12-hour clock, show seconds/date, weekday position.
-Options → **Lines**: day-of-year / week / quarter / uptime toggles.
-Options → **General**: info.
+Options → **Format**: 12-hour clock, show seconds, show date, weekday position
+(Hidden / Before date / After date).
+Options → **Lines**: day-of-year / week (ISO) / quarter / uptime toggles.
+Options → **NTP**: server used by the gadget's "Sync time" button.
 
 ## Build
 

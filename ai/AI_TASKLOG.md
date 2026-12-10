@@ -5,8 +5,48 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **30 completed task(s)** — [View completed tasks](#completed-tasks)
+> ✅ **31 completed task(s)** — [View completed tasks](#completed-tasks)
 > No open tasks — every task is completed.
+
+---
+
+## Task T32: Align per-gadget READMEs with current behavior (Options tabs, graph axis, clock sources)
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#8250df;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span>
+- **Created**: 10-12-2026 06:14:44
+- **Last Updated**: 10-12-2026 06:14:44
+- **Time Spent**: 15m
+- **Branch**: [`docs/ai-readme-current-status`](https://github.com/HectorBravo/gadgets/tree/docs/ai-readme-current-status)
+- **Commit(s)**: [22dbef6](https://github.com/HectorBravo/gadgets/commit/22dbef66d8506b83f94e565dd3923a60c2c8be92)
+- **Blockers**: none
+- **Findings & Notes**:
+  - Reviewed each gadget README against its source and fixed the stale Options sections, which described tabs/settings that no longer exist.
+  - Network Meter: real tabs are Interfaces / Graphs / Units / Misc. Removed the non-existent "General: external-IP refresh interval + low-traffic filter" — the refresh is a fixed 5 min in code, and the low-traffic filter is a toggle line on the gadget, not an options checkbox. Interfaces is a live-refreshed tick list (drag to reorder), not "Auto vs specific".
+  - Drives Meter: replaced "set Drive 1..5 to a letter or off" with the real tick-list-with-drag-reorder; added the missing "Show per-drive graphs" checkbox and the Units tab.
+  - Digital Clock: "General: info" was wrong — the third tab is **NTP** (server for the gadget's "Sync time" button, confirmed at MainWindow.cs:107).
+  - CpuMeter: added a matching "Options → General: graph height and history length" line for parity (tab confirmed at OptionsWindow.cs:47); its feature list, graph 0–100% axis note and "no kernel driver" section were already current.
+  - Re-verified the snap rect path `%TEMP%\RustGadgets\` (Snap.cs:53) — left unchanged.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- None yet.
+
+**Confirmed (user provided):**
+
+- None yet.
+
+### Subtasks / Plan
+
+- [x] Subtask 1 — Audit all 5 READMEs against source
+- [x] Subtask 2 — Fix Network / Drives / DigitalClock Options sections
+- [x] Subtask 3 — Add CpuMeter Options line for parity
+
+### Full Context Notes for AI Agents
+
+Docs-only change branched off `main`. Options-tab facts verified in code: NetworkMeter/OptionsWindow.cs AddTab Interfaces / Graphs / Units / Misc (Misc = ShowExtIP only; low-traffic filter moved to the gadget toggle line — r14 comment at line 168); DrivesMeter/OptionsWindow.cs AddTab Drives / Graphs / Units (Graphs adds ShowPerDriveGraph at line 55); DigitalClock/OptionsWindow.cs AddTab Format / Lines / NTP; CpuMeter/OptionsWindow.cs AddTab General (graph height line 34, history line 41). No code changed → no rebuild/publish needed.
 
 ---
 
@@ -1426,6 +1466,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 10-12-2026 06:14:44 | [T32: Align per-gadget READMEs with current behavior (Options tabs, graph axis, clock sources)](#task-t32-align-per-gadget-readmes-with-current-behavior-options-tabs-graph-axis-clock-sources) | <span style="background-color:#8250df;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span> | 3/3 | 15m |
 | 10-12-2026 06:05:00 | [T31: Add gadget screenshots (docs/screenshots, Git LFS) to root + each per-gadget README; Network Meter published un-blurred per user decision](#task-t31-add-gadget-screenshots-to-readmes) | <span style="background-color:#8250df;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span> | 1/1 | 15m |
 
 | 10-12-2026 04:38:00 | [T30: Round 30 - CPU usage graph fixed 0-100% axis (FixedMax=100); total% + graph confirmed system-wide average across all logical processors (Nt class 8), not one processor](#task-t30-round-30--cpu-usage-graph-fixed-0-100-axis) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 15m |
