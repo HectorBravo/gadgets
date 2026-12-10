@@ -1,5 +1,8 @@
 # CPU Usage gadget (CpuMeter)
 
+![CPU Usage](../../docs/screenshots/CpuMeter.png)
+
+
 Shows, top to bottom:
 
 - **CPU Usage** — total utilization % (green/yellow/red by load) + processor model

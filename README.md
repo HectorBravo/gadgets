@@ -15,6 +15,19 @@ snapping to screen edges and other gadgets, and a common right-click menu.
 | **network-meter** | `NetworkMeter.exe` | Per-NIC internal IP, TX/RX rates with auto-scaled dual-line graph, machine-wide external IP | [src/NetworkMeter/README.md](src/NetworkMeter/README.md) |
 | **digital-clock** | `DigitalClock.exe` | Big clock with seconds, date, day-of-year/week/quarter lines, system uptime | [src/DigitalClock/README.md](src/DigitalClock/README.md) |
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><b>Network Meter</b><br><img src="docs/screenshots/NetworkMeter.png" width="190" alt="Network Meter"></td>
+    <td align="center"><b>CPU Usage</b><br><img src="docs/screenshots/CpuMeter.png" width="190" alt="CPU Usage"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Drives Meter</b><br><img src="docs/screenshots/DrivesMeter.png" width="190" alt="Drives Meter"></td>
+    <td align="center"><b>Digital Clock</b><br><img src="docs/screenshots/DigitalClock.png" width="190" alt="Digital Clock"></td>
+  </tr>
+</table>
+
 ## Common right-click menu (every gadget)
 
 - **Always on top** — toggle window topmost
