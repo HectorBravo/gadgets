@@ -1,5 +1,7 @@
 # Network Meter gadget (NetworkMeter)
 
+![Network Meter](../../docs/screenshots/NetworkMeter.png)
+
 Shows one block per selected network adapter, top to bottom:
 
 - **Adapter name** (+ negotiated link speed, e.g. "1Gbps link")
