@@ -15,10 +15,10 @@
 - **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#8250df;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span>
 - **Created**: 10-12-2026 06:14:44
-- **Last Updated**: 10-12-2026 06:14:44
-- **Time Spent**: 15m
-- **Branch**: [`docs/ai-readme-current-status`](https://github.com/HectorBravo/gadgets/tree/docs/ai-readme-current-status)
-- **Commit(s)**: [22dbef6](https://github.com/HectorBravo/gadgets/commit/22dbef66d8506b83f94e565dd3923a60c2c8be92)
+- **Last Updated**: 10-12-2026 06:17:42
+- **Time Spent**: 20m
+- **Branch**: [`docs/ai-readme-current-status`](https://github.com/HectorBravo/gadgets/tree/docs/ai-readme-current-status) *(merged to main `e91477a`, branch deleted)*
+- **Commit(s)**: [22dbef6](https://github.com/HectorBravo/gadgets/commit/22dbef66d8506b83f94e565dd3923a60c2c8be92), merge [e91477a](https://github.com/HectorBravo/gadgets/commit/e91477aec61137e2beb630046ebcf44a0804e7e1)
 - **Blockers**: none
 - **Findings & Notes**:
   - Reviewed each gadget README against its source and fixed the stale Options sections, which described tabs/settings that no longer exist.
