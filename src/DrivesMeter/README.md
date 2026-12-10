@@ -1,5 +1,8 @@
 # Drives Meter gadget (DrivesMeter)
 
+![Drives Meter](../../docs/screenshots/DrivesMeter.png)
+
+
 Shows one block per configured drive, top to bottom:
 
 - **Drive letter** (+ volume label) and a usage **%** badge (green/yellow/red)
