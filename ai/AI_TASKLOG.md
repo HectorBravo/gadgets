@@ -5,8 +5,27 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **34 completed task(s)** — [View completed tasks](#completed-tasks)
+> ✅ **36 completed task(s)** — [View completed tasks](#completed-tasks)
 > No open tasks — every task is completed.
+
+---
+
+## Task T36: Digital Clock — flush-left Sync-time link, "Uptime" label, no colons on Day/Week/Quarter
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 03:52:00
+- **Last Updated**: 13-12-2026 03:57:00
+- **Time Spent**: 5m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: [9e2029c](https://github.com/HectorBravo/gadgets/commit/9e2029c) (code)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Sync-time alignment**: the `🕙` emoji `TextBlock` (Text `"\uD83D\uDD59"`) renders no visible glyph in the gadget font but still occupies a cell before `" Sync time"`, pushing the link right so it looked un-left-aligned. Removed the emoji child and the leading space — the link text is now flush left (verified: it lines up with the date/info/uptime rows).
+  - **Uptime label**: `"UT Current: "` → `"Uptime "` (the value from `Sampler.FmtUptime` is `"5d 3h 2m 15s"`), so the line reads `Uptime 5d 3h 2m 15s`.
+  - **Colons dropped** on the info line: `Day: N`→`Day N`, `Week: N`→`Week N`, `Quarter: N`→`Quarter N`.
+  - **Verified** by off-screen render (`clk_rows.png`): Sync time flush-left, `Uptime 5d 3h 2m 15s`, `Day 347  Week 50  Quarter 4`. All 5 projects build 0 errors; DigitalClock republished (329,675 B, SHA8 `E6596668`) and swapped into `bin\` with hash match; launch-survive smoke 8 s (own PID only, user's running instance untouched).
+  - **Clock anomaly (not caused by this change):** T35/T34 record Last-Updated ~04:20–04:35 while the real wall clock is now 03:56 — this machine's clock drifted backwards between sessions (the very reason the Digital Clock has the r33 passive NTP drift monitor). The completed table is ordered newest-session-first; T36 is the most recent. Timestamps are left as recorded rather than silently rewritten.
 
 ---
 
@@ -1525,6 +1544,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 03:52:00 | [T36: Digital Clock — flush-left Sync-time link, "Uptime" label, no colons on Day/Week/Quarter](#task-t36-digital-clock--flush-left-sync-time-link-uptime-label-no-colons-on-dayweekquarter) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 5m |
 | 13-12-2026 04:20:00 | [T35: Restore update banner (no build tag), always-update-to-latest on click, CPU clock-line & counts spacing](#task-t35-restore-update-banner-no-build-tag-always-update-to-latest-on-click-cpu-clock-line--counts-spacing) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 30m |
 | 13-12-2026 03:50:00 | [T34: Digital Clock passive NTP drift monitor (every 5 min, notice when > 2 s off)](#task-t34-digital-clock-passive-ntp-drift-monitor-every-5-min-notice-when--2-s-off) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 4/4 | 25m |
 | 13-12-2026 03:20:00 | [T33: Narrow all gadgets to one icon column (135), remove update banner, left-align CPU/sync lines, fix clock sync revert](#task-t33-narrow-all-gadgets-to-one-icon-column-135-remove-update-banner-left-align-cpusync-lines-fix-clock-sync-revert) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 8/8 | 1h 20m |
