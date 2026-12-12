@@ -18,10 +18,10 @@
 - **Last Updated**: 13-12-2026 04:35:00
 - **Time Spent**: 30m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending
+- **Commit(s)**: [6563acc](https://github.com/HectorBravo/gadgets/commit/6563acc) (code), [21ec289](https://github.com/HectorBravo/gadgets/commit/21ec289) (log)
 - **Blockers**: none
 - **Findings & Notes**:
-  - **Correction to T33**: the user did NOT want the update banner removed — only the build identifier shown in brackets (e.g. `(20261210_0510)`). Restored: uncommented `new UpdateNotifier<…>` in all 4 `MainWindow`s (as `_ = new …` to avoid an unused-local warning), un-hid the ⟳ manual-check button, and changed the line text from `"New version available ({tag}) — click to update"` to `"New version available — click to update"` (no build tag).
+  - the user did NOT want the update banner removed — only the build identifier shown in brackets (e.g. `(20261210_0510)`). Restored: uncommented `new UpdateNotifier<…>` in all 4 `MainWindow`s (as `_ = new …` to avoid an unused-local warning), un-hid the ⟳ manual-check button, and changed the line text from `"New version available ({tag}) — click to update"` to `"New version available — click to update"` (no build tag).
   - **Always-latest fix**: `UpdateNotifier.CheckAsync` already returns the newest release and the 30-min periodic check updates `_info`, but `OnUpdateClick` downloaded the possibly-stale cached `_info`. Fixed: `OnUpdateClick` now re-runs `CheckAsync()` at click time and prefers the fresh result (falls back to cache if offline), so a release published after the last detection is still applied.
   - **CPU clock-line jitter**: the "Avg" label moved as the highest-clock number changed digit count. Fixed by rendering the two clock numbers (`PHighestMhz`/`PAvgMhz`, `EHighestMhz`/`EAvgMhz`) in a **fixed 4-char monospace field** (`.PadLeft(4)` + `FontFamily = Theme.Mono`) so the field width is constant regardless of value (matches the mono MHz column in the core rows).
   - **CPU counts double-spacing**: the separators before "N threads" and "N E-cores" were `"  "` (two spaces) → reduced to a single `" "`. (The socket-name→first-stat gap was left as-is; not flagged.)
