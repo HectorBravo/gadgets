@@ -49,7 +49,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         {
             Text = "Drives Meter",
             Foreground = Theme.TitleFg,          // white + bold (#13)
-            FontSize = 15,
+            FontSize = Theme.Title,
             FontWeight = FontWeights.Bold,
             Margin = new Thickness(6, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
@@ -133,7 +133,8 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         RegisterPausableTimer(_timer);   // r29 CPU: stop sampling while minimized
         _timer.Start();
 
-        var updater = new UpdateNotifier<DrivesSettings>(this, new UpdateService("drives-meter", "DrivesMeter.exe"));
+        // r32: update notifications disabled (user request "remove for all gadgets")
+        // var updater = new UpdateNotifier<DrivesSettings>(this, new UpdateService("drives-meter", "DrivesMeter.exe"));
     }
 
     /// <summary>Active drive letters: slots up to the first "off", skipping blanks.</summary>
@@ -277,11 +278,11 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             _name.Foreground = Theme.White;
-            _name.FontSize = 13;
+            _name.FontSize = Theme.Title;
             _name.FontWeight = FontWeights.Bold;
             Grid.SetColumn(_name, 0); head.Children.Add(_name);
 
-            _pct.FontSize = 13;
+            _pct.FontSize = Theme.Title;
             _pct.FontWeight = FontWeights.Bold;
             _pct.HorizontalAlignment = HorizontalAlignment.Right;
             Grid.SetColumn(_pct, 1); head.Children.Add(_pct);

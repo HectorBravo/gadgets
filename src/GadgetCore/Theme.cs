@@ -54,7 +54,9 @@ public static class Theme
     public static readonly FontFamily Mono = new("Consolas, Courier New, monospace");
 
     /// <summary>Standard size for gadget body labels and values (#f round 4 — bigger, closer to the originals).</summary>
-    public const double Body = 13;
+    public const double Body = 9;      // r31: homogeneous gadget body size for ALL gadgets (was 13)
+    public const double Title = 12;    // r31: gadget header title + prominent right value (was 15 inline)
+    public const double Time = 30;     // r31: clock HH:MM[:SS] digits (was 40) - sized to fit the 128 panel
 
     private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
     private static Pen FrozenPen(Color c) { var p = new Pen(new SolidColorBrush(c), 1); p.Freeze(); return p; }

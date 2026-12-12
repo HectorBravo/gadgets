@@ -114,7 +114,7 @@ public class MainWindow : GadgetWindow<NetSettings>
 
         _title.Text = "Network Meter";
         _title.Foreground = Theme.TitleFg;       // white + bold (#13)
-        _title.FontSize = 15;
+        _title.FontSize = Theme.Title;
         _title.FontWeight = FontWeights.Bold;
         _title.Margin = new Thickness(6, 0, 0, 0);
         _title.VerticalAlignment = VerticalAlignment.Center;
@@ -364,7 +364,8 @@ public class MainWindow : GadgetWindow<NetSettings>
         RegisterPausableTimer(_timer);   // r29 CPU: stop sampling while minimized
         _timer.Start();
 
-        var updater = new UpdateNotifier<NetSettings>(this, new UpdateService("network-meter", "NetworkMeter.exe"));
+        // r32: update notifications disabled (user request "remove for all gadgets")
+        // var updater = new UpdateNotifier<NetSettings>(this, new UpdateService("network-meter", "NetworkMeter.exe"));
 
         // stop any in-flight speed test when the gadget closes (no orphaned CLI process)
         Closed += (_, _) => _speed.Cancel();
