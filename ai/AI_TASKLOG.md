@@ -18,7 +18,7 @@
 - **Last Updated**: 13-12-2026 04:05:00
 - **Time Spent**: 25m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending
+- **Commit(s)**: [5dc5f0e](https://github.com/HectorBravo/gadgets/commit/5dc5f0e) (code), [aeb5cf0](https://github.com/HectorBravo/gadgets/commit/aeb5cf0) (log)
 - **Blockers**: none
 - **Findings & Notes**:
   - New passive drift monitor on the Digital Clock: a `DispatcherTimer` (`_driftTimer`) queries NTP **every 5 min** (first tick ~15 s after startup) via `SntpClient.QueryAsync(Cfg.Data.NtpServer)`. It is **read-only** — it never calls `SetSystemTime`; correcting the clock is still only via the "Sync time" link.
