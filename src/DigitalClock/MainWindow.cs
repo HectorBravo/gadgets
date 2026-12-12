@@ -121,10 +121,11 @@ public class MainWindow : GadgetWindow<ClockSettings>
             Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = "Synchronize the system clock with the NTP server (server set in options). Applying needs administrator rights.",
         };
-        syncRow.Children.Add(new TextBlock { Text = "\uD83D\uDD59", FontSize = Theme.Body });   // 🕙
+        // r35: the 🕙 emoji did not render (invisible glyph) yet still occupied space and pushed
+        // "Sync time" right — it looked un-aligned. Removed so the link text is flush left.
         syncRow.Children.Add(new TextBlock
         {
-            Text = " Sync time",
+            Text = "Sync time",
             Foreground = Theme.Orange,             // clickable affordance (r16 global-c)
             FontSize = Theme.Body,
             VerticalAlignment = VerticalAlignment.Center,
@@ -274,15 +275,15 @@ public class MainWindow : GadgetWindow<ClockSettings>
         else _date.Visibility = Visibility.Collapsed;
 
         var parts = new List<string>();
-        if (opt.ShowDayOfYear) parts.Add($"Day: {s.DayOfYear}");
-        if (opt.ShowWeek) parts.Add($"Week: {s.IsoWeek}");
-        if (opt.ShowQuarter) parts.Add($"Quarter: {s.Quarter}");
+        if (opt.ShowDayOfYear) parts.Add($"Day {s.DayOfYear}");
+        if (opt.ShowWeek) parts.Add($"Week {s.IsoWeek}");
+        if (opt.ShowQuarter) parts.Add($"Quarter {s.Quarter}");
         _info.Text = string.Join("  ", parts);
         _info.Visibility = parts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         if (opt.ShowUptime)
         {
-            _uptime.Text = "UT Current: " + Sampler.FmtUptime(s.UptimeSecs);
+            _uptime.Text = "Uptime " + Sampler.FmtUptime(s.UptimeSecs);
             _uptime.Visibility = Visibility.Visible;
         }
         else _uptime.Visibility = Visibility.Collapsed;
