@@ -35,6 +35,14 @@ public class MainWindow : GadgetWindow<ClockSettings>
 
     private bool _syncing;
 
+    // r33: passive drift monitor — checks NTP every 5 min and shows a small notice when the
+    // system clock is off by more than this threshold. It NEVER auto-applies a correction.
+    private const double DriftThresholdSeconds = 2.0;
+    private readonly DispatcherTimer _driftTimer = new();
+    private bool _driftChecking;
+    private bool _driftNoticeShown;
+    private DateTime _manualUntil = DateTime.MinValue;   // suppress the auto notice briefly after a manual sync
+
     public MainWindow() : base("DigitalClock", new ConfigStore<ClockSettings>("DigitalClock"))
     {
         Title = "Digital Clock";
@@ -145,6 +153,18 @@ public class MainWindow : GadgetWindow<ClockSettings>
         RegisterPausableTimer(_timer);
         _timer.Start();
 
+        // r33: passive NTP drift monitor. First check ~15 s after startup, then every 5 min.
+        // Read-only: if the clock is off by > 2 s it just shows the same small status line the
+        // manual Sync uses (yellow); clicking "Sync time" is what actually corrects it.
+        _driftTimer.Tick += async (_, _) =>
+        {
+            _driftTimer.Interval = TimeSpan.FromMinutes(5);   // 15 s first tick, 5 min after
+            await CheckDriftAsync();
+        };
+        _driftTimer.Interval = TimeSpan.FromSeconds(15);
+        RegisterPausableTimer(_driftTimer);
+        _driftTimer.Start();
+
         // r32: update notifications disabled (user request "remove for all gadgets")
         // var updater = new UpdateNotifier<ClockSettings>(this, new UpdateService("digital-clock", "DigitalClock.exe"));
     }
@@ -154,6 +174,7 @@ public class MainWindow : GadgetWindow<ClockSettings>
     {
         if (_syncing) return;
         _syncing = true;
+        _syncStatus.Foreground = Theme.Muted;
         _syncStatus.Text = "querying…";
         try
         {
@@ -169,6 +190,49 @@ public class MainWindow : GadgetWindow<ClockSettings>
         finally
         {
             _syncing = false;
+            // let the manual result stand for a minute before the passive drift monitor may replace it
+            _manualUntil = DateTime.Now.AddSeconds(60);
+            _driftNoticeShown = false;
+        }
+    }
+
+    /// <summary>
+    /// r33 passive drift check: measures the NTP offset without changing anything. If the clock
+    /// is off by more than the threshold, show a small yellow notice on the Sync line; when it is
+    /// back within the threshold, clear only that auto notice (never a manual result).
+    /// </summary>
+    private async Task CheckDriftAsync()
+    {
+        if (_syncing || _driftChecking) return;
+        _driftChecking = true;
+        try
+        {
+            var r = await SntpClient.QueryAsync(Cfg.Data.NtpServer);
+            double off = r.Offset.TotalSeconds;
+
+            // A fresh manual sync result takes precedence over the passive notice.
+            if (DateTime.Now < _manualUntil) return;
+
+            if (Math.Abs(off) > DriftThresholdSeconds)
+            {
+                _syncStatus.Text = $"clock off {off:+0.0;-0.0}s";
+                _syncStatus.Foreground = Theme.Yellow;
+                _driftNoticeShown = true;
+            }
+            else if (_driftNoticeShown)
+            {
+                _syncStatus.Text = "";
+                _syncStatus.Foreground = Theme.Muted;
+                _driftNoticeShown = false;
+            }
+        }
+        catch
+        {
+            // offline / server unreachable — never nag about drift we could not actually measure
+        }
+        finally
+        {
+            _driftChecking = false;
         }
     }
 
