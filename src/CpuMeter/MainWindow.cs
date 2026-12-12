@@ -17,6 +17,17 @@ public class MainWindow : GadgetWindow<CpuSettings>
     private readonly Ring _totalHist = new(600);
     private int _histCap = 120;
 
+    // ── r31: narrower layout to match the original gadgets ─────────────────────
+    // Content width matches the original widget exactly (128); info lines use a DownOnly
+    // Viewbox so they NEVER wrap - over-wide lines shrink instead of spilling to a 2nd line,
+    // keeping the current aspect at the narrower size. These are LOCAL to CPU: the shared
+    // Theme.Body (=13) and GadgetWindow.GadgetWidth (=236) stay put for the other gadgets.
+    // r31: sizes now come from the SHARED Theme scale so every gadget is homogeneous; the
+    // core rows use Body too (no separate smaller size). No per-line DownOnly shrinking.
+    private const double FsTitle = Theme.Title;
+    private const double FsBody  = Theme.Body;
+    private const double FsRow   = Theme.Body;
+
     // dynamic UI parts
     private readonly TextBlock _totalPct = new();
     private readonly TextBlock _cpuName = new();              // processor model line (r6d)
@@ -46,7 +57,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
     {
         Title = "CPU Usage";
 
-        var root = new StackPanel { Margin = new Thickness(8, 6, 8, 4) };
+        var root = new StackPanel { Margin = new Thickness(5, 4, 5, 3) };
         ContentHost.Children.Add(root);
 
         // â”€â”€ header: [icon] CPU Usage   15% â”€â”€
@@ -63,14 +74,14 @@ public class MainWindow : GadgetWindow<CpuSettings>
         {
             Text = "CPU Usage",
             Foreground = Theme.TitleFg,          // white + bold (#13)
-            FontSize = 15,
+            FontSize = FsTitle,
             FontWeight = FontWeights.Bold,
             Margin = new Thickness(6, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
         Grid.SetColumn(title, 1); header.Children.Add(title);
 
-        _totalPct.FontSize = 15;                 // percent keeps the usage ramp (#20 clarification)
+        _totalPct.FontSize = FsTitle;            // percent keeps the usage ramp (#20 clarification)
         _totalPct.FontWeight = FontWeights.Bold;
         _totalPct.HorizontalAlignment = HorizontalAlignment.Right;
         Grid.SetColumn(_totalPct, 2); header.Children.Add(_totalPct);
@@ -82,7 +93,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
         // the model name is variable-length (dual Xeons are long) â†’ a Viewbox shrinks the
         // text to fit the fixed gadget width on ONE line, never growing past Body size (r7 cpu-a)
         _cpuName.Foreground = Theme.White;
-        _cpuName.FontSize = Theme.Body;
+        _cpuName.FontSize = FsBody;
         _cpuName.FontWeight = FontWeights.Bold;
         _cpuName.TextWrapping = TextWrapping.NoWrap;
         var nameBox = new Viewbox
@@ -99,9 +110,9 @@ public class MainWindow : GadgetWindow<CpuSettings>
         root.Children.Add(_procHost);
 
         // â”€â”€ separate memory section (r13 cpu-b): its own group, sitting just ABOVE the core bars â”€â”€
-        var memHdr = new TextBlock { Text = "Memory", Foreground = Theme.White, FontSize = Theme.Body, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 2, 0, 0) };
+        var memHdr = new TextBlock { Text = "Memory", Foreground = Theme.White, FontSize = FsBody, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 2, 0, 0) };
         _memSection.Children.Add(memHdr);
-        _memSpeed.FontSize = Theme.Body;
+        _memSpeed.FontSize = FsBody;
         _memSpeed.Margin = new Thickness(0, 1, 0, 0);
         _memSection.Children.Add(_memSpeed);
         _memSection.Children.Add(_memRows);            // RAM/Commit/Swap rows live under the memory header
@@ -132,7 +143,8 @@ public class MainWindow : GadgetWindow<CpuSettings>
         RegisterPausableTimer(_timer);   // r29 CPU: stop sampling while minimized
         _timer.Start();
 
-        var updater = new UpdateNotifier<CpuSettings>(this, new UpdateService("cpu-meter", "CpuMeter.exe"));
+        // r32: update notifications disabled (user request "remove for all gadgets")
+        // var updater = new UpdateNotifier<CpuSettings>(this, new UpdateService("cpu-meter", "CpuMeter.exe"));
     }
 
     /// <summary>Options hooks: live graph visibility / height and RAM-Swap rebuild.</summary>
@@ -239,24 +251,36 @@ public class MainWindow : GadgetWindow<CpuSettings>
             var sec = new Section();
 
             // â”€â”€ info block: name+counts, per-class base/turbo, P/E clock lines, caches â”€â”€
-            sec.Header.FontSize = Theme.Body;
-            sec.BaseTurbo.FontSize = Theme.Body;
-            sec.PClock.FontSize = Theme.Body;
-            sec.EClock.FontSize = Theme.Body;
-            sec.Cache.FontSize = Theme.Body;
+            sec.Header.FontSize = FsBody;
+            sec.BaseTurbo.FontSize = FsBody;
+            sec.PClock.FontSize = FsBody;
+            sec.EClock.FontSize = FsBody;
+            sec.Cache.FontSize = FsBody;
             // the clock lines carry their class colour and MUST stay on one line (r14 cpu-a):
             // colons removed and short numbers â†’ they fit the fixed gadget width, so NoWrap.
-            sec.Header.TextWrapping = TextWrapping.Wrap;
-            sec.BaseTurbo.TextWrapping = TextWrapping.Wrap;
+            // r31: every info line stays on ONE line like the 236-wide gadget (same aspect,
+            // just smaller at the narrower width). NoWrap + a DownOnly Viewbox (same trick as
+            // the model name) shrinks an over-wide line instead of wrapping it to a new line.
+            sec.Header.TextWrapping = TextWrapping.NoWrap;
+            sec.BaseTurbo.TextWrapping = TextWrapping.NoWrap;
             sec.PClock.TextWrapping = TextWrapping.NoWrap;
             sec.EClock.TextWrapping = TextWrapping.NoWrap;
-            sec.Cache.TextWrapping = TextWrapping.Wrap;
+            sec.Cache.TextWrapping = TextWrapping.NoWrap;
             var info = new StackPanel { Margin = new Thickness(0, 3, 0, 0) };
-            info.Children.Add(sec.Header);
-            info.Children.Add(sec.BaseTurbo);
-            info.Children.Add(sec.PClock);
-            info.Children.Add(sec.EClock);
-            info.Children.Add(sec.Cache);
+            // r31: wrap EACH info line in a DownOnly Viewbox (exactly like the model name) so a
+            // line wider than the 128 panel shrinks to fit on ONE line instead of being clipped.
+            void AddInfo(TextBlock tb) => info.Children.Add(new Viewbox
+            {
+                Child = tb,
+                Stretch = Stretch.Uniform,
+                StretchDirection = StretchDirection.DownOnly,
+                HorizontalAlignment = HorizontalAlignment.Left,   // r32: left-align (a shrunk line must not centre)
+            });
+            AddInfo(sec.Header);
+            AddInfo(sec.BaseTurbo);
+            AddInfo(sec.PClock);
+            AddInfo(sec.EClock);
+            AddInfo(sec.Cache);
             _procHost.Children.Add(info);
 
             // â”€â”€ that processor's core bars (grouped together, kept below the memory block) â”€â”€
@@ -269,13 +293,15 @@ public class MainWindow : GadgetWindow<CpuSettings>
                 // (1/3) | MHz | %. A small gap separates the two bars; the number columns
                 // stay slim so the MHz value sits tight against the usage percentage.
                 var rowGrid = new Grid { Margin = new Thickness(0) };
-                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
+                // r31: fixed columns tightened for the narrower gadget (idx 20, MHz 26, % 24);
+                // the two bars keep the 2/3 : 1/3 split of whatever width is left.
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
                 rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
                 rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
-                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
 
-                var idx = new TextBlock { Foreground = Theme.White, FontSize = 11, FontFamily = Theme.Mono, VerticalAlignment = VerticalAlignment.Center };
+                var idx = new TextBlock { Foreground = Theme.White, FontSize = FsRow, FontFamily = Theme.Mono, VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetColumn(idx, 0); rowGrid.Children.Add(idx);
 
                 // load bar â€” 2/3 of the bar space (r18 cpu-c), 3/4 of the r13 7px height
@@ -287,10 +313,10 @@ public class MainWindow : GadgetWindow<CpuSettings>
                 var clock = new UsageBar { Height = 5, Margin = new Thickness(2, 2, 2, 2), Color = Theme.Hex("#3a6ea5") };
                 Grid.SetColumn(clock, 2); rowGrid.Children.Add(clock);
 
-                var mhz = new TextBlock { FontSize = 11, Foreground = Theme.White, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
+                var mhz = new TextBlock { FontSize = FsRow, Foreground = Theme.White, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetColumn(mhz, 3); rowGrid.Children.Add(mhz);
 
-                var pct = new TextBlock { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+                var pct = new TextBlock { FontSize = FsRow, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetColumn(pct, 4); rowGrid.Children.Add(pct);
 
                 rowsHost.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -324,12 +350,12 @@ public class MainWindow : GadgetWindow<CpuSettings>
             sec.Header.Inlines.Add(new Run($"{p.PCores} P-cores") { Foreground = Theme.Blue });
             if (p.Threads > 0)
             {
-                sec.Header.Inlines.Add(new Run(", ") { Foreground = Theme.White });
+                sec.Header.Inlines.Add(new Run("  ") { Foreground = Theme.White });
                 sec.Header.Inlines.Add(new Run($"{p.Threads} threads") { Foreground = Theme.White });
             }
             if (p.ECores > 0)
             {
-                sec.Header.Inlines.Add(new Run(", ") { Foreground = Theme.White });
+                sec.Header.Inlines.Add(new Run("  ") { Foreground = Theme.White });
                 sec.Header.Inlines.Add(new Run($"{p.ECores} E-cores") { Foreground = Theme.Green });
             }
 
@@ -341,7 +367,9 @@ public class MainWindow : GadgetWindow<CpuSettings>
             sec.BaseTurbo.Inlines.Clear();
             sec.BaseTurbo.Inlines.Add(new Run("P Base ") { Foreground = Theme.White });
             sec.BaseTurbo.Inlines.Add(new Run(Ghz(p.PBaseMhz)) { Foreground = Theme.Blue });
-            sec.BaseTurbo.Inlines.Add(new Run("  P Turbo ") { Foreground = Theme.White });
+            // r31 narrow: single space before "Turbo" and no repeated "P"/"E" (the line already
+            // starts with the class letter) — P Base 3.6 GHz Turbo 4.9 GHz
+            sec.BaseTurbo.Inlines.Add(new Run(" Turbo ") { Foreground = Theme.White });
             sec.BaseTurbo.Inlines.Add(new Run(Ghz(p.PTurboMhz)) { Foreground = Theme.Blue });
             if (p.ECores > 0)
             {
@@ -349,7 +377,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
                 sec.BaseTurbo.Inlines.Add(new LineBreak());
                 sec.BaseTurbo.Inlines.Add(new Run("E Base ") { Foreground = Theme.White });
                 sec.BaseTurbo.Inlines.Add(new Run(eKnown ? Ghz(p.EBaseMhz) : "\u2014") { Foreground = Theme.Green });
-                sec.BaseTurbo.Inlines.Add(new Run("  E Turbo ") { Foreground = Theme.White });
+                sec.BaseTurbo.Inlines.Add(new Run(" Turbo ") { Foreground = Theme.White });
                 sec.BaseTurbo.Inlines.Add(new Run(eKnown ? Ghz(p.ETurboMhz) : "\u2014") { Foreground = Theme.Green });
             }
 
@@ -430,7 +458,19 @@ public class MainWindow : GadgetWindow<CpuSettings>
         }
     }
 
-    private static string Ghz(uint mhz) => mhz > 0 ? $"{mhz / 1000.0:0.00} GHz" : "\u2014";
+    private static string Ghz(uint mhz) => mhz > 0 ? $"{mhz / 1000.0:0.0} GHz" : "\u2014";
+
+    /// <summary>Memory used/total pair, r31 narrow: "<used> / <total> <unit>" where the unit
+    /// appears ONLY on the total and both numbers use the total's dominant unit to 1 decimal
+    /// (e.g. "32.5 / 205.3 GB"). Culture-sensitive decimals (comma on a Spanish system).</summary>
+    private static (string used, string totalWithUnit) MemPair(ulong used, ulong total)
+    {
+        string[] u = { "B", "KB", "MB", "GB", "TB", "PB" };
+        double tv = Math.Max(0, total); int i = 0;
+        while (tv >= 1024 && i < u.Length - 1) { tv /= 1024; i++; }
+        double uv = Math.Max(0, used); for (int k = 0; k < i; k++) uv /= 1024;
+        return ($"{uv:0.0}", $"{tv:0.0} {u[i]}");
+    }
 
     /// <summary>r16 cpu-a: one distinct header colour per processor socket (never white).</summary>
     private static readonly Brush[] SocketPalette =
@@ -450,7 +490,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
         if (txt == null) return;
         tb.Inlines.Add(new Run(label + " ") { Foreground = Theme.White });
         tb.Inlines.Add(new Run(txt) { Foreground = Theme.Blue });
-        tb.Inlines.Add(new Run("   ") { Foreground = Theme.White });
+        tb.Inlines.Add(new Run(" ") { Foreground = Theme.White });
     }
 
     private bool _memBuilt;
@@ -493,10 +533,10 @@ public class MainWindow : GadgetWindow<CpuSettings>
         g.ColumnDefinitions.Add(new ColumnDefinition());                           // values
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // percent
 
-        var left = new TextBlock { FontSize = Theme.Body };
+        var left = new TextBlock { FontSize = FsBody, TextWrapping = TextWrapping.NoWrap };
         Grid.SetColumn(left, 0); g.Children.Add(left);
 
-        var pct = new TextBlock { FontSize = Theme.Body, HorizontalAlignment = HorizontalAlignment.Right };
+        var pct = new TextBlock { FontSize = FsBody, HorizontalAlignment = HorizontalAlignment.Right };
         Grid.SetColumn(pct, 1); g.Children.Add(pct);
 
         _memRows.Children.Add(g);
@@ -506,11 +546,12 @@ public class MainWindow : GadgetWindow<CpuSettings>
     private static void SetMemLine((TextBlock left, TextBlock pct) row, string label, ulong used, ulong total)
     {
         double frac = total > 0 ? (double)used / total : 0;
+        var (uv, tu) = MemPair(used, total);
         row.left.Inlines.Clear();
-        row.left.Inlines.Add(new Run(label + ": ") { Foreground = Theme.White });
-        row.left.Inlines.Add(new Run(Fmt.Bytes(used)) { Foreground = Theme.Blue });
+        row.left.Inlines.Add(new Run(label + " ") { Foreground = Theme.White });   // no colon (r31 narrow)
+        row.left.Inlines.Add(new Run(uv) { Foreground = Theme.Blue });              // used: number only
         row.left.Inlines.Add(new Run(" / ") { Foreground = Theme.White });
-        row.left.Inlines.Add(new Run(Fmt.Bytes(total)) { Foreground = Theme.Blue });
+        row.left.Inlines.Add(new Run(tu) { Foreground = Theme.Blue });              // total: number + unit
         row.pct.Text = $"{frac * 100:0}%";
         row.pct.Foreground = Theme.Usage(frac);
     }

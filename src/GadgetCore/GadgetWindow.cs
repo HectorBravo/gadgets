@@ -20,7 +20,7 @@ namespace HectorBravo.Gadgets.Core;
 public class GadgetWindow<T> : Window where T : BaseSettings, new()
 {
     /// <summary>Gadget width at 100% scale (DIP) — the Drives Meter reference width.</summary>
-    public const double GadgetWidth = 236;
+    public const double GadgetWidth = 135;   // r32: one desktop icon column (was 128 in r31, 236 before)
 
     protected readonly ConfigStore<T> Cfg;
     private readonly string _snapName;
@@ -113,6 +113,8 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
             Foreground = Theme.Muted,
             FontSize = 10,
             VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,        // r31: long "New version available…" must never
+                                                       // force the SizeToContent panel wider than GadgetWidth
             Tag = "clickable",                       // presses here never start a drag
         };
         _updateLine.MouseLeftButtonUp += (_, e) =>
@@ -132,6 +134,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
             Cursor = Cursors.Hand,
             ToolTip = "Check for updates now",
             Tag = "clickable",
+            Visibility = Visibility.Collapsed,   // r32: update notifications removed (user request)
         };
         _checkBtn.MouseLeftButtonUp += async (_, e) =>
         {
@@ -216,6 +219,13 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
 
     /// <summary>Content host inside the scaled panel (gadgets add their root here).</summary>
     public Grid ContentHost => _layout;
+
+    /// <summary>
+    /// Override the shared <see cref="GadgetWidth"/> for ONE gadget (r31 — narrowing the
+    /// layouts to match the originals, starting with CPU Usage). The default stays 236, so
+    /// gadgets that never call this are unaffected. Must be called from the gadget ctor.
+    /// </summary>
+    protected void SetContentWidth(double w) => _layout.Width = w;
 
     /// <summary>The bottom update-line TextBlock (flashing) — managed by UpdateNotifier.</summary>
     public TextBlock UpdateLineText => _updateLine;

@@ -49,7 +49,7 @@ public class MainWindow : GadgetWindow<ClockSettings>
             Cfg.Save();
         }
 
-        var root = new StackPanel { Margin = new Thickness(12, 8, 12, 8) };
+        var root = new StackPanel { Margin = new Thickness(6, 6, 6, 6) };
         ContentHost.Children.Add(root);
 
         Icon = Icons.Raster(Icons.Clock);       // rasterized: the taskbar HICON conversion needs a BitmapSource
@@ -64,7 +64,7 @@ public class MainWindow : GadgetWindow<ClockSettings>
         {
             Text = "Digital Clock",
             Foreground = Theme.TitleFg,          // white + bold, like the other gadgets (#13)
-            FontSize = 15,
+            FontSize = Theme.Title,
             FontWeight = FontWeights.Bold,
             Margin = new Thickness(6, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
@@ -76,12 +76,12 @@ public class MainWindow : GadgetWindow<ClockSettings>
         // NON-BOLD (r17 clock-c); all light blue. AM/PM (12h without seconds) shrinks.
         var timeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0) };
         _time.Foreground = Theme.Blue;
-        _time.FontSize = 40;
+        _time.FontSize = Theme.Time;
         _time.FontWeight = FontWeights.Bold;
         timeRow.Children.Add(_time);
 
         _suffix.Foreground = Theme.Blue;      // seconds share the HH:MM light blue (#C2)
-        _suffix.FontSize = 40;               // same size as HH:MM (r17 clock-c)
+        _suffix.FontSize = Theme.Time;        // same size as HH:MM (r17 clock-c)
         _suffix.FontWeight = FontWeights.Normal;   // …but non-bold
         _suffix.VerticalAlignment = VerticalAlignment.Bottom;
         _suffix.Margin = new Thickness(2, 0, 0, 0);
@@ -90,17 +90,17 @@ public class MainWindow : GadgetWindow<ClockSettings>
         root.Children.Add(timeRow);
 
         _date.Foreground = Theme.Yellow;
-        _date.FontSize = 13;
+        _date.FontSize = Theme.Body;
         _date.Margin = new Thickness(0, 2, 0, 0);
         root.Children.Add(_date);
 
         _info.Foreground = Theme.Green;
-        _info.FontSize = 12;
+        _info.FontSize = Theme.Body;
         _info.Margin = new Thickness(0, 4, 0, 0);
         root.Children.Add(_info);
 
         _uptime.Foreground = Theme.Fg;
-        _uptime.FontSize = 12;
+        _uptime.FontSize = Theme.Body;
         _uptime.Margin = new Thickness(0, 3, 0, 0);
         root.Children.Add(_uptime);
 
@@ -108,20 +108,21 @@ public class MainWindow : GadgetWindow<ClockSettings>
         var syncRow = new StackPanel
         {
             Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Left,   // r32: keep the Sync-time link flush left
             Margin = new Thickness(0, 6, 0, 0),
             Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = "Synchronize the system clock with the NTP server (server set in options). Applying needs administrator rights.",
         };
-        syncRow.Children.Add(new TextBlock { Text = "\uD83D\uDD59", FontSize = 12 });   // 🕙
+        syncRow.Children.Add(new TextBlock { Text = "\uD83D\uDD59", FontSize = Theme.Body });   // 🕙
         syncRow.Children.Add(new TextBlock
         {
             Text = " Sync time",
             Foreground = Theme.Orange,             // clickable affordance (r16 global-c)
-            FontSize = 12,
+            FontSize = Theme.Body,
             VerticalAlignment = VerticalAlignment.Center,
         });
         _syncStatus.Foreground = Theme.Muted;
-        _syncStatus.FontSize = 11;
+        _syncStatus.FontSize = Theme.Body;
         _syncStatus.VerticalAlignment = VerticalAlignment.Center;
         _syncStatus.Margin = new Thickness(6, 0, 0, 0);
         syncRow.Children.Add(_syncStatus);
@@ -144,7 +145,8 @@ public class MainWindow : GadgetWindow<ClockSettings>
         RegisterPausableTimer(_timer);
         _timer.Start();
 
-        var updater = new UpdateNotifier<ClockSettings>(this, new UpdateService("digital-clock", "DigitalClock.exe"));
+        // r32: update notifications disabled (user request "remove for all gadgets")
+        // var updater = new UpdateNotifier<ClockSettings>(this, new UpdateService("digital-clock", "DigitalClock.exe"));
     }
 
     /// <summary>Query the NTP server and (if allowed) step the system clock.</summary>
@@ -190,7 +192,7 @@ public class MainWindow : GadgetWindow<ClockSettings>
         }
         // seconds keep the HH:MM size (r17 clock-c); AM/PM stays smaller so it doesn't
         // dominate the 12-hour layout
-        _suffix.FontSize = opt.ShowSeconds ? 40 : 20;
+        _suffix.FontSize = opt.ShowSeconds ? Theme.Time : 20;
 
         if (opt.ShowDate)
         {
