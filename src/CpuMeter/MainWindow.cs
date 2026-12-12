@@ -143,8 +143,8 @@ public class MainWindow : GadgetWindow<CpuSettings>
         RegisterPausableTimer(_timer);   // r29 CPU: stop sampling while minimized
         _timer.Start();
 
-        // r32: update notifications disabled (user request "remove for all gadgets")
-        // var updater = new UpdateNotifier<CpuSettings>(this, new UpdateService("cpu-meter", "CpuMeter.exe"));
+        // r35: update notifications re-enabled (banner now omits the build tag)
+        _ = new UpdateNotifier<CpuSettings>(this, new UpdateService("cpu-meter", "CpuMeter.exe"));
     }
 
     /// <summary>Options hooks: live graph visibility / height and RAM-Swap rebuild.</summary>
@@ -350,12 +350,12 @@ public class MainWindow : GadgetWindow<CpuSettings>
             sec.Header.Inlines.Add(new Run($"{p.PCores} P-cores") { Foreground = Theme.Blue });
             if (p.Threads > 0)
             {
-                sec.Header.Inlines.Add(new Run("  ") { Foreground = Theme.White });
+                sec.Header.Inlines.Add(new Run(" ") { Foreground = Theme.White });
                 sec.Header.Inlines.Add(new Run($"{p.Threads} threads") { Foreground = Theme.White });
             }
             if (p.ECores > 0)
             {
-                sec.Header.Inlines.Add(new Run("  ") { Foreground = Theme.White });
+                sec.Header.Inlines.Add(new Run(" ") { Foreground = Theme.White });
                 sec.Header.Inlines.Add(new Run($"{p.ECores} E-cores") { Foreground = Theme.Green });
             }
 
@@ -386,9 +386,9 @@ public class MainWindow : GadgetWindow<CpuSettings>
             sec.PClock.Inlines.Clear();
             sec.PClock.Inlines.Add(new Run("P CLK ") { Foreground = Theme.Blue });
             sec.PClock.Inlines.Add(new Run("High ") { Foreground = Theme.White });
-            sec.PClock.Inlines.Add(new Run(p.PHighestMhz > 0 ? $"{p.PHighestMhz}" : "\u2014") { Foreground = Theme.Blue });
+            sec.PClock.Inlines.Add(new Run((p.PHighestMhz > 0 ? $"{p.PHighestMhz}" : "\u2014").PadLeft(4)) { Foreground = Theme.Blue, FontFamily = Theme.Mono });
             sec.PClock.Inlines.Add(new Run("  Avg ") { Foreground = Theme.White });
-            sec.PClock.Inlines.Add(new Run(p.PAvgMhz > 0 ? $"{p.PAvgMhz}" : "\u2014") { Foreground = Theme.Blue });
+            sec.PClock.Inlines.Add(new Run((p.PAvgMhz > 0 ? $"{p.PAvgMhz}" : "\u2014").PadLeft(4)) { Foreground = Theme.Blue, FontFamily = Theme.Mono });
             sec.PClock.Visibility = Visibility.Visible;
 
             if (p.ECores > 0)
@@ -396,9 +396,9 @@ public class MainWindow : GadgetWindow<CpuSettings>
                 sec.EClock.Inlines.Clear();
                 sec.EClock.Inlines.Add(new Run("E CLK ") { Foreground = Theme.Green });
                 sec.EClock.Inlines.Add(new Run("High ") { Foreground = Theme.White });
-                sec.EClock.Inlines.Add(new Run(p.EHighestMhz > 0 ? $"{p.EHighestMhz}" : "\u2014") { Foreground = Theme.Green });
+                sec.EClock.Inlines.Add(new Run((p.EHighestMhz > 0 ? $"{p.EHighestMhz}" : "\u2014").PadLeft(4)) { Foreground = Theme.Green, FontFamily = Theme.Mono });
                 sec.EClock.Inlines.Add(new Run("  Avg ") { Foreground = Theme.White });
-                sec.EClock.Inlines.Add(new Run(p.EAvgMhz > 0 ? $"{p.EAvgMhz}" : "\u2014") { Foreground = Theme.Green });
+                sec.EClock.Inlines.Add(new Run((p.EAvgMhz > 0 ? $"{p.EAvgMhz}" : "\u2014").PadLeft(4)) { Foreground = Theme.Green, FontFamily = Theme.Mono });
                 sec.EClock.Visibility = Visibility.Visible;
             }
             else sec.EClock.Visibility = Visibility.Collapsed;

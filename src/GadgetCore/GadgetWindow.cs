@@ -134,7 +134,6 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
             Cursor = Cursors.Hand,
             ToolTip = "Check for updates now",
             Tag = "clickable",
-            Visibility = Visibility.Collapsed,   // r32: update notifications removed (user request)
         };
         _checkBtn.MouseLeftButtonUp += async (_, e) =>
         {
