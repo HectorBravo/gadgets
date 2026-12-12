@@ -5,8 +5,26 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **32 completed task(s)** — [View completed tasks](#completed-tasks)
+> ✅ **33 completed task(s)** — [View completed tasks](#completed-tasks)
 > No open tasks — every task is completed.
+
+---
+
+## Task T34: Digital Clock passive NTP drift monitor (every 5 min, notice when > 2 s off)
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 13-12-2026 03:50:00
+- **Last Updated**: 13-12-2026 04:05:00
+- **Time Spent**: 25m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - New passive drift monitor on the Digital Clock: a `DispatcherTimer` (`_driftTimer`) queries NTP **every 5 min** (first tick ~15 s after startup) via `SntpClient.QueryAsync(Cfg.Data.NtpServer)`. It is **read-only** — it never calls `SetSystemTime`; correcting the clock is still only via the "Sync time" link.
+  - When `|offset| > DriftThresholdSeconds` (2 s) it writes a small notice on the existing Sync status line: `clock off +2.3s` in `Theme.Yellow`. When back within 2 s it clears **only** its own auto notice (tracked by `_driftNoticeShown`) and never a manual result.
+  - A fresh manual sync suppresses the auto notice for 60 s (`_manualUntil`) so the two don't fight; `_syncStatus.Foreground` is now explicitly set per path (Muted for manual/result, Yellow for drift). Network failures are swallowed (never nag about drift we couldn't measure). Registered via `RegisterPausableTimer`.
+  - **Verification**: all 5 projects build 0 errors; live-run of the new `bin\DigitalClock.exe` for 20 s (past the 15 s first tick) stayed alive — the real NTP query path runs without crashing (own PID only). Render harness reflection-injected the drift string to confirm placement: `🕙 Sync time  clock off +2.3s` (yellow value), one line, left-aligned, fits the 137px panel. Real >2 s drift can't be forced without moving the OS clock, so the yellow notice visual was verified by injection, not a live offset.
 
 ---
 
@@ -1488,6 +1506,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 03:50:00 | [T34: Digital Clock passive NTP drift monitor (every 5 min, notice when > 2 s off)](#task-t34-digital-clock-passive-ntp-drift-monitor-every-5-min-notice-when--2-s-off) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 4/4 | 25m |
 | 13-12-2026 03:20:00 | [T33: Narrow all gadgets to one icon column (135), remove update banner, left-align CPU/sync lines, fix clock sync revert](#task-t33-narrow-all-gadgets-to-one-icon-column-135-remove-update-banner-left-align-cpusync-lines-fix-clock-sync-revert) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 8/8 | 1h 20m |
 | 10-12-2026 06:14:44 | [T32: Align per-gadget READMEs with current behavior (Options tabs, graph axis, clock sources)](#task-t32-align-per-gadget-readmes-with-current-behavior-options-tabs-graph-axis-clock-sources) | <span style="background-color:#8250df;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span> | 3/3 | 15m |
 | 10-12-2026 06:05:00 | [T31: Add gadget screenshots (docs/screenshots, Git LFS) to root + each per-gadget README; Network Meter published un-blurred per user decision](#task-t31-add-gadget-screenshots-to-readmes) | <span style="background-color:#8250df;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span> | 1/1 | 15m |
