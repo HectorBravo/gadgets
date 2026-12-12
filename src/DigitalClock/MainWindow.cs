@@ -165,8 +165,8 @@ public class MainWindow : GadgetWindow<ClockSettings>
         RegisterPausableTimer(_driftTimer);
         _driftTimer.Start();
 
-        // r32: update notifications disabled (user request "remove for all gadgets")
-        // var updater = new UpdateNotifier<ClockSettings>(this, new UpdateService("digital-clock", "DigitalClock.exe"));
+        // r35: update notifications re-enabled (banner now omits the build tag)
+        _ = new UpdateNotifier<ClockSettings>(this, new UpdateService("digital-clock", "DigitalClock.exe"));
     }
 
     /// <summary>Query the NTP server and (if allowed) step the system clock.</summary>

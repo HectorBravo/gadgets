@@ -133,8 +133,8 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         RegisterPausableTimer(_timer);   // r29 CPU: stop sampling while minimized
         _timer.Start();
 
-        // r32: update notifications disabled (user request "remove for all gadgets")
-        // var updater = new UpdateNotifier<DrivesSettings>(this, new UpdateService("drives-meter", "DrivesMeter.exe"));
+        // r35: update notifications re-enabled (banner now omits the build tag)
+        _ = new UpdateNotifier<DrivesSettings>(this, new UpdateService("drives-meter", "DrivesMeter.exe"));
     }
 
     /// <summary>Active drive letters: slots up to the first "off", skipping blanks.</summary>

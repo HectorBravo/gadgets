@@ -364,8 +364,8 @@ public class MainWindow : GadgetWindow<NetSettings>
         RegisterPausableTimer(_timer);   // r29 CPU: stop sampling while minimized
         _timer.Start();
 
-        // r32: update notifications disabled (user request "remove for all gadgets")
-        // var updater = new UpdateNotifier<NetSettings>(this, new UpdateService("network-meter", "NetworkMeter.exe"));
+        // r35: update notifications re-enabled (banner now omits the build tag)
+        _ = new UpdateNotifier<NetSettings>(this, new UpdateService("network-meter", "NetworkMeter.exe"));
 
         // stop any in-flight speed test when the gadget closes (no orphaned CLI process)
         Closed += (_, _) => _speed.Cancel();
