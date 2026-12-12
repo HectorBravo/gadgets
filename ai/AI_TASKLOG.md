@@ -5,10 +5,32 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **31 completed task(s)** — [View completed tasks](#completed-tasks)
+> ✅ **32 completed task(s)** — [View completed tasks](#completed-tasks)
 > No open tasks — every task is completed.
 
 ---
+
+## Task T33: Narrow all gadgets to one icon column (135), remove update banner, left-align CPU/sync lines, fix clock sync revert
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#0969da;color:#fff;padding:2px 8;border-radius:12px;font-size:12px;">refactor</span>
+- **Created**: 13-12-2026 03:20:00
+- **Last Updated**: 13-12-2026 03:40:00
+- **Time Spent**: 1h 20m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Width**: `GadgetWindow.GadgetWidth` 128 → **135** (one desktop-icon column). All four gadgets render 137px (=135 + 1px border) at scale 1.0. NOTE: the user's earlier "194px" was NOT a layout bug — CpuMeter had a saved **150% scale** (128×1.5≈194); the layout Grid is always exactly `GadgetWidth` DIP. Verified via a visual-tree probe that forced `_scale` to 1.0.
+  - **Homogeneous fonts** (from the same narrowing task): `Theme.Body=9`, `Theme.Title=12`, `Theme.Time=30`; the CPU per-processor info lines each sit in a **DownOnly Viewbox** (`AddInfo`) so a line wider than the panel auto-shrinks to ONE line instead of clipping — also future-proofs long dual-Xeon model/count strings. The comment describing this trick existed but was never implemented; implemented now.
+  - **CPU reductions this round**: base/turbo 1-decimal + single class letter + single space (`P Base 3.6 GHz Turbo 4.9 GHz`); RAM/Commit/Swap drop the used-value unit + colon, shared unit, 1-decimal (`RAM 27.9 / 127.7 GB`) via new CPU-local `MemPair` (Drives meter untouched on `Fmt.Bytes`); cache single-spaced.
+  - **Left-align**: CPU P CLK / E CLK / cache lines were being centred by the Viewbox → set `HorizontalAlignment=Left`. DigitalClock **Sync time** link left-aligned.
+  - **Update banner removed** (user request): commented out the `new UpdateNotifier<…>` construction in all 4 `MainWindow`s (no auto-check, no flashing "New version available"), and hid the ⟳ manual-check button (`Visibility.Collapsed`). Footer now shows only the build stamp.
+  - **Clock sync revert bug — root cause**: `TimeSync.ApplyOffset` tried `w32tm /resync /force` FIRST, which **ignores the offset measured against the user's configured NTP server** and resyncs to the Windows Time service's own peer — a different/often-absent source — so successive presses jumped to different times. Removed the `TryResyncViaService()` path; only the direct `SetSystemTime(DateTime.UtcNow + offset)` (with the existing ±15 min + year-range guards) is used now → deterministic, a second press measures ~0 → no-op.
+  - **Verification**: all 5 projects build 0 errors; off-screen render harness (forces scale 1.0) inspected for all four gadgets — widths 137, CPU info lines + memory left-aligned and fitting, sync link left-aligned, no update banner. The apply paths of SetSystemTime were NOT exercised (would move the OS clock); logic reviewed + built only.
+
+---
+
 
 ## Task T32: Align per-gadget READMEs with current behavior (Options tabs, graph axis, clock sources)
 
@@ -1466,6 +1488,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 03:20:00 | [T33: Narrow all gadgets to one icon column (135), remove update banner, left-align CPU/sync lines, fix clock sync revert](#task-t33-narrow-all-gadgets-to-one-icon-column-135-remove-update-banner-left-align-cpusync-lines-fix-clock-sync-revert) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 8/8 | 1h 20m |
 | 10-12-2026 06:14:44 | [T32: Align per-gadget READMEs with current behavior (Options tabs, graph axis, clock sources)](#task-t32-align-per-gadget-readmes-with-current-behavior-options-tabs-graph-axis-clock-sources) | <span style="background-color:#8250df;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span> | 3/3 | 15m |
 | 10-12-2026 06:05:00 | [T31: Add gadget screenshots (docs/screenshots, Git LFS) to root + each per-gadget README; Network Meter published un-blurred per user decision](#task-t31-add-gadget-screenshots-to-readmes) | <span style="background-color:#8250df;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span> | 1/1 | 15m |
 
