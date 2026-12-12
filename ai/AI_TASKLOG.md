@@ -5,8 +5,27 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **33 completed task(s)** — [View completed tasks](#completed-tasks)
+> ✅ **34 completed task(s)** — [View completed tasks](#completed-tasks)
 > No open tasks — every task is completed.
+
+---
+
+## Task T35: Restore update banner (no build tag), always-update-to-latest on click, CPU clock-line & counts spacing
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#0969da;color:#fff;padding:2px 8;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 04:20:00
+- **Last Updated**: 13-12-2026 04:35:00
+- **Time Spent**: 30m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Correction to T33**: the user did NOT want the update banner removed — only the build identifier shown in brackets (e.g. `(20261210_0510)`). Restored: uncommented `new UpdateNotifier<…>` in all 4 `MainWindow`s (as `_ = new …` to avoid an unused-local warning), un-hid the ⟳ manual-check button, and changed the line text from `"New version available ({tag}) — click to update"` to `"New version available — click to update"` (no build tag).
+  - **Always-latest fix**: `UpdateNotifier.CheckAsync` already returns the newest release and the 30-min periodic check updates `_info`, but `OnUpdateClick` downloaded the possibly-stale cached `_info`. Fixed: `OnUpdateClick` now re-runs `CheckAsync()` at click time and prefers the fresh result (falls back to cache if offline), so a release published after the last detection is still applied.
+  - **CPU clock-line jitter**: the "Avg" label moved as the highest-clock number changed digit count. Fixed by rendering the two clock numbers (`PHighestMhz`/`PAvgMhz`, `EHighestMhz`/`EAvgMhz`) in a **fixed 4-char monospace field** (`.PadLeft(4)` + `FontFamily = Theme.Mono`) so the field width is constant regardless of value (matches the mono MHz column in the core rows).
+  - **CPU counts double-spacing**: the separators before "N threads" and "N E-cores" were `"  "` (two spaces) → reduced to a single `" "`. (The socket-name→first-stat gap was left as-is; not flagged.)
+  - **Verification**: all 5 projects build 0 errors; off-screen CPU render (scale 1.0) shows `⟳ New version available — click to update` (no tag) + `CPU0 8 P-cores 8 threads 4 E-cores` (single) + `P CLK High 3662 Avg 983` / `E CLK High 1872 Avg 978` (mono, fixed field). The update apply path (download/swap) was NOT exercised (it would shut the app down and replace files).
 
 ---
 
@@ -1506,6 +1525,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 04:20:00 | [T35: Restore update banner (no build tag), always-update-to-latest on click, CPU clock-line & counts spacing](#task-t35-restore-update-banner-no-build-tag-always-update-to-latest-on-click-cpu-clock-line--counts-spacing) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 30m |
 | 13-12-2026 03:50:00 | [T34: Digital Clock passive NTP drift monitor (every 5 min, notice when > 2 s off)](#task-t34-digital-clock-passive-ntp-drift-monitor-every-5-min-notice-when--2-s-off) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 4/4 | 25m |
 | 13-12-2026 03:20:00 | [T33: Narrow all gadgets to one icon column (135), remove update banner, left-align CPU/sync lines, fix clock sync revert](#task-t33-narrow-all-gadgets-to-one-icon-column-135-remove-update-banner-left-align-cpusync-lines-fix-clock-sync-revert) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 8/8 | 1h 20m |
 | 10-12-2026 06:14:44 | [T32: Align per-gadget READMEs with current behavior (Options tabs, graph axis, clock sources)](#task-t32-align-per-gadget-readmes-with-current-behavior-options-tabs-graph-axis-clock-sources) | <span style="background-color:#8250df;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span> | 3/3 | 15m |
