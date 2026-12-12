@@ -18,7 +18,7 @@
 - **Last Updated**: 13-12-2026 03:40:00
 - **Time Spent**: 1h 20m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending
+- **Commit(s)**: [c8f1db1](https://github.com/HectorBravo/gadgets/commit/c8f1db1) (code), [eac9e3c](https://github.com/HectorBravo/gadgets/commit/eac9e3c) (log)
 - **Blockers**: none
 - **Findings & Notes**:
   - **Width**: `GadgetWindow.GadgetWidth` 128 → **135** (one desktop-icon column). All four gadgets render 137px (=135 + 1px border) at scale 1.0. NOTE: the user's earlier "194px" was NOT a layout bug — CpuMeter had a saved **150% scale** (128×1.5≈194); the layout Grid is always exactly `GadgetWidth` DIP. Verified via a visual-tree probe that forced `_scale` to 1.0.
