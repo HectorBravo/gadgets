@@ -420,7 +420,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             _benchCts = cts;
             _benchRead = Gaps(BenchSlots);
             _benchWrite = Gaps(BenchSlots);
-            _benchReadN = _benchWriteN = 0;
+            _benchReadN = _benchWriteN = _benchWriteOff = 0;
             _spRead.Text = _spWrite.Text = "";
             _spLink.Text = "Stop test";
             _spLink.ToolTip = "Stop the speed test";
@@ -441,7 +441,10 @@ public class MainWindow : GadgetWindow<DrivesSettings>
                 }
                 else
                 {
-                    // the write phase continues on the same axis, right after the read
+                    // the write phase continues on the same axis, immediately after the read;
+                    // the offset is latched on the first write sample because the read phase
+                    // may have been cut short by Stop (then write must not overlap it)
+                    if (_benchWriteN == 0) _benchWriteOff = _benchReadN;
                     int slot = _benchWriteOff + _benchWriteN;
                     if (slot < BenchSlots) _benchWrite[slot] = mbps;
                     _benchWriteN++;
@@ -454,7 +457,6 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             try
             {
                 var r = await DriveSpeedTest.RunAsync(_letter, _sizeMb, onSample, cts.Token);
-                _benchWriteOff = _benchReadN;                       // keep final layout aligned
                 if (r.Ok)
                 {
                     _spRead.Text = Fmt.RateU(r.ReadAvg, RateUnit.Auto);
