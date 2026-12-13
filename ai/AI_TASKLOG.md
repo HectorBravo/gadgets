@@ -38,6 +38,7 @@ None yet.
 
 - (13-12-2026 15:22:54) Finish remaining inline vs. spawn sub-agents → "A" (do it inline).
 - (13-12-2026 15:22:54) Clean up subagents / scheduled model test and continue → done (test schedule deleted).
+- (13-12-2026 15:30:00) Standing instruction: **always copy the generated binaries to `bin\` every round** → recorded as the "Deploying to `bin\`" convention in the root README; apply on every future round.
 
 ---
 
