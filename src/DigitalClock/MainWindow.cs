@@ -104,12 +104,12 @@ public class MainWindow : GadgetWindow<ClockSettings>
 
         _info.Foreground = Theme.Green;
         _info.FontSize = Theme.Body;
-        _info.Margin = new Thickness(0, 4, 0, 0);
+        _info.Margin = new Thickness(0, 2, 0, 0);
         root.Children.Add(_info);
 
         _uptime.Foreground = Theme.Fg;
         _uptime.FontSize = Theme.Body;
-        _uptime.Margin = new Thickness(0, 3, 0, 0);
+        _uptime.Margin = new Thickness(0, 2, 0, 0);
         root.Children.Add(_uptime);
 
         // "Sync time" row: icon + text (clickable) + result of the last sync (#C1)
@@ -117,7 +117,7 @@ public class MainWindow : GadgetWindow<ClockSettings>
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Left,   // r32: keep the Sync-time link flush left
-            Margin = new Thickness(0, 6, 0, 0),
+            Margin = new Thickness(0, 2, 0, 0),
             Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = "Synchronize the system clock with the NTP server (server set in options). Applying needs administrator rights.",
         };

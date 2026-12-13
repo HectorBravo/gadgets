@@ -63,7 +63,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         _graphsToggle.FontSize = Theme.Body;
         _graphsToggle.Foreground = Theme.Orange;      // clickable affordance (r16 global-c)
         _graphsToggle.Cursor = System.Windows.Input.Cursors.Hand;
-        _graphsToggle.Margin = new Thickness(0, 3, 0, 1);
+        _graphsToggle.Margin = new Thickness(0, 1, 0, 0);
         _graphsToggle.Tag = "clickable";
         _graphsToggle.Text = Cfg.Data.ShowPerDriveGraph ? "Hide individual graphs" : "Show individual graphs";
         _graphsToggle.MouseLeftButtonUp += (_, ev) =>
@@ -101,7 +101,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         root.Children.Add(_filterToggle);
 
         // ── per-drive blocks ──
-        _driveRows.Margin = new Thickness(0, 4, 0, 2);
+        _driveRows.Margin = new Thickness(0, 2, 0, 2);
         root.Children.Add(_driveRows);
 
         // ── aggregate reads/writes values (#D3 + r5d + r6b): an "Aggregated" header and

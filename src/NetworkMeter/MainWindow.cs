@@ -196,7 +196,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         root.Children.Add(_lastChangeLine);
 
         // ── speed-test section (r12a) — below the External IP ──
-        _spSection.Margin = new Thickness(0, 3, 0, 1);
+        _spSection.Margin = new Thickness(0, 1, 0, 1);
         // header row: "Speed Test" left, "Run test · Test Ext." links right (r13 net-a)
         var spHdrRow = new Grid();
         spHdrRow.ColumnDefinitions.Add(new ColumnDefinition());
@@ -311,7 +311,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         void StyleToggle(TextBlock t) { t.FontSize = Theme.Body; t.Foreground = Theme.Orange; t.Cursor = Cursors.Hand; t.Tag = "clickable"; }   // r16 global-c
         StyleToggle(_graphsToggle);
         StyleToggle(_filterToggle);
-        _graphsToggle.Margin = new Thickness(0, 3, 0, 1);
+        _graphsToggle.Margin = new Thickness(0, 1, 0, 0);
         _filterToggle.Margin = new Thickness(0, 1, 0, 1);
         _filterToggle.ToolTip = "Hide interfaces without traffic: shown only when at least 2 seconds inside the history window exceed 2 KB/s";
         string GraphsTxt() => Cfg.Data.ShowInterfaceGraphs ? "Hide individual graphs" : "Show individual graphs";

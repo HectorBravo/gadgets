@@ -299,15 +299,15 @@ public class MainWindow : GadgetWindow<CpuSettings>
                 Grid.SetColumn(idx, 0); rowGrid.Children.Add(idx);
 
                 // load bar â€” 2/3 of the bar space (r18 cpu-c), 3/4 of the r13 7px height
-                var load = new UsageBar { Height = 5, Margin = new Thickness(2, 2, 2, 2), Color = Theme.CoreColors[globalBar % Theme.CoreColors.Length] };
+                var load = new UsageBar { Height = 5, Margin = new Thickness(2, 1, 2, 1), Color = Theme.CoreColors[globalBar % Theme.CoreColors.Length] };
                 globalBar++;
                 Grid.SetColumn(load, 1); rowGrid.Children.Add(load);
 
                 // clock bar â€” 1/3 of the bar space (r18 cpu-c)
-                var clock = new UsageBar { Height = 5, Margin = new Thickness(2, 2, 2, 2), Color = Theme.Hex("#3a6ea5") };
+                var clock = new UsageBar { Height = 5, Margin = new Thickness(0, 1, 1, 1), Color = Theme.Hex("#3a6ea5") };
                 Grid.SetColumn(clock, 2); rowGrid.Children.Add(clock);
 
-                var mhz = new TextBlock { FontSize = FsRow, Foreground = Theme.White, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
+                var mhz = new TextBlock { FontSize = FsRow, Foreground = Theme.White, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 1, 0), VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetColumn(mhz, 3); rowGrid.Children.Add(mhz);
 
                 var pct = new TextBlock { FontSize = FsRow, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
@@ -523,7 +523,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
     private (TextBlock left, TextBlock pct) AddMemRow()
     {
-        var g = new Grid { Margin = new Thickness(0, 2, 0, 0) };
+        var g = new Grid { Margin = new Thickness(0, 1, 0, 0) };
         g.ColumnDefinitions.Add(new ColumnDefinition());                           // values
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // percent
 
