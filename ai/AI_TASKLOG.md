@@ -5,7 +5,35 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 44 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 45 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T45: Round 46 — drives: a running speed test must survive another drive appearing
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 15:58:45
+- **Last Updated**: 13-12-2026 16:02:00
+- **Time Spent**: 12m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending (this commit)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Bug**: with a speed test running on drive C:, when another drive reported activity and the low-traffic filter showed it, the test's graph + details disappeared.
+  - **Root cause** (`src\DrivesMeter\MainWindow.cs` `Refresh()`): the visible-set change triggered a **full clear-and-rebuild** (`_driveRows.Children.Clear(); _blocks.Clear();`), destroying the C: `DriveBlock` and recreating a fresh one — the in-flight `OnSpeedTest` was left updating detached controls, so the bench graph/details vanished.
+  - **Fix**: (1) **incremental reconcile** — reuse existing `DriveBlock` instances, create only missing ones, drop drives no longer shown, then reorder to match `shown` (no more `_blocks.Clear()`); (2) **force-keep** a drive while `HasBenchOnScreen` (`_benchCts != null || _benchGraph.Visibility == Visible`) so the filter can't hide the tested drive mid-test or after it finishes. New host helper `DriveHasBench(letter)` + `DriveBlock.HasBenchOnScreen` property.
+  - Build **0 errors**; published + swapped into `bin\`, SHA256 match `CC3BE2E2`; normal idle display render-verified (no regression in the common path).
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 15:58:45) a running speed test must not disappear when another drive shows activity → fixed (preserve blocks + force-keep bench drives).
 
 ---
 
@@ -1809,6 +1837,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 15:58:45 | [T45: Round 46 — drives: a running speed test must survive another drive appearing](#task-t45-round-46--drives-a-running-speed-test-must-survive-another-drive-appearing) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 12m |
 | 13-12-2026 15:51:43 | [T44: Round 45 — network speed-test header: "Speed test" is the run link](#task-t44-round-45--network-speed-test-header-speed-test-is-the-run-link) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 8m |
 | 13-12-2026 15:38:29 | [T43: Round 44 — drives speed-test close/interrupt/fail state-machine fixes](#task-t43-round-44--drives-speed-test-closeinterruptfail-state-machine-fixes) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 15m |
 | 13-12-2026 15:22:54 | [T42: Round-42 UI compaction + speed-test line tweaks](#task-t42-round-42-ui-compaction--speed-test-line-tweaks) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 15m |
