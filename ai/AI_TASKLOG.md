@@ -5,8 +5,47 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **36 completed task(s)** — [View completed tasks](#completed-tasks)
+> ✅ **38 completed task(s)** — [View completed tasks](#completed-tasks)
 > No open tasks — every task is completed.
+
+---
+
+## Task T38: Update banner shorter text with click-to-update as hover tooltip
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 04:10:00
+- **Last Updated**: 13-12-2026 04:13:00
+- **Time Spent**: 5m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: [2c8bb6a](https://github.com/HectorBravo/gadgets/commit/2c8bb6a) (code)
+- **Blockers**: none
+- **Findings & Notes**:
+  - `UpdateNotifier.UpdateLineProvider` now returns just `"New version available"` (was `"New version available — click to update"`).
+  - `GadgetWindow.RefreshUpdateLineVisibility`: the update branch sets `_updateLine.ToolTip = "Click to update"`; the status and idle/build-stamp branches set it to `null`, so the hint only appears on hover when an update is actually pending. Click behaviour is unchanged (`MouseLeftButtonUp → OnUpdateClick`, still the r35 always-latest re-check).
+  - Verified: focused render shows the banner as "New version available". Builds + publish + smoke shared with T37 (all 5 projects 0 errors; 4 exes swapped into bin with SHA match; individual launch-survive 4/4).
+
+---
+
+## Task T37: Graph label font and CPU and network layout tweaks
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 03:58:00
+- **Last Updated**: 13-12-2026 04:06:00
+- **Time Spent**: 8m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: [9d2ee3d](https://github.com/HectorBravo/gadgets/commit/9d2ee3d) (code)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Graph max-value label (all gadgets)** — `LineGraph.DrawLabel` used `Theme.Mono` @ `LabelFontSize=11`; now `Theme.Ui` (Segoe UI) @ `Theme.Body` (=9), i.e. the same face and size as the "Memory" header in CpuMeter. `LabelFontSize` const → `Theme.Body`. Applies to every gadget graph.
+  - **CPU processor name** — removed the down-only `Viewbox` that shrank long names (dual Xeons) onto one unreadable line; `_cpuName` is now `TextWrapping.Wrap` added directly. Render shows the 12700K name wrapping to two lines.
+  - **CPU counts** — `"{N} threads"` → `"{N} thr"`.
+  - **Network interface description line** (`_descLine`, e.g. "Realtek Gaming 2.5GbE…", "WireGuard Tunnel") — font `11` → `Theme.Body` so it matches the connection-name line above it ("Ethernet 3", "bestia").
+  - **Network Speed-Test links** — separator `"  ·  "` → `" · "` (was visually too wide).
+  - **Network Country flag** — `20×13` → `10×6.5` (half), `VerticalAlignment Center→Bottom` (was floating high), `Margin 5,0,4,0 → 1,0,0,0` (removed the extra gap so the flag is snug between "Country " and the value).
+  - **Network External-IP refresh icon** — right margin `6 → 2` (tighter to the "External" word).
+  - **Verified** by renders `cpu.png` (CPU) and `net_elem.png` (network elements + banner). Publish + smoke shared with T38.
 
 ---
 
@@ -1544,6 +1583,8 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 04:10:00 | [T38: Update banner shorter text, click-to-update as hover](#task-t38-update-banner-shorter-text-with-click-to-update-as-hover-tooltip) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 2/2 | 5m |
+| 13-12-2026 03:58:00 | [T37: Graph label font + CPU wrap/thr + network flag/fonts](#task-t37-graph-label-font-and-cpu-and-network-layout-tweaks) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 7/7 | 8m |
 | 13-12-2026 03:52:00 | [T36: Digital Clock — flush-left Sync-time link, "Uptime" label, no colons on Day/Week/Quarter](#task-t36-digital-clock--flush-left-sync-time-link-uptime-label-no-colons-on-dayweekquarter) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 5m |
 | 13-12-2026 04:20:00 | [T35: Restore update banner (no build tag), always-update-to-latest on click, CPU clock-line & counts spacing](#task-t35-restore-update-banner-no-build-tag-always-update-to-latest-on-click-cpu-clock-line--counts-spacing) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 30m |
 | 13-12-2026 03:50:00 | [T34: Digital Clock passive NTP drift monitor (every 5 min, notice when > 2 s off)](#task-t34-digital-clock-passive-ntp-drift-monitor-every-5-min-notice-when--2-s-off) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 4/4 | 25m |
