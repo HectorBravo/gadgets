@@ -707,14 +707,16 @@ public class MainWindow : GadgetWindow<NetSettings>
         catch { return ""; }
     }
 
-    /// <summary>"dd/MMM/yyyy HH:mm" with the month title-cased (r38 net: the
-    /// "Last Change 13/Dic/2026 23:12" line under the external IP).</summary>
+    /// <summary>"dd/MMM/yyyy HH:mm" with an English (en-US) month name, title-cased
+    /// (r38 net: the "Last Change 13/Dec/2026 23:12" line under the external IP;
+    /// r42: forced en-US so it reads "Dec", not the current culture's "Dic").</summary>
     private static string FmtLastChange(DateTime d)
     {
-        string month = d.ToString("MMM");
+        var en = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        string month = d.ToString("MMM", en);
         if (!string.IsNullOrEmpty(month))
-            month = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(month);
-        return d.ToString("dd/") + month + d.ToString("/yyyy HH:mm");
+            month = en.TextInfo.ToTitleCase(month);
+        return d.ToString("dd/", en) + month + d.ToString("/yyyy HH:mm", en);
     }
 
     /// <summary>r38 net: shrink only the country VALUE so a long name fits the one line
