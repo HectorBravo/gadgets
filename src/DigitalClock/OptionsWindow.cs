@@ -38,6 +38,26 @@ public class OptionsWindow : OptionsWindowBase
             rb.Checked += (_, _) => { cfg.Data.Weekday = captured; cfg.Save(); };
             fp.Children.Add(rb);
         }
+
+        // Week start day for the ISO week number (r49): ISO-8601 counts Monday as day 1.
+        fp.Children.Add(new TextBlock { Text = "Week starts on:", Foreground = MenuStyle.Fg, Margin = new Thickness(0, 8, 0, 2) });
+        foreach (var (day, label) in new[]
+        {
+            (DayOfWeek.Monday, "Monday"),
+            (DayOfWeek.Sunday, "Sunday"),
+        })
+        {
+            DayOfWeek captured = day;
+            var rb = new RadioButton
+            {
+                Content = label,
+                Foreground = MenuStyle.Fg,
+                IsChecked = cfg.Data.WeekStartDay == captured,
+                Margin = new Thickness(12, 2, 0, 2),
+            };
+            rb.Checked += (_, _) => { cfg.Data.WeekStartDay = captured; cfg.Save(); };
+            fp.Children.Add(rb);
+        }
         AddTab("Format", fp);
 
         // ── Lines tab ──

@@ -24,5 +24,9 @@ public class ClockSettings : BaseSettings
     public bool ShowUptime { get; set; } = true;
     /// <summary>NTP server used by the "Sync time" action.</summary>
     public string NtpServer { get; set; } = "pool.ntp.org";
+
+    /// <summary>First day of the week for the ISO week number (r49). Monday (ISO-8601, the
+    /// default) or Sunday. Applied in MainWindow.FormatInfo's week-number calculation.</summary>
+    public DayOfWeek WeekStartDay { get; set; } = DayOfWeek.Monday;
 }
 

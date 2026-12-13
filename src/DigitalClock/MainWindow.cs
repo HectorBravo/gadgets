@@ -276,7 +276,7 @@ public class MainWindow : GadgetWindow<ClockSettings>
 
         var parts = new List<string>();
         if (opt.ShowDayOfYear) parts.Add($"Day {s.DayOfYear}");
-        if (opt.ShowWeek) parts.Add($"Week {s.IsoWeek}");
+        if (opt.ShowWeek) parts.Add($"Week {s.WeekNumber(opt.WeekStartDay)}");
         if (opt.ShowQuarter) parts.Add($"Quarter {s.Quarter}");
         _info.Text = string.Join("  ", parts);
         _info.Visibility = parts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
