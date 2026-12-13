@@ -5,7 +5,38 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 42 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 43 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T43: Round 44 — drives speed-test close/interrupt/fail state-machine fixes
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 15:38:29
+- **Last Updated**: 13-12-2026 15:42:00
+- **Time Spent**: 15m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending (this commit)
+- **Blockers**: none
+- **Findings & Notes**:
+  - Five reported bugs, all in the per-drive Speed-test sub-view:
+    1. graph stayed visible after pressing Stop; 2. the "failed" message used the orange **link** colour; 3. "failed" lingered after the graph was closed; 4. close affordance should be the text **"Close graph"** not a ✕; 5. starting a **second** test showed no graph.
+  - Root causes: the `finally` block always kept the graph open + showed the close button (even on cancel); a user Stop during pre-fill returned `Ok=false, Cancelled=true, Error=null` and fell into the failure branch → printed **"failed"** (a stop mislabeled as failure); errors used `Theme.Orange`; the close handler never cleared the status text; and the temp file used a **fixed** name `__gadgets_speedtest__.tmp` so a just-cancelled run's still-open NO_BUFFERING handle could collide → sharing violation → 0 samples → blank graph on run 2.
+  - Fix (`src/DrivesMeter/MainWindow.cs`): new `ResetBenchView()` (hides graph + button, clears status + read/write to `---`) used by the close button and the **cancel/fail/catch** paths; result handling rewritten to branch **Cancelled first** (→ discard, no stale graph) **then Ok** (keep graph, "done", show "Close graph") **then failure** (reset + **`Theme.Red`** message). `finally` now only resets the link + disposes the cts.
+  - Fix (`src/DrivesMeter/DriveSpeedTest.cs`): per-run **unique** temp name (`__gadgets_speedtest_<guid>.tmp`) + `SweepOrphans(dir)` best-effort delete of any `__gadgets_speedtest*.tmp` left by a previously killed run.
+  - **Decisive test** (`harness` compiling the real `DriveSpeedTest.cs`): run 1 cancelled mid-READ at 3 s, then run 2 started immediately — `run1 cancelled=True`, `run2 read=5 samples, no error`, `no orphan temp files`. 4/4 PASS. Proves bug 5's sharing-violation root is gone.
+  - Build **0 errors**; launched `bin\DrivesMeter.exe` (idle state captured — Speed test link present, graph hidden, no "Close graph"). Published + swapped into `bin\`, SHA256 match `CB87FD3E` (350,661 B).
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 15:38:29) drives speed-test close/interrupt/fail bug list → all five fixed this round.
 
 ---
 
@@ -1749,6 +1780,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 15:38:29 | [T43: Round 44 — drives speed-test close/interrupt/fail state-machine fixes](#task-t43-round-44--drives-speed-test-closeinterruptfail-state-machine-fixes) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 15m |
 | 13-12-2026 15:22:54 | [T42: Round-42 UI compaction + speed-test line tweaks](#task-t42-round-42-ui-compaction--speed-test-line-tweaks) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 15m |
 | 13-12-2026 05:10:00 | [T41: Round-41 UI polish batch](#task-t41-round-41-ui-polish-batch) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 9/9 | 70m |
 
