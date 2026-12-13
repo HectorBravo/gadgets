@@ -90,6 +90,24 @@ public class OptionsWindow : OptionsWindowBase
         }
         AddTab("Units", up);
 
+        // Speed test tab (T40)
+        var stp = new StackPanel { Margin = new Thickness(12) };
+        stp.Children.Add(Hint("Per-drive Speed test: 30 s sequential read then 30 s sequential write, using direct I/O that bypasses the Windows file cache, so the numbers belong to the drive and not to cached data. No administrator rights are needed."));
+        stp.Children.Add(Hint("A graph point is recorded every second, so a drive that starts fast and then throttles (running out of its SLC cache) is clearly visible."));
+        stp.Children.Add(Check("Automatic temp-file size (recommended)", cfg.Data.SpeedTestSizeMb == 0, v =>
+        {
+            cfg.Data.SpeedTestSizeMb = 0;
+            cfg.Save();
+        }));
+        stp.Children.Add(Hint("The temp-file size does not limit throughput - the file is looped for the whole phase - so it is chosen to respect free space. Override only for an unusual drive."));
+        stp.Children.Add(new LabeledSlider("Temp-file size override (MiB):", 128, 4096, 128,
+            cfg.Data.SpeedTestSizeMb == 0 ? 1024 : cfg.Data.SpeedTestSizeMb, v =>
+        {
+            cfg.Data.SpeedTestSizeMb = (int)Math.Round(v);
+            cfg.Save();
+        }, " MiB"));
+        AddTab("Speed test", stp);
+
         FinalizeSize();
     }
 
