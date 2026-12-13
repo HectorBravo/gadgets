@@ -51,7 +51,7 @@ public class OptionsWindow : OptionsWindowBase
 
         // Graphs tab
         var gp = new StackPanel { Margin = new Thickness(12) };
-        gp.Children.Add(Check("Show aggregate graph (all drives) — off by default", cfg.Data.ShowGraph, v => { cfg.Data.ShowGraph = v; cfg.Save(); }));
+        gp.Children.Add(Check("Show aggregate graph", cfg.Data.ShowGraph, v => { cfg.Data.ShowGraph = v; cfg.Save(); }));
         gp.Children.Add(Check("Show per-drive graphs", cfg.Data.ShowPerDriveGraph, v => { cfg.Data.ShowPerDriveGraph = v; cfg.Save(); }));
         gp.Children.Add(Check("Filter low traffic (hide drives under 2 KB/s in at least 2 seconds of the window)", cfg.Data.FilterLowTraffic, v => { cfg.Data.FilterLowTraffic = v; cfg.Save(); }));
         gp.Children.Add(new LabeledSlider("Graph height (px):", 20, 80, 5, cfg.Data.GraphHeight, v =>
