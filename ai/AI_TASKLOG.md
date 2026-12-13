@@ -4,9 +4,65 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 13-12-2026 04:36:00 | [T40: Add per-drive Speed test read/write benchmark](#task-t40-add-per-drive-speed-test-read-write-benchmark) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">pending</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 0/3 | 0m | awaiting read-method answer |
 
-> ✅ **38 completed task(s)** — [View completed tasks](#completed-tasks)
-> No open tasks — every task is completed.
+> ✅ **39 completed task(s)** — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T40: Add per-drive Speed test read write benchmark
+
+- **Status**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">pending</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 13-12-2026 04:36:00
+- **Last Updated**: 13-12-2026 04:36:00
+- **Time Spent**: 0m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - Requested: below each drive's reads/writes line, add a link-style "Speed test" (orange, hover "Perform a speed test"), same line format as the Network Meter Speed test; on click run a benchmark (user: read raw sectors for 10 s, then open a file to write for 10 s) and indicate the speeds.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- [ ] (13-12-2026 04:36:00) Read method — raw physical-sector read needs administrator rights and fails (error 33/5) on a mounted, in-use volume. Use the safe file-based sequential read/write benchmark on the target drive (recommended, no elevation), or attempt an elevated raw-sector read with a graceful file-based fallback?
+
+**Confirmed (user provided):**
+
+- None yet.
+
+### Subtasks / Plan
+
+- [ ] Subtask 1 — Add the "Speed test" link line per drive (orange + hover "Perform a speed test"), same layout as network's Speed test
+- [ ] Subtask 2 — Implement the async benchmark (read phase + write phase on the target drive) with a running/"testing…" state + reentrancy guard
+- [ ] Subtask 3 — Show resulting read/write speeds inline (network-style) and delete any temp file on completion
+
+### Full Context Notes for AI Agents
+
+> `DriveBlock` lives in `src/DrivesMeter/MainWindow.cs` (`private sealed class DriveBlock`, ~line 260): fields `_name`/`_pct`/`_usedFreeLine`/`_totalLine`/`_bar`/`_readVal`(▲)/`_writeVal`(▼)/`_graph`; `Root` StackPanel; reads/writes built via `MakeRateCell(icon, value)` (internal static ~line 232). Add the Speed-test line to `Root` after the reads/writes row and mirror the Network Meter's link TextBlock style (orange, `Cursor = Hand`, `Tag = "clickable"`, `ToolTip`). The benchmark must be async (`await Task.Run`) so it never blocks the 1 s `DispatcherTimer` refresh; guard reentrancy (`_running` flag); create+delete a temp file on the target drive (e.g. `<root>\.__spdt__.tmp`); report MB/s with 1 decimal. Raw-sector reads (`\\.\Volume…`/`\\.\PhysicalDriveX`) require elevation and typically fail on in-use volumes — file-based sequential read/write is the safe default unless the user insists on elevated raw.
+
+---
+
+## Task T39: Padding halved + network speed test label date flag spd ping dynamic country
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 04:25:00
+- **Last Updated**: 13-12-2026 04:36:00
+- **Time Spent**: 11m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: [6c16342](https://github.com/HectorBravo/gadgets/commit/6c16342) (code)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **All gadgets — halve the left/right padding** (distance from panel edge to text). Root StackPanel horizontal margins: CpuMeter `5→2.5`, Network `8→4`, Drives `8→4`, DigitalClock `6→3`; shared footer margin (GadgetWindow) `6→3` so the build line aligns. Vertical kept.
+  - **Network Speed-test header** — `"Speed Test"` bold → `"Speed test"` normal weight.
+  - **Network "Last Change"** — `dd MMM yyyy HH:mm:ss` → `dd/MMM/yyyy HH:mm` (title-cased month): "13/Dic/2026 23:12".
+  - **Network Country** — flag right margin `0→3` (one space before the value); added `FitCountryValue()` that measures the line and shrinks ONLY the value Run (Body→down to 5pt) so a long name (e.g. "Bosnia and Herzegovina") fits on one line instead of wrapping. Verified: "Spain"→9, "Bosnia and Herzegovina"→7.5.
+  - **Network SPD + Ping lines** — removed the extra spaces before the ▲/▼ separators (3→1 and 2→1); reduced the rate decimals from `0.00` to `0.0` (latency was already 0.0).
+  - **Verified** by renders: `cpu_pad.png` (halved padding, full CpuMeter window) and `net_r39.png` (country short+long/flag+space, date format, Speed test normal/lowercase, SPD/Ping single-space 1-decimal). All 5 projects 0 errors; all 4 exes republished + swapped into bin with SHA match (CpuMeter BE49DED8, NetworkMeter 6157CDE3, DrivesMeter 88024344, DigitalClock D4A4F407); launch-survive 4/4 (individual).
+  - **NOTE** — the per-drive Speed test also requested in this round was split out to a separate open task, [T40](#task-t40-add-per-drive-speed-test-read-write-benchmark).
 
 ---
 
@@ -1583,6 +1639,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 04:25:00 | [T39: Padding halved + network speed-test label/date/flag/SPD-Ping + dynamic country](#task-t39-padding-halved-plus-network-speed-test-label-date-flag-spd-ping-dynamic-country) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 11m |
 | 13-12-2026 04:10:00 | [T38: Update banner shorter text, click-to-update as hover](#task-t38-update-banner-shorter-text-with-click-to-update-as-hover-tooltip) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 2/2 | 5m |
 | 13-12-2026 03:58:00 | [T37: Graph label font + CPU wrap/thr + network flag/fonts](#task-t37-graph-label-font-and-cpu-and-network-layout-tweaks) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 7/7 | 8m |
 | 13-12-2026 03:52:00 | [T36: Digital Clock — flush-left Sync-time link, "Uptime" label, no colons on Day/Week/Quarter](#task-t36-digital-clock--flush-left-sync-time-link-uptime-label-no-colons-on-dayweekquarter) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 5m |
