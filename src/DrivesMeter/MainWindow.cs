@@ -278,7 +278,15 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         private readonly TextBlock _spRead = new() { Text = "---" };
         private readonly TextBlock _spWrite = new() { Text = "---" };
         private readonly TextBlock _spVal = new();
-        private readonly TextBlock _spClose = new();   // ✕ hides the benchmark graph (visible only after a run)
+        private readonly TextBlock _spClose = new();   // "Close graph" hides the benchmark result (visible only after a finished run)
+        // r44: the ▲read / ▼write result line (with its "AVG" label) — collapsed at idle,
+        // shown while a test runs / is finished, and hidden again when the graph is closed.
+        private readonly StackPanel _spVals = new()
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Visibility = Visibility.Collapsed,
+        };
 
 
         public DriveBlock(string letter)
@@ -372,14 +380,15 @@ public class MainWindow : GadgetWindow<DrivesSettings>
 
             Root.Children.Add(spRow);
 
-            // results line: ▲ read + ▼ write on their OWN line, right-aligned. The values
-            // stay visible during the run (running averages), not only at the end (r43).
+            // results line: "AVG" label + ▲ read + ▼ write on their OWN line, right-aligned.
+            // Hidden until a test runs (r44 drives) — the values stay live during the run and
+            // are kept at the end; the whole line re-hides when the graph is closed.
             _spRead.Foreground = Theme.Green;             // read → green (#D7)
             _spWrite.Foreground = Theme.Yellow;           // write → yellow (#D7)
-            var spVals = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            spVals.Children.Add(MakeRateCell("\u25B2", _spRead, 4));
-            spVals.Children.Add(MakeRateCell("\u25BC", _spWrite, 4));
-            Root.Children.Add(spVals);
+            _spVals.Children.Add(new TextBlock { Text = "AVG", FontSize = Theme.Body, Foreground = Theme.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+            _spVals.Children.Add(MakeRateCell("\u25B2", _spRead, 4));
+            _spVals.Children.Add(MakeRateCell("\u25BC", _spWrite, 4));
+            Root.Children.Add(_spVals);
 
             // ── benchmark graph: live during a speed test, then kept so the shape stays
             //    inspectable (T40). Hidden until the first run. ──
@@ -451,6 +460,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         {
             _benchGraph.Visibility = Visibility.Collapsed;
             _spClose.Visibility = Visibility.Collapsed;
+            _spVals.Visibility = Visibility.Collapsed;   // r44: hide the AVG line too (close / stop / fail)
             _spVal.Text = "";
             _spRead.Text = _spWrite.Text = "---";
         }
@@ -472,6 +482,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             _spVal.Foreground = Theme.Muted;
             _spVal.Text = "preparing…";
             _benchGraph.Visibility = Visibility.Visible;
+            _spVals.Visibility = Visibility.Visible;      // r44: AVG line shows while the test runs
             _spClose.Visibility = Visibility.Collapsed;   // ✕ returns only when this test ends
             PushBench();
 
