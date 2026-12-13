@@ -5,7 +5,61 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 45 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 47 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T46: Round 47 — drives: real-time R/W directly above the per-drive graph
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 13-12-2026 16:10:46
+- **Last Updated**: 13-12-2026 16:13:00
+- **Time Spent**: 6m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending (this commit)
+- **Blockers**: none
+- **Findings & Notes**:
+  - Reordered the per-drive block for consistency with the aggregated view: the **real-time ▲read/▼write line now sits directly above the per-drive graph**, with the whole speed-test group (link + AVG + bench graph) above it.
+  - `src\DrivesMeter\MainWindow.cs`: moved the `rwLine` block from before the speed-test header to just before `_graph` is added to `Root`. New order: name → Used/Free → Total → Speed-test link → AVG → bench graph → **real-time R/W** → per-drive graph.
+  - Build **0 errors**; published + swapped into `bin\`, SHA256 match `38B505BD`; capture confirms the new order.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 16:10:46) real-time R/W on top of the graph, speed-test link/details/graph above → done.
+
+---
+
+## Task T47: Round 48 — CPU: strip "(R)"/"(TM)" from the processor name
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 16:11:38
+- **Last Updated**: 13-12-2026 16:14:00
+- **Time Spent**: 6m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending (this commit)
+- **Blockers**: none
+- **Findings & Notes**:
+  - The model line showed "12th Gen Intel(R) Core(TM) i7-12700K"; the user wants "(R)"/"(TM)" removed.
+  - `src\CpuMeter\Sampler.cs`: added `CleanName(string)` (removes "(R)"/"(TM)" case-insensitively + the ®/™ symbols, collapses the leftover double space) and applied it in the `ProcessorNames` getter, so both the WMI (`Win32_Processor.Name`) and registry (`ProcessorNameString`) sources are cleaned at one point. The Ark frequency match still works (its keys are model substrings like "12700K", unaffected).
+  - Build **0 errors**; published + swapped into `bin\`, SHA256 match `977B001E`; capture confirms "12th Gen Intel Core i7-12700K".
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 16:11:38) remove "(R)"/"(TM)" from the CPU name → done.
 
 ---
 
@@ -1837,6 +1891,8 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 16:11:38 | [T47: Round 48 — CPU: strip "(R)"/"(TM)" from the processor name](#task-t47-round-48--cpu-strip-rtm-from-the-processor-name) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 1/1 | 6m |
+| 13-12-2026 16:10:46 | [T46: Round 47 — drives: real-time R/W directly above the per-drive graph](#task-t46-round-47--drives-real-time-rw-directly-above-the-per-drive-graph) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 6m |
 | 13-12-2026 15:58:45 | [T45: Round 46 — drives: a running speed test must survive another drive appearing](#task-t45-round-46--drives-a-running-speed-test-must-survive-another-drive-appearing) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 12m |
 | 13-12-2026 15:51:43 | [T44: Round 45 — network speed-test header: "Speed test" is the run link](#task-t44-round-45--network-speed-test-header-speed-test-is-the-run-link) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 8m |
 | 13-12-2026 15:38:29 | [T43: Round 44 — drives speed-test close/interrupt/fail state-machine fixes](#task-t43-round-44--drives-speed-test-closeinterruptfail-state-machine-fixes) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 15m |
