@@ -4,10 +4,66 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 13-12-2026 05:10:00 | [T41: Round-41 UI polish batch](#task-t41-round-41-ui-polish-batch) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 5/9 | 35m | none |
 
-> ✅ **No open tasks — every task is completed.** 40 completed task(s) — [View completed tasks](#completed-tasks)
+> ⚠️ **1 open task** — [T41](#task-t41-round-41-ui-polish-batch). 40 completed task(s) — [View completed tasks](#completed-tasks)
 
 ---
+
+## Task T41: Round-41 UI polish batch
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 13-12-2026 05:10:00
+- **Last Updated**: 13-12-2026 05:45:00
+- **Time Spent**: 35m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - Graph height default is now **40** (`GadgetCore\Config.cs` `BaseSettings.GraphHeight`); every slider + every runtime clamp is **20…80** (was 30…240) in Cpu/Network/Drives `OptionsWindow` + their `MainWindow` clamps.
+  - Options window is now **single-instance**: `GadgetWindow.ShowOptionsOnce(Func<Window>)` raises the existing window instead of stacking; all 4 gadgets wired (`OpenOptions = () => ShowOptionsOnce(() => new OptionsWindow(Cfg){Owner=this});`).
+  - Footer ("New version available…") space reduced: footer grid margin `3,2,3,3 → 3,0,3,1`, update-line `FontSize 10 → 9`.
+  - Digital Clock main digits: `Theme.Time 30 → 22.5` (3/4).
+  - **Drives speed test** (this round): result cells use `Fmt.RateU(x, RateUnit.Auto)` = always 4 significant digits distributed 1,3 / 2,2 / 3,1 (user confirmed this over the earlier compact 2-digit idea); `_spRead`/`_spWrite` initialise to `"---"` and reset to `"---"` at test start; the ▲/▼ icon left gap in the speed-test row tightened to **4** via a new optional `MakeRateCell(..., double leftGap = 8)` parameter (live-rate cells keep 8).
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 05:40:00) Speed-test value digit style → "always 4 digits with the decimal separator; either 3,1 / 2,2 / 1,3" (= existing `Fmt.RateU` Auto scheme; reverts the brief 2-significant-digit experiment).
+
+### Subtasks / Plan
+
+- [x] S1 — Default graph height 40 + slider/clamp range 20…80 for all graph gadgets
+- [x] S2 — Single-instance Options window for all 4 gadgets
+- [x] S3 — Reduce "New version available" footer space
+- [x] S4 — Digital Clock clock font to 3/4 size
+- [x] S5 — Drives speed test: 4-digit value format + "---" placeholders + tighter ▲/▼ gap
+- [ ] S6 — CPU core rows: reduce interline space; single space between clock value and % (accounting for "100%"); widen the bar area and push right leaving one-space margin before the clock value (2/3 load + 1/3 clock with a gap)
+- [ ] S7 — CPU memory section: reduce line spacing
+- [ ] S8 — Network meter: homogeneous interline spacing (notably last-change ↔ speed-test) and margins before/between/after the "Hide individual graphs" + "No low-traffic filter" lines
+- [ ] S9 — Drives meter: reduce extra spacing on the two toggle lines; Digital Clock: homogenise the interline spacing of the lines below the digits
+
+### Full Context Notes for AI Agents
+
+> **Purpose**: self-contained knowledge base to resume/restart without other context.
+
+- Working branch: `chore/ai-narrow-gadgets-135`. Base is `main` (T40 per-drive speed test already merged). NOT yet merged back this round; NOT yet published to `bin\` — do the publish + relaunch after S6–S9 land (avoids double-publishing DrivesMeter).
+- Encoding: `.cs` sources under `src\CpuMeter`,`NetworkMeter`,`DrivesMeter` `MainWindow` are UTF-8 **without** BOM; the `OptionsWindow.cs` files are UTF-8 **with** BOM. Preserve exactly when editing bytes (a BOM flip = whole-file diff noise).
+- **Shared**: `GadgetCore\Config.cs` (`GraphHeight=40`), `GadgetCore\GadgetWindow.cs` (`ShowOptionsOnce`, footer margin/font), `GadgetCore\Theme.cs` (`Time=22.5`, `Body=9`, `Title=12`). `Fmt.RateU(v, RateUnit.Auto)` (in `GadgetCore\Fmt.cs`) = auto unit so value ∈ [1,1000), 4 sig digits `0.000`/`00.00`/`000.0`. Uses CURRENT culture → comma decimal on the user's Spanish box (consistent with live rates).
+- **Drives speed test** lives in `src\DrivesMeter\MainWindow.cs` inside `DriveBlock`: fields `_spLink/_spVal/_spRead/_spWrite` (~276-280); speed-test row built ~333-360 (`MakeRateCell("\u25B2", _spRead, 4)` / `"\u25BC", _spWrite, 4`); `OnSpeedTest()` ~415-488 (start sets `_spRead/_spWrite = "---"`, success sets them via `Fmt.RateU(r.ReadAvg/WriteAvg, RateUnit.Auto)`, ~475-476). `MakeRateCell` is ~233 with `leftGap` param feeding the icon `Thickness(leftGap,0,3,0)`. `DriveSpeedTest.Phase()` returns **bytes/second** (confirmed 186/238) so `RateU` unit is correct.
+- **Remaining layout targets**:
+  - CpuMeter `MainWindow.cs`: per-core row builder ~255-330 (`mhz.Text` is the bare MHz number; clock↔% spacing + bar widths), memory/`SetMemLine` ~490-525.
+  - NetworkMeter `MainWindow.cs`: header lines ~128-200 (external IP / country / last-change / speed-test) and the two toggle lines — equalise their interline margins.
+  - DrivesMeter `MainWindow.cs`: the `_graphsToggle` + `_filterToggle` lines (~24-27, built near header) margins.
+  - DigitalClock `MainWindow.cs`: lines below the HH:MM[:SS] (title/date/etc.) interline spacing.
+- Verification approach used so far: `dotnet build -c Release` (all 5 = 0 errors); numeric repro of formatter strings; window screenshot via `GetWindowRect`+`CopyFromScreen` on my own PID (start `-PassThru`, `Stop-Process -Id` only that PID). Note: at startup the Drives Meter hides idle drives (low-traffic filter, no history) so a drive's speed-test row is not on-screen until the drive clears >2 KB/s for ≥2 s — can't force cache-bypassing disk I/O from PowerShell, so live-value screenshots are not captured here (formatter verified numerically instead).
+- Next: implement S6–S9 (pixel-level spacing — verify each with a screenshot loop), then `dotnet publish` all 4 FD single-file exes into `bin\` (SHA-match), launch-survive smoke on own PIDs, final log update (T41 done + real commit hash), dedicated `docs(ai):` log commit then push.
 
 ## Task T40: Add per-drive Speed test read write benchmark
 
