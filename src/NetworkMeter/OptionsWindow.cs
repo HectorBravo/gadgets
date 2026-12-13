@@ -124,8 +124,9 @@ public class OptionsWindow : OptionsWindowBase
 
         AddTab("Interfaces", ip);
 
-        // Graphs tab
+        // Graphs tab — the aggregate option comes FIRST (top), matching the drives meter
         var gp = new StackPanel { Margin = new Thickness(12) };
+        gp.Children.Add(Check("Show aggregated traffic", cfg.Data.ShowAggregate, v => { cfg.Data.ShowAggregate = v; cfg.Save(); }));
         gp.Children.Add(new LabeledSlider("Graph height (px):", 20, 80, 5, cfg.Data.GraphHeight, v =>
         {
             cfg.Data.GraphHeight = Math.Round(v);
@@ -136,7 +137,6 @@ public class OptionsWindow : OptionsWindowBase
             cfg.Data.HistorySeconds = Math.Round(v);
             cfg.Save();
         }, " s"));
-        gp.Children.Add(Check("Show aggregated traffic", cfg.Data.ShowAggregate, v => { cfg.Data.ShowAggregate = v; cfg.Save(); }));
         AddTab("Graphs", gp);
 
         // Units tab (#N2)
