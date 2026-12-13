@@ -4,44 +4,64 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
-| 13-12-2026 04:36:00 | [T40: Add per-drive Speed test read/write benchmark](#task-t40-add-per-drive-speed-test-read-write-benchmark) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">pending</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 0/3 | 0m | awaiting read-method answer |
 
-> ✅ **39 completed task(s)** — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 40 completed task(s) — [View completed tasks](#completed-tasks)
 
 ---
 
 ## Task T40: Add per-drive Speed test read write benchmark
 
-- **Status**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">pending</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 13-12-2026 04:36:00
-- **Last Updated**: 13-12-2026 04:36:00
-- **Time Spent**: 0m
+- **Last Updated**: 13-12-2026 05:05:00
+- **Time Spent**: 30m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending
+- **Commit(s)**: pending (committed in this round)
 - **Blockers**: none
 - **Findings & Notes**:
-  - Requested: below each drive's reads/writes line, add a link-style "Speed test" (orange, hover "Perform a speed test"), same line format as the Network Meter Speed test; on click run a benchmark (user: read raw sectors for 10 s, then open a file to write for 10 s) and indicate the speeds.
+  - Delivered: orange **Speed test** link under each drive's ▲/▼ row (hover "Perform a speed test"), a **live 60-slot graph** (30 s read + 30 s write, one point per second), and inline `▲ read  ▼ write` results using the same `MakeRateCell` layout as the live rates.
+  - **Scope grew mid-round** (user): 10 s → **30 s per phase**, and a live graph was added specifically to reveal sustained-vs-burst behaviour ("some drives start fast and then drop").
+  - **Engine = CrystalDiskMark's method, SEQ-only**: `FILE_FLAG_NO_BUFFERING` (bypasses the System Cache Manager) + `FILE_FLAG_WRITE_THROUGH` + 4 parallel sequential streams over disjoint regions + pseudo-random payload (so drive compression cannot flatter it). **No administrator rights** — only sector alignment is required.
+  - **Why a 1 GiB file measures a 7 GB/s drive**: with the cache bypassed the file is *looped* for the whole phase, so throughput is independent of file size; size is chosen only to respect free space (`min(1 GiB, free/8)`, ≥128 MiB, ≤ free/4) with an Options override. CDM does the same thing as an explicit user setting (16 MiB…8 GiB).
+  - **Measured here** (engine compiled into a throwaway harness): CUSU CV7000-P 2 TB NVMe (`C:`) read **avg 6718 MB/s**, steady 6680–6797 across all 30 s (spec 7000); write **burst 5180 → collapse 607 MB/s** as the SLC cache exhausted, recovering to ~1950 MB/s TLC, **honest avg 3249**. HDD (`D:`, ST10000VN0004) read 115 / write 121 MB/s with genuine stall/burst variance. 30+30 samples every run.
+  - That NVMe write curve is the exact justification for the graph: the headline number alone would have claimed 5180.
+  - `LineGraph` gained **NaN-gap awareness** (scale ignores non-finite values; polyline breaks and restarts) so the write series does not draw during the read phase of the shared axis.
+  - The link doubles as **Stop test** while running (60 s must not be a hostage); cancellation stops the streams and the temp file is deleted in `finally` on every path (verified — no leftovers on any probed folder).
+  - Dropped a `Directory.CreateDirectory` from the probe: the gadget must not invent folders on a user's volume.
+  - **`bin\` latent trap found & fixed**: stale loose `DrivesMeter.dll`/`System.Management.dll` + `*.deps.json` from an older non-single-file publish sat beside the exes (the 54 KB stale DLL had **none** of the new code). Proved all four exes run 4/4 with every loose file renamed away, then deleted them — `bin\` is now only the 4 exes + `speedtest.*`.
 
 ### User Confirmations
 
 **Pending (awaiting user response):**
 
-- [ ] (13-12-2026 04:36:00) Read method — raw physical-sector read needs administrator rights and fails (error 33/5) on a mounted, in-use volume. Use the safe file-based sequential read/write benchmark on the target drive (recommended, no elevation), or attempt an elevated raw-sector read with a graceful file-based fallback?
+- None yet.
 
 **Confirmed (user provided):**
 
-- None yet.
+- (13-12-2026 04:36:00) Read method — raw physical-sector read needs administrator rights and fails on a mounted volume; safe file-based or elevated raw? → *"How do programs like CrystalDiskMark do it? I want to mimic it"* → implemented CrystalDiskMark's file-based direct-I/O method (no elevation).
+- (13-12-2026 04:45:00) Random 4 K workloads too? → *"Just sequential read/write, no need for 4K"* → SEQ only.
+- (13-12-2026 04:50:00) Temp-file size ("my NVMe reads 7000 MB/s so a 1 GB file won't be enough; how does that program know the size?") → answered: size is irrelevant to throughput because the file is looped; CDM exposes it as a user setting and checks free space. Auto-sizing + Options override shipped.
+- (13-12-2026 04:52:00) Duration + graph → *"I want a graph moving when doing the speed test… indeed i'd like to do a 30 seconds test of read and 30 seconds of write"* → 30 s per phase with a live per-second graph.
 
 ### Subtasks / Plan
 
-- [ ] Subtask 1 — Add the "Speed test" link line per drive (orange + hover "Perform a speed test"), same layout as network's Speed test
-- [ ] Subtask 2 — Implement the async benchmark (read phase + write phase on the target drive) with a running/"testing…" state + reentrancy guard
-- [ ] Subtask 3 — Show resulting read/write speeds inline (network-style) and delete any temp file on completion
+- [x] Subtask 1 — Add the "Speed test" link line per drive (orange + hover "Perform a speed test"), network-style layout
+- [x] Subtask 2 — Implement the async direct-I/O benchmark (read + write phases) with running state, progress text and a cancel/reentrancy guard
+- [x] Subtask 3 — Show resulting read/write speeds inline (network-style) and delete the temp file on every exit path
+- [x] Subtask 4 — (added) Live per-second benchmark graph on a shared 60-slot axis; required NaN-gap support in `LineGraph`
+- [x] Subtask 5 — (added) 30 s per phase + Options tab for automatic/override temp-file size
 
 ### Full Context Notes for AI Agents
 
-> `DriveBlock` lives in `src/DrivesMeter/MainWindow.cs` (`private sealed class DriveBlock`, ~line 260): fields `_name`/`_pct`/`_usedFreeLine`/`_totalLine`/`_bar`/`_readVal`(▲)/`_writeVal`(▼)/`_graph`; `Root` StackPanel; reads/writes built via `MakeRateCell(icon, value)` (internal static ~line 232). Add the Speed-test line to `Root` after the reads/writes row and mirror the Network Meter's link TextBlock style (orange, `Cursor = Hand`, `Tag = "clickable"`, `ToolTip`). The benchmark must be async (`await Task.Run`) so it never blocks the 1 s `DispatcherTimer` refresh; guard reentrancy (`_running` flag); create+delete a temp file on the target drive (e.g. `<root>\.__spdt__.tmp`); report MB/s with 1 decimal. Raw-sector reads (`\\.\Volume…`/`\\.\PhysicalDriveX`) require elevation and typically fail on in-use volumes — file-based sequential read/write is the safe default unless the user insists on elevated raw.
+> **New file `src/DrivesMeter/DriveSpeedTest.cs`** (`internal static class`, **no unsafe context**): P/Invokes `CreateFileW`, `ReadFile`, `WriteFile`, `SetFilePointerEx`, `SetEndOfFile`, `CloseHandle`. `SecondsPerPhase = 30`, `BlockSize = 1 MiB`, `Streams = 4`, `Align = 4096`.
+> `RunAsync(letter, sizeMbOverride, Action<bool,double> onSample, CancellationToken)` → `DriveSpeedResult{Ok,Cancelled,Error,FileBytes,ReadAvg,WriteAvg,ReadPerSec,WritePerSec}`. Sequence: probe writable dirs (`<X>\Temp`, `<X>\Users\Public`, `<X>\`) **without creating them** (C:\ root is not writable for standard users) → create+pre-fill with `NO_BUFFERING|WRITE_THROUGH` → READ phase → WRITE phase → `finally { File.Delete }`.
+> `Phase(...)` starts 4 `Thread`s (`StreamLoop`), each with **its own handle** (own file pointer ⇒ no positional I/O), wrapping at its region end; a sampler loop adds exactly one MB/s sample per ~1 s and invokes `onSample`.
+> Alignment: `AlignedBuf` over-allocates `size + 4096`, pins with `GCHandle`, and uses the first 4096-aligned address — the OS requires the **buffer address** itself to be sector-aligned. `NativeMemory.AlignedAlloc` was abandoned (returns `void*`, needs `unsafe`).
+> **`MainWindow.cs` / `DriveBlock`**: new fields `_letter` (previously an unused ctor param), `_spLink/_spRead/_spWrite/_spVal`, `_benchGraph` (collapsed until first run), `_benchRead/_benchWrite` (NaN-filled `double[2*SecondsPerPhase]`), `_benchReadN/_benchWriteN/_benchWriteOff`, `_benchCts`, `_sizeMb` (from `cfg.SpeedTestSizeMb` in `Update`). `PushBench()` re-feeds `SetSeries` so the graph repaints live. Samples marshal via `System.Windows.Application.Current.Dispatcher` — **`Dispatcher` is NOT accessible from the nested `DriveBlock`** (it is not a `DispatcherObject`; that was a real compile error). `SpeedTestSizeMb` (0 = auto) lives in `Settings.cs`.
+> **`GadgetCore/LineGraph.cs`**: the vertical scale skips non-finite values and the polyline `BeginFigure`s again after a gap — required for the two-phase benchmark series, generally useful for sparse series.
+> **Harness patterns worth recreating**: (a) a console project that `<Compile Include>`s `DriveSpeedTest.cs` (self-contained, BCL only) to run real benchmarks; (b) a WPF harness with an explicit `[STAThread] Main` — **top-level statements are MTA and throw** when constructing WPF objects.
+> **Deployment gotchas**: strings in a single-file exe live on the UTF-16 `#US` heap and may start at **odd byte offsets**, so a whole-file Unicode decode gives false negatives — use a byte-pattern search. Single-file FD exes need **no** loose `*.dll`/`*.deps.json`; a stale one beside the exe is a genuine "my fix didn't appear" trap (now deleted from `bin\`).
 
 ---
 
@@ -1639,6 +1659,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 04:36:00 | [T40: Per-drive Speed test (30 s read + 30 s write) with live graph](#task-t40-add-per-drive-speed-test-read-write-benchmark) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 5/5 | 30m |
 | 13-12-2026 04:25:00 | [T39: Padding halved + network speed-test label/date/flag/SPD-Ping + dynamic country](#task-t39-padding-halved-plus-network-speed-test-label-date-flag-spd-ping-dynamic-country) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 11m |
 | 13-12-2026 04:10:00 | [T38: Update banner shorter text, click-to-update as hover](#task-t38-update-banner-shorter-text-with-click-to-update-as-hover-tooltip) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 2/2 | 5m |
 | 13-12-2026 03:58:00 | [T37: Graph label font + CPU wrap/thr + network flag/fonts](#task-t37-graph-label-font-and-cpu-and-network-layout-tweaks) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 7/7 | 8m |
