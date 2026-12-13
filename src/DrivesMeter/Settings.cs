@@ -24,5 +24,10 @@ public class DrivesSettings : BaseSettings
 
     /// <summary>Graph history length in seconds (#g round 4 — default 2 min, max 10).</summary>
     public double HistorySeconds { get; set; } = 120;
+
+    /// <summary>Temp-file size for the per-drive speed test in MiB (T40). 0 = automatic:
+    /// throughput does not depend on it (the file is looped), so it is sized to respect
+    /// free space; this override exists for drives with unusual caches or little space.</summary>
+    public int SpeedTestSizeMb { get; set; } = 0;
 }
 

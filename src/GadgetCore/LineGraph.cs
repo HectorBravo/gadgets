@@ -138,7 +138,7 @@ public class LineGraph : FrameworkElement
             var pts = s.Samples;
             int start = Math.Max(0, pts.Count - cap);
             for (int i = start; i < pts.Count; i++)
-                if (pts[i] > max) max = pts[i];
+                if (double.IsFinite(pts[i]) && pts[i] > max) max = pts[i];   // gaps ignored
         }
         if (max == double.MinValue) max = 1;
         if (FixedMax is double fm) max = Math.Max(fm, max);   // optional shared ceiling
@@ -181,13 +181,16 @@ public class LineGraph : FrameworkElement
             var geo = new StreamGeometry();
             using (var gc = geo.Open())
             {
+                bool open = false;
                 for (int j = 0; j < m; j++)
                 {
+                    double v = pts[start + j];
+                    if (!double.IsFinite(v)) { open = false; continue; }   // gap: break the line
                     double x = offset + w * j / (cap - 1);
                     if (x > w) x = w;
-                    double y = h - h * ((pts[start + j] - min) / (max - min));
+                    double y = h - h * ((v - min) / (max - min));
                     var p = new Point(x, Math.Clamp(y, 0, h));
-                    if (j == 0) gc.BeginFigure(p, false, false);
+                    if (!open) { gc.BeginFigure(p, false, false); open = true; }
                     else gc.LineTo(p, true, true);
                 }
             }
