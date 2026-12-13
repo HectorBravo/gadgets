@@ -163,6 +163,11 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         return r;
     }
 
+    /// <summary>True when the given drive currently has a speed test running or its finished
+    /// result graph on screen — such a drive is kept visible so a test is never torn down by
+    /// unrelated drive activity (r46 drives).</summary>
+    private bool DriveHasBench(string letter) => _blocks.TryGetValue(letter, out var b) && b.HasBenchOnScreen;
+
     private void Refresh()
     {
         var samples = _sampler.Sample(ActiveSlots());
@@ -172,22 +177,31 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         // inside the history window; no history yet ⇒ hidden until the rule is met. The
         // aggregate rings keep sampling EVERY selected drive either way.
         int cap = HistCap();
-        var shown = Cfg.Data.FilterLowTraffic
-            ? samples.Where(s => _sampler.MeetsTrafficThreshold(s.Letter, cap)).ToList()
-            : samples;
+        // A drive with a running (or just-finished, graph-open) speed test is force-kept on
+        // screen even if the low-traffic filter would hide it, so an unrelated drive becoming
+        // active can never tear the test down (r46 drives).
+        var shown = (Cfg.Data.FilterLowTraffic
+            ? samples.Where(s => _sampler.MeetsTrafficThreshold(s.Letter, cap) || DriveHasBench(s.Letter)).ToList()
+            : samples);
 
-        // rebuild the drive blocks only when the selected set (or graph mode) changed
+        // reconcile the drive blocks WITHOUT destroying an in-flight (or finished) speed test:
+        // reuse existing DriveBlock instances, create missing ones, drop drives no longer shown,
+        // then reorder to match `shown`. The old clear-and-rebuild wiped a running test's graph
+        // whenever another drive's visibility changed (r46 drives).
         string key = string.Join(",", shown.Select(s => s.Letter)) + "|" + Cfg.Data.ShowPerDriveGraph;
         if (key != _blockKey)
         {
             _blockKey = key;
-            _driveRows.Children.Clear();
-            _blocks.Clear();
+            var keep = shown.Select(s => s.Letter).ToHashSet();
+            foreach (var letter in _blocks.Keys.ToList())
+                if (!keep.Contains(letter)) { _driveRows.Children.Remove(_blocks[letter].Root); _blocks.Remove(letter); }
+            foreach (var d in shown)
+                if (!_blocks.ContainsKey(d.Letter)) _blocks[d.Letter] = new DriveBlock(d.Letter);
             foreach (var d in shown)
             {
-                var b = new DriveBlock(d.Letter);
-                _blocks[d.Letter] = b;
-                _driveRows.Children.Add(b.Root);
+                var root = _blocks[d.Letter].Root;
+                _driveRows.Children.Remove(root);
+                _driveRows.Children.Add(root);
             }
         }
 
@@ -417,6 +431,10 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         private int _benchReadN, _benchWriteN, _benchWriteOff;
         private CancellationTokenSource? _benchCts;
         private int _sizeMb;                      // latest SpeedTestSizeMb from Options
+
+        /// <summary>True while this drive has a speed test running or its finished result graph
+        /// is on screen. Used by the host to force-keep this drive visible (r46 drives).</summary>
+        public bool HasBenchOnScreen => _benchCts != null || _benchGraph.Visibility == Visibility.Visible;
 
         private static double[] Gaps(int n)
         {
