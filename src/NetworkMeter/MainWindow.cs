@@ -31,9 +31,9 @@ public class MainWindow : GadgetWindow<NetSettings>
     private readonly Run _countryVal = new("---");        // value part (blink flashes the line)
     private readonly System.Windows.Controls.Image _countryFlag = new()   // real flag image (r22)
     {
-        Width = 20, Height = 13,                          // flagcdn w40 aspect (2.5:2)
-        VerticalAlignment = VerticalAlignment.Center,
-        Margin = new Thickness(5, 0, 4, 0),
+        Width = 10, Height = 6.5,                         // r37 net: half of the old 20×13
+        VerticalAlignment = VerticalAlignment.Bottom,     // r37: sit on the line's bottom (was Center — floated high)
+        Margin = new Thickness(1, 0, 3, 0),               // r38: one space between flag and value
         Visibility = Visibility.Collapsed,
     };
     private string? _prevCountry;
@@ -100,7 +100,7 @@ public class MainWindow : GadgetWindow<NetSettings>
     {
         Title = "Network";
 
-        var root = new StackPanel { Margin = new Thickness(8, 6, 8, 4) };
+        var root = new StackPanel { Margin = new Thickness(4, 6, 4, 4) };
         ContentHost.Children.Add(root);
 
         // ── header: [icon] Network Meter ──
@@ -114,7 +114,7 @@ public class MainWindow : GadgetWindow<NetSettings>
 
         _title.Text = "Network Meter";
         _title.Foreground = Theme.TitleFg;       // white + bold (#13)
-        _title.FontSize = 15;
+        _title.FontSize = Theme.Title;
         _title.FontWeight = FontWeights.Bold;
         _title.Margin = new Thickness(6, 0, 0, 0);
         _title.VerticalAlignment = VerticalAlignment.Center;
@@ -151,7 +151,7 @@ public class MainWindow : GadgetWindow<NetSettings>
             Foreground = Theme.Orange,             // clickable affordance (r16 global-c)
             FontSize = Theme.Body,
             Cursor = Cursors.Hand,
-            Margin = new Thickness(0, 2, 6, 0),
+            Margin = new Thickness(0, 2, 2, 0),
             VerticalAlignment = VerticalAlignment.Top,
             ToolTip = "Re-check the external IP",
         };
@@ -196,27 +196,23 @@ public class MainWindow : GadgetWindow<NetSettings>
         root.Children.Add(_lastChangeLine);
 
         // ── speed-test section (r12a) — below the External IP ──
-        _spSection.Margin = new Thickness(0, 3, 0, 1);
-        // header row: "Speed Test" left, "Run test · Test Ext." links right (r13 net-a)
+        _spSection.Margin = new Thickness(0, 1, 0, 1);
+        // header row (r45 net-a): "Speed test" (left) is ITSELF the link that runs the
+        // internal test (no separate "Run test" + "·"); "Web test" (right) opens the browser.
         var spHdrRow = new Grid();
         spHdrRow.ColumnDefinitions.Add(new ColumnDefinition());
         spHdrRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var spHdr = new TextBlock { Text = "Speed Test", Foreground = Theme.White, FontSize = Theme.Body, FontWeight = FontWeights.Bold };
-        Grid.SetColumn(spHdr, 0); spHdrRow.Children.Add(spHdr);
-
-        // links: open speedtest.net in the browser, or run the local CLI. Plain TextBlocks
-        // (a Hyperlink without NavigateUri renders disabled — r6g).
-        var spLinks = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var runLink = new TextBlock
+        var spHdr = new TextBlock
         {
-            Text = "Run test",
-            Foreground = SpeedTest.IsAvailable ? Theme.Orange : Theme.Muted,   // greyed when the CLI is absent (r16 global-c)
+            Text = "Speed test",
+            Foreground = SpeedTest.IsAvailable ? Theme.Orange : Theme.Muted,   // orange link (greyed when CLI absent)
             FontSize = Theme.Body,
+            FontWeight = FontWeights.Normal,
             Cursor = Cursors.Hand,
-            ToolTip = SpeedTest.IsAvailable ? "Run speedtest.exe and show the results here" : "speedtest.exe not found (PATH or gadget folder)",
             Tag = "clickable",
+            ToolTip = SpeedTest.IsAvailable ? "Run speedtest.exe and show the results here" : "speedtest.exe not found (PATH or gadget folder)",
         };
-        runLink.MouseLeftButtonUp += (_, ev) =>
+        spHdr.MouseLeftButtonUp += (_, ev) =>
         {
             if (!SpeedTest.IsAvailable) { _spStatus.Text = "speedtest.exe not found"; _spStatus.Visibility = Visibility.Visible; }
             else if (!_speed.Start()) _spStatus.Text = "Already running…";
@@ -224,11 +220,14 @@ public class MainWindow : GadgetWindow<NetSettings>
             _spStatus.Visibility = Visibility.Visible;
             ev.Handled = true;
         };
-        spLinks.Children.Add(runLink);
-        spLinks.Children.Add(new TextBlock { Text = "  ·  ", Foreground = Theme.Muted, FontSize = Theme.Body });
+        Grid.SetColumn(spHdr, 0); spHdrRow.Children.Add(spHdr);
+
+        // right-aligned link: open speedtest.net in the browser. Plain TextBlocks
+        // (a Hyperlink without NavigateUri renders disabled — r6g).
+        var spLinks = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         var webLink = new TextBlock
         {
-            Text = "Web test",                       // renamed from "Test Externally" (r14 net-c) — fits one line
+            Text = "Web test",
             Foreground = Theme.Orange,               // clickable affordance (r16 global-c)
             FontSize = Theme.Body,
             Cursor = Cursors.Hand,
@@ -271,11 +270,12 @@ public class MainWindow : GadgetWindow<NetSettings>
         // "SPD " prefix marks the line as the speed-test rates (r17 net-a).
         _spUp.Foreground = Theme.Green;
         _spDown.Foreground = Theme.Yellow;
+        // r42 net: the "SPD " word label is removed — the line is now just the ▼/▲ icons +
+        // values, left-aligned.
         var spRatesLine = new TextBlock { FontSize = Theme.Body };
-        spRatesLine.Inlines.Add(new Run("SPD ") { Foreground = Theme.White });
         spRatesLine.Inlines.Add(new Run("\u25BC ") { Foreground = Theme.Yellow });
         spRatesLine.Inlines.Add(_spDown);
-        spRatesLine.Inlines.Add(new Run("   \u25B2 ") { Foreground = Theme.Green });
+        spRatesLine.Inlines.Add(new Run(" \u25B2 ") { Foreground = Theme.Green });
         spRatesLine.Inlines.Add(_spUp);
         _spSection.Children.Add(spRatesLine);
 
@@ -284,13 +284,13 @@ public class MainWindow : GadgetWindow<NetSettings>
         _spIdle.Foreground = Theme.Blue;
         _spUpLat.Foreground = Theme.Green;
         _spDownLat.Foreground = Theme.Yellow;
+        // r42 net: the "Ping" word label is removed — the line is now just the ○/▼/▲ icons + values.
         var spPingLine = new TextBlock { FontSize = Theme.Body };
-        spPingLine.Inlines.Add(new Run("Ping ") { Foreground = Theme.White });
         spPingLine.Inlines.Add(new Run("\u25CB ") { Foreground = Theme.Blue });        // idle
         spPingLine.Inlines.Add(_spIdle);
-        spPingLine.Inlines.Add(new Run("  \u25BC ") { Foreground = Theme.Yellow });    // latency during download
+        spPingLine.Inlines.Add(new Run(" \u25BC ") { Foreground = Theme.Yellow });    // latency during download
         spPingLine.Inlines.Add(_spDownLat);
-        spPingLine.Inlines.Add(new Run("  \u25B2 ") { Foreground = Theme.Green });     // latency during upload
+        spPingLine.Inlines.Add(new Run(" \u25B2 ") { Foreground = Theme.Green });     // latency during upload
         spPingLine.Inlines.Add(_spUpLat);
         _spSection.Children.Add(spPingLine);
 
@@ -300,7 +300,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         var spLossLine = new TextBlock { FontSize = Theme.Body };
         spLossLine.Inlines.Add(new Run("Loss ") { Foreground = Theme.White });
         spLossLine.Inlines.Add(_spLoss);
-        spLossLine.Inlines.Add(new Run("   Last test ") { Foreground = Theme.White });
+        spLossLine.Inlines.Add(new Run("   Last ") { Foreground = Theme.White });   // r42 net: "Last test" → "Last"
         spLossLine.Inlines.Add(_spLast);
         _spSection.Children.Add(spLossLine);
         root.Children.Add(_spSection);
@@ -311,7 +311,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         void StyleToggle(TextBlock t) { t.FontSize = Theme.Body; t.Foreground = Theme.Orange; t.Cursor = Cursors.Hand; t.Tag = "clickable"; }   // r16 global-c
         StyleToggle(_graphsToggle);
         StyleToggle(_filterToggle);
-        _graphsToggle.Margin = new Thickness(0, 3, 0, 1);
+        _graphsToggle.Margin = new Thickness(0, 1, 0, 0);
         _filterToggle.Margin = new Thickness(0, 1, 0, 1);
         _filterToggle.ToolTip = "Hide interfaces without traffic: shown only when at least 2 seconds inside the history window exceed 2 KB/s";
         string GraphsTxt() => Cfg.Data.ShowInterfaceGraphs ? "Hide individual graphs" : "Show individual graphs";
@@ -346,17 +346,19 @@ public class MainWindow : GadgetWindow<NetSettings>
         _ifRows.Margin = new Thickness(0, 2, 0, 2);
         root.Children.Add(_ifRows);
 
-        // ── aggregate group (header + totals + graph); hidden when a single interface is shown (r13 net-d) ──
+        // aggregate group (header + totals + graph) — shown only when the user enabled it
+        // (r50, off by default). r13/r20 safety rule: it ALSO stays visible when individual
+        // graphs are hidden and only one interface is shown, so there is always a graph.
         _aggSection.Children.Add(aggrHdr);
         _aggSection.Children.Add(totalsRow);
 
         // ── traffic graph (upload green / download yellow — #N3) ──
-        _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
+        _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 20, 80);
         _graph.LegendFormat = v => Fmt.Rate(v);
         _aggSection.Children.Add(_graph);
         root.Children.Add(_aggSection);
 
-        OpenOptions = () => { var w = new OptionsWindow(Cfg) { Owner = this }; w.Show(); };
+        OpenOptions = () => ShowOptionsOnce(() => new OptionsWindow(Cfg) { Owner = this });
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += (_, _) => Refresh();
@@ -364,7 +366,8 @@ public class MainWindow : GadgetWindow<NetSettings>
         RegisterPausableTimer(_timer);   // r29 CPU: stop sampling while minimized
         _timer.Start();
 
-        var updater = new UpdateNotifier<NetSettings>(this, new UpdateService("network-meter", "NetworkMeter.exe"));
+        // r35: update notifications re-enabled (banner now omits the build tag)
+        _ = new UpdateNotifier<NetSettings>(this, new UpdateService("network-meter", "NetworkMeter.exe"));
 
         // stop any in-flight speed test when the gadget closes (no orphaned CLI process)
         Closed += (_, _) => _speed.Cancel();
@@ -493,11 +496,11 @@ public class MainWindow : GadgetWindow<NetSettings>
         if (Cfg.Data.FilterLowTraffic)
             samples = samples.Where(x => _sampler.MeetsTrafficThreshold(x.Id, cap)).ToList();
 
-        // the aggregate group only makes sense with more than one interface (r13 net-d) —
-        // r20: ALSO when the individual graphs are hidden and only one interface is shown,
-        // otherwise the gadget would have no graph at all.
+        // the aggregate group is opt-in (r50: ShowAggregate, off by default) —
+        // r13/r20: it is force-shown when the individual graphs are hidden and only one
+        // interface is shown, otherwise the gadget would have no graph at all.
         bool showGraphs = Cfg.Data.ShowInterfaceGraphs;   // r12d per-interface graph toggle
-        _aggSection.Visibility = (samples.Count > 1 || !showGraphs) ? Visibility.Visible : Visibility.Collapsed;
+        _aggSection.Visibility = (Cfg.Data.ShowAggregate || !showGraphs) ? Visibility.Visible : Visibility.Collapsed;
 
         // watchdog (#19): if the sampler tick did not advance, re-baseline and keep going
         if (_sampler.Tick == _lastTick)
@@ -566,6 +569,7 @@ public class MainWindow : GadgetWindow<NetSettings>
                 else _countryFlag.Visibility = Visibility.Collapsed;
                 _prevCountry = country;
                 _prevCountryCode = cc;
+                FitCountryValue();
             }
 
             // "Last Change" line (r19 net-a): blinks whenever the stamp updates — INCLUDING
@@ -616,7 +620,7 @@ public class MainWindow : GadgetWindow<NetSettings>
             perIf[s.Id] = (tx, rx);
         }
 
-        double graphHeight = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
+        double graphHeight = Math.Clamp(Cfg.Data.GraphHeight, 20, 80);
         foreach (var s in samples)
             if (_blocks.TryGetValue(s.Id, out var b) && perIf.TryGetValue(s.Id, out var h))
                 b.Update(s, Cfg.Data.SpeedUnit, h.tx, h.rx, cap, graphHeight, showGraphs);
@@ -643,10 +647,13 @@ public class MainWindow : GadgetWindow<NetSettings>
     /// current culture (r14 net-e: Spanish culture renders "dic" — the user wants "Dic").</summary>
     private static string FmtLastRun(DateTime d)
     {
-        string month = d.ToString("MMM");
+        // r42 net: force the English month name so the speed-test "Last" line shows
+        // "Dec", never the current culture's "Dic" (Spanish). Format stays "dd MMM HH:mm".
+        var en = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        string month = d.ToString("MMM", en);
         if (!string.IsNullOrEmpty(month))
-            month = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(month);
-        return d.ToString("dd ") + month + d.ToString(" HH:mm");
+            month = en.TextInfo.ToTitleCase(month);
+        return d.ToString("dd ", en) + month + d.ToString(" HH:mm", en);
     }
 
     /// <summary>r22 net-a: click on the country line → Google Maps view of the country
@@ -701,14 +708,39 @@ public class MainWindow : GadgetWindow<NetSettings>
         catch { return ""; }
     }
 
-    /// <summary>"dd MMM yyyy HH:mm:ss" with the month title-cased (r19 net-a: the
-    /// "Last Change 06 Dic 2026 18:33:21" line under the external IP).</summary>
+    /// <summary>"dd/MMM/yyyy HH:mm" with an English (en-US) month name, title-cased
+    /// (r38 net: the "Last Change 13/Dec/2026 23:12" line under the external IP;
+    /// r42: forced en-US so it reads "Dec", not the current culture's "Dic").</summary>
     private static string FmtLastChange(DateTime d)
     {
-        string month = d.ToString("MMM");
+        var en = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        string month = d.ToString("MMM", en);
         if (!string.IsNullOrEmpty(month))
-            month = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(month);
-        return d.ToString("dd ") + month + d.ToString(" yyyy HH:mm:ss");
+            month = en.TextInfo.ToTitleCase(month);
+        return d.ToString("dd/", en) + month + d.ToString("/yyyy HH:mm", en);
+    }
+
+    /// <summary>r38 net: shrink only the country VALUE so a long name fits the one line
+    /// (the "Country " label and the flag keep the fixed Body size).</summary>
+    private void FitCountryValue()
+    {
+        try
+        {
+            double lineW = _countryLine.ActualWidth;
+            if (lineW <= 0) lineW = GadgetWidth - 8;          // root horizontal margin 4 + 4
+            double ppd;
+            try { ppd = System.Windows.Media.VisualTreeHelper.GetDpi(_countryLine).PixelsPerDip; } catch { ppd = 1.0; }
+            var tf = new System.Windows.Media.Typeface(Theme.Ui, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+            double W(string s, double sz) => new System.Windows.Media.FormattedText(
+                s, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                tf, sz, System.Windows.Media.Brushes.Transparent, ppd).Width;
+            double fixedPart = W("Country ", Theme.Body) + 10 + 4;   // flag width + its margins
+            double avail = Math.Max(8, lineW - fixedPart);
+            double size = Theme.Body;
+            while (size > 5 && W(_countryVal.Text, size) > avail) size -= 0.5;
+            _countryVal.FontSize = size;
+        }
+        catch { /* leave the default size */ }
     }
 
     private static double[] Trim(double[] a, int cap)
@@ -728,9 +760,9 @@ public class MainWindow : GadgetWindow<NetSettings>
         _spServer.Text = s.Server ?? "---";
         _spIsp.Text = s.Isp ?? "---";
         _spIdle.Text = s.IdleMs is double idle ? idle.ToString("0.0") + " ms" : "---";
-        _spDown.Text = s.DownloadMbps is double dl ? dl.ToString("0.00") + " Mbps" : "---";
+        _spDown.Text = s.DownloadMbps is double dl ? dl.ToString("0.0") + " Mbps" : "---";
         _spDownLat.Text = s.DownloadLatMs is double dlat ? dlat.ToString("0.0") + " ms" : "---";
-        _spUp.Text = s.UploadMbps is double ul ? ul.ToString("0.00") + " Mbps" : "---";
+        _spUp.Text = s.UploadMbps is double ul ? ul.ToString("0.0") + " Mbps" : "---";
         _spUpLat.Text = s.UploadLatMs is double ulat ? ulat.ToString("0.0") + " ms" : "---";
         _spLoss.Text = s.LossPct is double loss ? loss.ToString("0.0") + "%" : "---";
         _spLast.Text = s.LastRunAt is DateTime when ? FmtLastRun(when) : "---";
@@ -884,7 +916,7 @@ public class MainWindow : GadgetWindow<NetSettings>
             _nameBox.HorizontalAlignment = HorizontalAlignment.Left;
             Root.Children.Add(_nameBox);
 
-            _descLine.FontSize = 11;
+            _descLine.FontSize = Theme.Body;
             _descLine.Foreground = Theme.Muted;
             _descLine.TextTrimming = TextTrimming.CharacterEllipsis;
             Root.Children.Add(_descLine);

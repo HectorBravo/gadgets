@@ -1,4 +1,4 @@
-﻿using System.IO;
+﻿﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using HectorBravo.Gadgets.Core;
@@ -51,10 +51,10 @@ public class OptionsWindow : OptionsWindowBase
 
         // Graphs tab
         var gp = new StackPanel { Margin = new Thickness(12) };
-        gp.Children.Add(Check("Show aggregate graph (all drives)", cfg.Data.ShowGraph, v => { cfg.Data.ShowGraph = v; cfg.Save(); }));
+        gp.Children.Add(Check("Show aggregate graph", cfg.Data.ShowGraph, v => { cfg.Data.ShowGraph = v; cfg.Save(); }));
         gp.Children.Add(Check("Show per-drive graphs", cfg.Data.ShowPerDriveGraph, v => { cfg.Data.ShowPerDriveGraph = v; cfg.Save(); }));
         gp.Children.Add(Check("Filter low traffic (hide drives under 2 KB/s in at least 2 seconds of the window)", cfg.Data.FilterLowTraffic, v => { cfg.Data.FilterLowTraffic = v; cfg.Save(); }));
-        gp.Children.Add(new LabeledSlider("Graph height (px):", 30, 240, 5, cfg.Data.GraphHeight, v =>
+        gp.Children.Add(new LabeledSlider("Graph height (px):", 20, 80, 5, cfg.Data.GraphHeight, v =>
         {
             cfg.Data.GraphHeight = Math.Round(v);
             cfg.Save();
@@ -89,6 +89,24 @@ public class OptionsWindow : OptionsWindowBase
             up.Children.Add(rb);
         }
         AddTab("Units", up);
+
+        // Speed test tab (T40)
+        var stp = new StackPanel { Margin = new Thickness(12) };
+        stp.Children.Add(Hint("Per-drive Speed test: 30 s sequential read then 30 s sequential write, using direct I/O that bypasses the Windows file cache, so the numbers belong to the drive and not to cached data. No administrator rights are needed."));
+        stp.Children.Add(Hint("A graph point is recorded every second, so a drive that starts fast and then throttles (running out of its SLC cache) is clearly visible."));
+        stp.Children.Add(Check("Automatic temp-file size (recommended)", cfg.Data.SpeedTestSizeMb == 0, v =>
+        {
+            cfg.Data.SpeedTestSizeMb = 0;
+            cfg.Save();
+        }));
+        stp.Children.Add(Hint("The temp-file size does not limit throughput - the file is looped for the whole phase - so it is chosen to respect free space. Override only for an unusual drive."));
+        stp.Children.Add(new LabeledSlider("Temp-file size override (MiB):", 128, 4096, 128,
+            cfg.Data.SpeedTestSizeMb == 0 ? 1024 : cfg.Data.SpeedTestSizeMb, v =>
+        {
+            cfg.Data.SpeedTestSizeMb = (int)Math.Round(v);
+            cfg.Save();
+        }, " MiB"));
+        AddTab("Speed test", stp);
 
         FinalizeSize();
     }

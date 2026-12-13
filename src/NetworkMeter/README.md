@@ -20,7 +20,7 @@ Above the adapters:
   and on demand (⟳).
 - **Country** line — an embedded **flag image** (from flagcdn) next to the country name; the whole line is an orange link that opens that country in **Google Maps** in the default browser.
 - **Last Change** line — when the external IP last changed
-  ("Last Change 06 Dic 2026 18:33:21"); blinks on every update, including the
+  ("Last Change 06 Dec 2026 18:33"); blinks on every update, including the
   first value after gadget start.
 - **Speed Test** section — Run test / Test Externally links, live ▲/▼ rates with
   the `SPD` prefix, ping, loss and last-test timestamp.

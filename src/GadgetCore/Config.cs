@@ -14,8 +14,8 @@ public class BaseSettings
     public double Opacity { get; set; } = 1.0;
     /// Gadgets are always on top by default (user request r13b — reverses the earlier default).
     public bool AlwaysOnTop { get; set; } = true;
-    /// Graph height in DIP (all gadgets that draw graphs).
-    public double GraphHeight { get; set; } = 60;
+    /// Graph height in DIP (all gadgets that draw graphs). Default 40; selectable 20…80 (r41).
+    public double GraphHeight { get; set; } = 40;
 }
 
 /// <summary>

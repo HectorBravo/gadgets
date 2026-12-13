@@ -138,7 +138,7 @@ public class LineGraph : FrameworkElement
             var pts = s.Samples;
             int start = Math.Max(0, pts.Count - cap);
             for (int i = start; i < pts.Count; i++)
-                if (pts[i] > max) max = pts[i];
+                if (double.IsFinite(pts[i]) && pts[i] > max) max = pts[i];   // gaps ignored
         }
         if (max == double.MinValue) max = 1;
         if (FixedMax is double fm) max = Math.Max(fm, max);   // optional shared ceiling
@@ -181,13 +181,16 @@ public class LineGraph : FrameworkElement
             var geo = new StreamGeometry();
             using (var gc = geo.Open())
             {
+                bool open = false;
                 for (int j = 0; j < m; j++)
                 {
+                    double v = pts[start + j];
+                    if (!double.IsFinite(v)) { open = false; continue; }   // gap: break the line
                     double x = offset + w * j / (cap - 1);
                     if (x > w) x = w;
-                    double y = h - h * ((pts[start + j] - min) / (max - min));
+                    double y = h - h * ((v - min) / (max - min));
                     var p = new Point(x, Math.Clamp(y, 0, h));
-                    if (j == 0) gc.BeginFigure(p, false, false);
+                    if (!open) { gc.BeginFigure(p, false, false); open = true; }
                     else gc.LineTo(p, true, true);
                 }
             }
@@ -207,11 +210,11 @@ public class LineGraph : FrameworkElement
     public Func<double, string>? LegendFormat { get; set; }
 
     /// <summary>
-    /// Font size for the max-value label. Matches the per-core clock text in the
-    /// CPU gadget (CpuMeter\MainWindow.cs, the "mhz" TextBlock = 11) so the number
-    /// is comfortably legible (r28: it was a barely-readable 9).
+    /// Font size for the max-value label. Matches the gadget body text — the same
+    /// Segoe UI face and Theme.Body size as the "Memory" header in CpuMeter — so the
+    /// number no longer stands out in a different font/size (r37).
     /// </summary>
-    public const double LabelFontSize = 11;
+    public const double LabelFontSize = Theme.Body;
 
     private void DrawLabel(DrawingContext dc, string text, double x, double y, HorizontalAlignment align, Brush brush)
     {
@@ -219,7 +222,7 @@ public class LineGraph : FrameworkElement
             text,
             System.Globalization.CultureInfo.InvariantCulture,
             FlowDirection.LeftToRight,
-            new Typeface(Theme.Mono, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
+            new Typeface(Theme.Ui, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
             LabelFontSize, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
         double tx = align == HorizontalAlignment.Right ? x - ft.Width : x;
         dc.DrawText(ft, new Point(Math.Max(1, tx), y));

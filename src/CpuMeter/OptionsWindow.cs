@@ -1,4 +1,4 @@
-﻿using System.Windows;
+﻿﻿using System.Windows;
 using System.Windows.Controls;
 using HectorBravo.Gadgets.Core;
 
@@ -31,7 +31,7 @@ public class OptionsWindow : OptionsWindowBase
         }));
 
         // graph height slider (#10) + history length (#7 treatment from LabeledSlider)
-        general.Children.Add(new LabeledSlider("Graph height (px):", 30, 240, 5, cfg.Data.GraphHeight, v =>
+        general.Children.Add(new LabeledSlider("Graph height (px):", 20, 80, 5, cfg.Data.GraphHeight, v =>
         {
             cfg.Data.GraphHeight = Math.Round(v);
             cfg.Save();
