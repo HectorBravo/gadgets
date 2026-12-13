@@ -346,7 +346,9 @@ public class MainWindow : GadgetWindow<NetSettings>
         _ifRows.Margin = new Thickness(0, 2, 0, 2);
         root.Children.Add(_ifRows);
 
-        // ── aggregate group (header + totals + graph); hidden when a single interface is shown (r13 net-d) ──
+        // aggregate group (header + totals + graph) — shown only when the user enabled it
+        // (r50, off by default). r13/r20 safety rule: it ALSO stays visible when individual
+        // graphs are hidden and only one interface is shown, so there is always a graph.
         _aggSection.Children.Add(aggrHdr);
         _aggSection.Children.Add(totalsRow);
 
@@ -494,11 +496,11 @@ public class MainWindow : GadgetWindow<NetSettings>
         if (Cfg.Data.FilterLowTraffic)
             samples = samples.Where(x => _sampler.MeetsTrafficThreshold(x.Id, cap)).ToList();
 
-        // the aggregate group only makes sense with more than one interface (r13 net-d) —
-        // r20: ALSO when the individual graphs are hidden and only one interface is shown,
-        // otherwise the gadget would have no graph at all.
+        // the aggregate group is opt-in (r50: ShowAggregate, off by default) —
+        // r13/r20: it is force-shown when the individual graphs are hidden and only one
+        // interface is shown, otherwise the gadget would have no graph at all.
         bool showGraphs = Cfg.Data.ShowInterfaceGraphs;   // r12d per-interface graph toggle
-        _aggSection.Visibility = (samples.Count > 1 || !showGraphs) ? Visibility.Visible : Visibility.Collapsed;
+        _aggSection.Visibility = (Cfg.Data.ShowAggregate || !showGraphs) ? Visibility.Visible : Visibility.Collapsed;
 
         // watchdog (#19): if the sampler tick did not advance, re-baseline and keep going
         if (_sampler.Tick == _lastTick)
