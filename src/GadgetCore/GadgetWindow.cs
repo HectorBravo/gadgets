@@ -125,7 +125,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         // ── footer line (r6d): ALWAYS visible. Normally shows the build stamp; hosts the
         //    flashing update notice when one exists; ⟳ re-checks manually on demand.
         //    r41: the space it occupies is deliberately minimal (tight margins + 9px text). ──
-        var footer = new Grid { Margin = new Thickness(3, 0, 3, 1) };
+        var footer = new Grid { Margin = new Thickness(3, 0, 3, 0) };   // r42: bottom margin 1→0 (shorter gadget)
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });   // ⟳ on the LEFT (r7d)
         footer.ColumnDefinitions.Add(new ColumnDefinition());                              // build/update text
 
@@ -149,7 +149,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         {
             Text = "\u27F3",
             Foreground = Theme.Orange,             // clickable affordances are orange (r16 global-c)
-            FontSize = 11,
+            FontSize = 10,                         // r42: 11→10 so the ⟳ no longer inflates the footer row height
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 6, 0),
             Cursor = Cursors.Hand,

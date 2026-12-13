@@ -271,8 +271,9 @@ public class MainWindow : GadgetWindow<NetSettings>
         // "SPD " prefix marks the line as the speed-test rates (r17 net-a).
         _spUp.Foreground = Theme.Green;
         _spDown.Foreground = Theme.Yellow;
+        // r42 net: the "SPD " word label is removed — the line is now just the ▼/▲ icons +
+        // values, left-aligned.
         var spRatesLine = new TextBlock { FontSize = Theme.Body };
-        spRatesLine.Inlines.Add(new Run("SPD ") { Foreground = Theme.White });
         spRatesLine.Inlines.Add(new Run("\u25BC ") { Foreground = Theme.Yellow });
         spRatesLine.Inlines.Add(_spDown);
         spRatesLine.Inlines.Add(new Run(" \u25B2 ") { Foreground = Theme.Green });
@@ -284,8 +285,8 @@ public class MainWindow : GadgetWindow<NetSettings>
         _spIdle.Foreground = Theme.Blue;
         _spUpLat.Foreground = Theme.Green;
         _spDownLat.Foreground = Theme.Yellow;
+        // r42 net: the "Ping" word label is removed — the line is now just the ○/▼/▲ icons + values.
         var spPingLine = new TextBlock { FontSize = Theme.Body };
-        spPingLine.Inlines.Add(new Run("Ping ") { Foreground = Theme.White });
         spPingLine.Inlines.Add(new Run("\u25CB ") { Foreground = Theme.Blue });        // idle
         spPingLine.Inlines.Add(_spIdle);
         spPingLine.Inlines.Add(new Run(" \u25BC ") { Foreground = Theme.Yellow });    // latency during download
@@ -300,7 +301,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         var spLossLine = new TextBlock { FontSize = Theme.Body };
         spLossLine.Inlines.Add(new Run("Loss ") { Foreground = Theme.White });
         spLossLine.Inlines.Add(_spLoss);
-        spLossLine.Inlines.Add(new Run("   Last test ") { Foreground = Theme.White });
+        spLossLine.Inlines.Add(new Run("   Last ") { Foreground = Theme.White });   // r42 net: "Last test" → "Last"
         spLossLine.Inlines.Add(_spLast);
         _spSection.Children.Add(spLossLine);
         root.Children.Add(_spSection);
@@ -645,10 +646,13 @@ public class MainWindow : GadgetWindow<NetSettings>
     /// current culture (r14 net-e: Spanish culture renders "dic" — the user wants "Dic").</summary>
     private static string FmtLastRun(DateTime d)
     {
-        string month = d.ToString("MMM");
+        // r42 net: force the English month name so the speed-test "Last" line shows
+        // "Dec", never the current culture's "Dic" (Spanish). Format stays "dd MMM HH:mm".
+        var en = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        string month = d.ToString("MMM", en);
         if (!string.IsNullOrEmpty(month))
-            month = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(month);
-        return d.ToString("dd ") + month + d.ToString(" HH:mm");
+            month = en.TextInfo.ToTitleCase(month);
+        return d.ToString("dd ", en) + month + d.ToString(" HH:mm", en);
     }
 
     /// <summary>r22 net-a: click on the country line → Google Maps view of the country

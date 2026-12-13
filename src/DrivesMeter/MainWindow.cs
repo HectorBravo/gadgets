@@ -278,6 +278,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         private readonly TextBlock _spRead = new() { Text = "---" };
         private readonly TextBlock _spWrite = new() { Text = "---" };
         private readonly TextBlock _spVal = new();
+        private readonly TextBlock _spClose = new();   // ✕ hides the benchmark graph (visible only after a run)
 
 
         public DriveBlock(string letter)
@@ -330,10 +331,13 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             // ── per-drive Speed test (T40): orange link-style label on the left, results in
             //    the same ▲/▼ rate cells as the live row above. Mirrors the network meter's
             //    "Speed test … Run test" header line, so both gadgets read alike.
+            // Speed-test header line: "Speed test" (left) · live progress (fills) · a
+            // right-aligned ✕ that hides the benchmark graph. The ✕ appears only once a
+            // test has finished and is hidden again the instant a new test starts.
             var spRow = new Grid { Margin = new Thickness(0, 2, 0, 0) };
             spRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });   // link
-            spRow.ColumnDefinitions.Add(new ColumnDefinition());                              // status
-            spRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });    // rates
+            spRow.ColumnDefinitions.Add(new ColumnDefinition());                              // progress
+            spRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });    // close ✕
 
             _spLink.Text = "Speed test";
             _spLink.FontSize = Theme.Body;
@@ -347,19 +351,37 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             _spVal.FontSize = Theme.Body;
             _spVal.Foreground = Theme.Muted;
             _spVal.Margin = new Thickness(6, 0, 0, 0);
+            _spVal.HorizontalAlignment = HorizontalAlignment.Left;   // progress hugs the link
             _spVal.Text = "";
             Grid.SetColumn(_spVal, 1); spRow.Children.Add(_spVal);
 
-            // results: ▲ benchmark read + ▼ benchmark write, right-aligned exactly like the
-            // live rates row above (same MakeRateCell, so the columns line up between them)
-            _spRead.Foreground = Theme.Green;             // read → green (#D7)
-            _spWrite.Foreground = Theme.Yellow;           // write → yellow (#D7)
-            var spVals = new StackPanel { Orientation = Orientation.Horizontal };
-            spVals.Children.Add(MakeRateCell("\u25B2", _spRead, 4));
-            spVals.Children.Add(MakeRateCell("\u25BC", _spWrite, 4));
-            Grid.SetColumn(spVals, 2); spRow.Children.Add(spVals);
+            _spClose.Text = "\u2715";                     // ✕
+            _spClose.FontSize = Theme.Body;
+            _spClose.Foreground = Theme.Orange;           // clickable affordance
+            _spClose.Cursor = System.Windows.Input.Cursors.Hand;
+            _spClose.Tag = "clickable";
+            _spClose.ToolTip = "Close the speed-test graph";
+            _spClose.HorizontalAlignment = HorizontalAlignment.Right;
+            _spClose.Margin = new Thickness(6, 0, 0, 0);
+            _spClose.Visibility = Visibility.Collapsed;
+            _spClose.MouseLeftButtonUp += (_, ev) =>
+            {
+                _benchGraph.Visibility = Visibility.Collapsed;
+                _spClose.Visibility = Visibility.Collapsed;
+                ev.Handled = true;
+            };
+            Grid.SetColumn(_spClose, 2); spRow.Children.Add(_spClose);
 
             Root.Children.Add(spRow);
+
+            // results line: ▲ read + ▼ write on their OWN line, right-aligned. The values
+            // stay visible during the run (running averages), not only at the end (r43).
+            _spRead.Foreground = Theme.Green;             // read → green (#D7)
+            _spWrite.Foreground = Theme.Yellow;           // write → yellow (#D7)
+            var spVals = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            spVals.Children.Add(MakeRateCell("\u25B2", _spRead, 4));
+            spVals.Children.Add(MakeRateCell("\u25BC", _spWrite, 4));
+            Root.Children.Add(spVals);
 
             // ── benchmark graph: live during a speed test, then kept so the shape stays
             //    inspectable (T40). Hidden until the first run. ──
@@ -396,6 +418,19 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             return a;
         }
 
+        // Mean of the non-NaN samples in a bench array (read lives at the low indices,
+        // write at the offset high indices — NaN in the gaps is skipped). Value is MB/s.
+        private static double AvgFilled(double[] a)
+        {
+            double s = 0; int c = 0;
+            foreach (var v in a) if (!double.IsNaN(v)) { s += v; c++; }
+            return c > 0 ? s / c : 0;
+        }
+
+        // Remaining seconds of the current 30 s phase (count = samples taken so far).
+        private static int RemSeconds(int count)
+            => Math.Max(0, DriveSpeedTest.SecondsPerPhase - Math.Min(count, DriveSpeedTest.SecondsPerPhase));
+
         /// <summary>Repaint the benchmark graph (read green / write yellow over the shared
         /// 60-second axis, so a drive that throttles mid-test is obvious).</summary>
         private void PushBench()
@@ -427,6 +462,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             _spVal.Foreground = Theme.Muted;
             _spVal.Text = "preparing…";
             _benchGraph.Visibility = Visibility.Visible;
+            _spClose.Visibility = Visibility.Collapsed;   // ✕ returns only when this test ends
             PushBench();
 
             // samples arrive from worker threads → marshal to the UI thread
@@ -436,8 +472,9 @@ public class MainWindow : GadgetWindow<DrivesSettings>
                 if (isRead)
                 {
                     if (_benchReadN < BenchSlots) _benchRead[_benchReadN++] = mbps;
-                    _spVal.Text = "read " + Math.Min(_benchReadN, DriveSpeedTest.SecondsPerPhase)
-                                  + "/" + DriveSpeedTest.SecondsPerPhase;
+                    double rAvg = AvgFilled(_benchRead);
+                    if (rAvg > 0) _spRead.Text = Fmt.RateU(rAvg * 1024.0 * 1024.0, RateUnit.Auto);   // live read avg (MB/s→B/s)
+                    _spVal.Text = "read " + RemSeconds(_benchReadN) + " s";
                 }
                 else
                 {
@@ -448,8 +485,9 @@ public class MainWindow : GadgetWindow<DrivesSettings>
                     int slot = _benchWriteOff + _benchWriteN;
                     if (slot < BenchSlots) _benchWrite[slot] = mbps;
                     _benchWriteN++;
-                    _spVal.Text = "write " + Math.Min(_benchWriteN, DriveSpeedTest.SecondsPerPhase)
-                                  + "/" + DriveSpeedTest.SecondsPerPhase;
+                    double wAvg = AvgFilled(_benchWrite);
+                    if (wAvg > 0) _spWrite.Text = Fmt.RateU(wAvg * 1024.0 * 1024.0, RateUnit.Auto);   // live write avg (MB/s→B/s)
+                    _spVal.Text = "write " + RemSeconds(_benchWriteN) + " s";
                 }
                 PushBench();
             });
@@ -484,6 +522,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
                 cts.Dispose();
                 _benchCts = null;
                 PushBench();
+                _spClose.Visibility = Visibility.Visible;   // ✕ now closes the finished graph
             }
         }
 
