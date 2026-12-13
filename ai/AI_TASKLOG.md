@@ -5,7 +5,39 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 41 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 42 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T42: Round-42 UI compaction + speed-test line tweaks
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 15:22:54
+- **Last Updated**: 13-12-2026 15:35:00
+- **Time Spent**: 15m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: [a78098d](https://github.com/HectorBravo/gadgets/commit/a78098d) (code)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Drives speed test** redesign verified in code (`DrivesMeter\MainWindow.cs`): header line = `Speed test` link (left) · live progress (fills) · right-aligned **✕** that hides the bench graph; ✕ is `Collapsed` at start and shown only in the `finally` after a test ends (line ~525), and hidden again the instant a new test starts (line ~465). Results moved to their **own right-aligned line** (`▲` read green / `▼` write yellow). Progress now shows **remaining** seconds of the current 30 s phase via `RemSeconds()` (`read N s` / `write N s`). Values are **live during** the run (running avg × 1024×1024 → B/s through `Fmt.RateU(..., RateUnit.Auto)`), not only at the end.
+  - **CPU**: core-row interline tightened further — load-bar vertical margin `(2,1,2,1)→(2,0,2,0)` and clock-bar `(0,1,1,1)→(0,0,1,0)` (`MainWindow.cs` ~302/307).
+  - **Network speed-test lines**: removed the `SPD ` word from the rates line (now starts `▼`); removed the `Ping ` word from the ping line (now starts `○`); `Last test` → `Last`; `FmtLastRun` forced to **en-US** month so the Last-test date shows `Dec`, not the culture's `Dic`. NOTE: the *external-IP* "Last Change" line is a different formatter and intentionally keeps the Spanish `Dic` per the earlier explicit request.
+  - **Digital Clock**: sub-line (date / day / uptime / sync) vertical margin `2→1` for tighter, homogeneous interline.
+  - **All gadgets footer**: "New version available" squeezed from the top — footer grid bottom margin `3,0,3,1→3,0,3,0`, and the ⟳ refresh glyph `FontSize 11→10` so it no longer inflates the footer row above the 9 px update text (`GadgetCore\GadgetWindow.cs`).
+  - Verified: 5 projects build **0 errors**; off-screen window captures of all four gadgets (`docs` scratch) inspected — no clipping, layout as intended. Published FD single-file exes swapped into `bin\` with SHA256 match: CpuMeter `363C8A81` 667089 B, NetworkMeter `82333C54` 753129 B, DrivesMeter `1DA28E14` 346565 B, DigitalClock `6F0FD26D` 330187 B.
+  - Side task this session: verified the `tasks` tool CAN schedule a run on a different provider/model (`hector-cuic` / `qwen4-35b` accepted + executed via run_now), but the tool exposes no way to read that run's output back into this conversation (output lives in the schedules hub). Test schedule deleted afterwards.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 15:22:54) Finish remaining inline vs. spawn sub-agents → "A" (do it inline).
+- (13-12-2026 15:22:54) Clean up subagents / scheduled model test and continue → done (test schedule deleted).
 
 ---
 
@@ -1716,6 +1748,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 15:22:54 | [T42: Round-42 UI compaction + speed-test line tweaks](#task-t42-round-42-ui-compaction--speed-test-line-tweaks) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 15m |
 | 13-12-2026 05:10:00 | [T41: Round-41 UI polish batch](#task-t41-round-41-ui-polish-batch) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 9/9 | 70m |
 
 | 13-12-2026 04:36:00 | [T40: Per-drive Speed test (30 s read + 30 s write) with live graph](#task-t40-add-per-drive-speed-test-read-write-benchmark) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 5/5 | 30m |
