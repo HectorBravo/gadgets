@@ -197,26 +197,22 @@ public class MainWindow : GadgetWindow<NetSettings>
 
         // ── speed-test section (r12a) — below the External IP ──
         _spSection.Margin = new Thickness(0, 1, 0, 1);
-        // header row: "Speed Test" left, "Run test · Test Ext." links right (r13 net-a)
+        // header row (r45 net-a): "Speed test" (left) is ITSELF the link that runs the
+        // internal test (no separate "Run test" + "·"); "Web test" (right) opens the browser.
         var spHdrRow = new Grid();
         spHdrRow.ColumnDefinitions.Add(new ColumnDefinition());
         spHdrRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var spHdr = new TextBlock { Text = "Speed test", Foreground = Theme.White, FontSize = Theme.Body, FontWeight = FontWeights.Normal };
-        Grid.SetColumn(spHdr, 0); spHdrRow.Children.Add(spHdr);
-
-        // links: open speedtest.net in the browser, or run the local CLI. Plain TextBlocks
-        // (a Hyperlink without NavigateUri renders disabled — r6g).
-        var spLinks = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var runLink = new TextBlock
+        var spHdr = new TextBlock
         {
-            Text = "Run test",
-            Foreground = SpeedTest.IsAvailable ? Theme.Orange : Theme.Muted,   // greyed when the CLI is absent (r16 global-c)
+            Text = "Speed test",
+            Foreground = SpeedTest.IsAvailable ? Theme.Orange : Theme.Muted,   // orange link (greyed when CLI absent)
             FontSize = Theme.Body,
+            FontWeight = FontWeights.Normal,
             Cursor = Cursors.Hand,
-            ToolTip = SpeedTest.IsAvailable ? "Run speedtest.exe and show the results here" : "speedtest.exe not found (PATH or gadget folder)",
             Tag = "clickable",
+            ToolTip = SpeedTest.IsAvailable ? "Run speedtest.exe and show the results here" : "speedtest.exe not found (PATH or gadget folder)",
         };
-        runLink.MouseLeftButtonUp += (_, ev) =>
+        spHdr.MouseLeftButtonUp += (_, ev) =>
         {
             if (!SpeedTest.IsAvailable) { _spStatus.Text = "speedtest.exe not found"; _spStatus.Visibility = Visibility.Visible; }
             else if (!_speed.Start()) _spStatus.Text = "Already running…";
@@ -224,11 +220,14 @@ public class MainWindow : GadgetWindow<NetSettings>
             _spStatus.Visibility = Visibility.Visible;
             ev.Handled = true;
         };
-        spLinks.Children.Add(runLink);
-        spLinks.Children.Add(new TextBlock { Text = " · ", Foreground = Theme.Muted, FontSize = Theme.Body });
+        Grid.SetColumn(spHdr, 0); spHdrRow.Children.Add(spHdr);
+
+        // right-aligned link: open speedtest.net in the browser. Plain TextBlocks
+        // (a Hyperlink without NavigateUri renders disabled — r6g).
+        var spLinks = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         var webLink = new TextBlock
         {
-            Text = "Web test",                       // renamed from "Test Externally" (r14 net-c) — fits one line
+            Text = "Web test",
             Foreground = Theme.Orange,               // clickable affordance (r16 global-c)
             FontSize = Theme.Body,
             Cursor = Cursors.Hand,
