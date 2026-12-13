@@ -95,15 +95,9 @@ public class MainWindow : GadgetWindow<CpuSettings>
         _cpuName.Foreground = Theme.White;
         _cpuName.FontSize = FsBody;
         _cpuName.FontWeight = FontWeights.Bold;
-        _cpuName.TextWrapping = TextWrapping.NoWrap;
-        var nameBox = new Viewbox
-        {
-            Child = _cpuName,
-            Stretch = Stretch.Uniform,
-            StretchDirection = StretchDirection.DownOnly,
-            Margin = new Thickness(0, 1, 0, 0),
-        };
-        root.Children.Add(nameBox);
+        _cpuName.TextWrapping = TextWrapping.Wrap;
+        _cpuName.Margin = new Thickness(0, 1, 0, 0);
+        root.Children.Add(_cpuName);
 
         // â”€â”€ per-processor info blocks (r13): name+counts, base/turbo, clock highest/avg, caches â”€â”€
         _procHost.Margin = new Thickness(0, 2, 0, 2);
@@ -351,7 +345,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
             if (p.Threads > 0)
             {
                 sec.Header.Inlines.Add(new Run(" ") { Foreground = Theme.White });
-                sec.Header.Inlines.Add(new Run($"{p.Threads} threads") { Foreground = Theme.White });
+                sec.Header.Inlines.Add(new Run($"{p.Threads} thr") { Foreground = Theme.White });
             }
             if (p.ECores > 0)
             {
