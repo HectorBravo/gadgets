@@ -355,7 +355,10 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             _spVal.Text = "";
             Grid.SetColumn(_spVal, 1); spRow.Children.Add(_spVal);
 
-            _spClose.Text = "\u2715";                     // ✕
+            // r44: the close affordance is the text "Close graph" (not a ✕); clicking it
+            // returns the whole benchmark sub-view to idle (graph + button hidden, status
+            // word and read/write cells cleared) so nothing lingers (r44 drives-b/bugs).
+            _spClose.Text = "Close graph";
             _spClose.FontSize = Theme.Body;
             _spClose.Foreground = Theme.Orange;           // clickable affordance
             _spClose.Cursor = System.Windows.Input.Cursors.Hand;
@@ -364,12 +367,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             _spClose.HorizontalAlignment = HorizontalAlignment.Right;
             _spClose.Margin = new Thickness(6, 0, 0, 0);
             _spClose.Visibility = Visibility.Collapsed;
-            _spClose.MouseLeftButtonUp += (_, ev) =>
-            {
-                _benchGraph.Visibility = Visibility.Collapsed;
-                _spClose.Visibility = Visibility.Collapsed;
-                ev.Handled = true;
-            };
+            _spClose.MouseLeftButtonUp += (_, ev) => { ResetBenchView(); ev.Handled = true; };
             Grid.SetColumn(_spClose, 2); spRow.Children.Add(_spClose);
 
             Root.Children.Add(spRow);
@@ -445,6 +443,18 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             });
         }
 
+        /// <summary>Return the benchmark sub-view to its idle state: the graph and the
+        /// "Close graph" button are hidden and the progress/result word + read/write cells
+        /// are cleared. Called when a test is stopped, fails, or its finished graph is
+        /// closed, so nothing stale lingers (r44 drives).</summary>
+        private void ResetBenchView()
+        {
+            _benchGraph.Visibility = Visibility.Collapsed;
+            _spClose.Visibility = Visibility.Collapsed;
+            _spVal.Text = "";
+            _spRead.Text = _spWrite.Text = "---";
+        }
+
         /// <summary>Start the benchmark — or cancel it: while it runs the same link reads
         /// "Stop test", because 60 s is too long to be a hostage.</summary>
         private async void OnSpeedTest()
@@ -495,24 +505,36 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             try
             {
                 var r = await DriveSpeedTest.RunAsync(_letter, _sizeMb, onSample, cts.Token);
-                if (r.Ok)
+                if (r.Cancelled)
+                {
+                    // user pressed Stop before it finished → discard the partial run entirely:
+                    // no stale graph and no misleading result (r44 drives-a).
+                    ResetBenchView();
+                }
+                else if (r.Ok)
                 {
                     _spRead.Text = Fmt.RateU(r.ReadAvg, RateUnit.Auto);
                     _spWrite.Text = Fmt.RateU(r.WriteAvg, RateUnit.Auto);
                     _spRead.Foreground = Theme.Green;
                     _spWrite.Foreground = Theme.Yellow;
                     _spVal.Foreground = Theme.Muted;
-                    _spVal.Text = r.Cancelled ? "stopped" : "done";
+                    _spVal.Text = "done";
+                    PushBench();
+                    _spClose.Visibility = Visibility.Visible;   // finished graph → "Close graph"
                 }
                 else
                 {
-                    _spVal.Foreground = Theme.Orange;
+                    // genuine failure (not a user stop): nothing to keep, and the message is
+                    // RED — never the orange link colour (r44 drives-b).
+                    ResetBenchView();
+                    _spVal.Foreground = Theme.Red;
                     _spVal.Text = r.Error ?? "failed";
                 }
             }
             catch (Exception ex)
             {
-                _spVal.Foreground = Theme.Orange;
+                ResetBenchView();
+                _spVal.Foreground = Theme.Red;
                 _spVal.Text = ex.Message;
             }
             finally
@@ -521,8 +543,6 @@ public class MainWindow : GadgetWindow<DrivesSettings>
                 _spLink.ToolTip = "Perform a speed test";
                 cts.Dispose();
                 _benchCts = null;
-                PushBench();
-                _spClose.Visibility = Visibility.Visible;   // ✕ now closes the finished graph
             }
         }
 

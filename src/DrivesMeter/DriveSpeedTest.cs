@@ -115,13 +115,19 @@ internal static class DriveSpeedTest
                 Path.Combine(letter + "\\", "Users", "Public"),
                 letter + "\\",
             };
+            // Unique per run: a NO_BUFFERING handle still being released by a just-cancelled
+            // run could otherwise collide (sharing violation → zero samples → blank graph).
+            // Any leftover files from a previously killed run are swept first so they never
+            // accumulate on the volume.
+            string fname = "__gadgets_speedtest_" + Guid.NewGuid().ToString("N") + ".tmp";
             foreach (var dir in cands)
             {
                 try
                 {
                     // deliberately NOT Directory.CreateDirectory — the gadget must not
                     // litter a user's volume with folders it invented
-                    string p = Path.Combine(dir, "__gadgets_speedtest__.tmp");
+                    SweepOrphans(dir);
+                    string p = Path.Combine(dir, fname);
                     IntPtr h = CreateFileW(p, GENERIC_WRITE, FILE_SHARE_READ, IntPtr.Zero,
                                            CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, IntPtr.Zero);
                     if (h != IntPtr.Zero && h != new IntPtr(-1)) { CloseHandle(h); path = p; break; }
@@ -171,6 +177,13 @@ internal static class DriveSpeedTest
         }
     }, token);
 
+    /// <summary>Best-effort delete of any leftover benchmark temp files in a directory
+    /// (a previous run killed by the OS could leave one behind). Never throws.</summary>
+    private static void SweepOrphans(string dir)
+    {
+        try { foreach (var f in Directory.GetFiles(dir, "__gadgets_speedtest*.tmp")) { try { File.Delete(f); } catch { } } }
+        catch { /* dir missing / not readable — nothing to sweep */ }
+    }
 
     /// <summary>Shared mutable state for one phase (avoids ref/out inside the workers).</summary>
     private sealed class PhaseState
