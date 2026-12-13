@@ -886,7 +886,23 @@ public sealed class Sampler
     /// <summary>e.g. "Intel(R) Core(TM) i7-12700K" or "Intel(R) Xeon(R) Gold … ×2".
     /// Falls back to the registry name so the model line shows IMMEDIATELY at startup
     /// instead of waiting for the (slow) WMI query (r16 cpu-e).</summary>
-    public string ProcessorNames => _procNames.Length > 0 ? _procNames : _regName;
+    public string ProcessorNames => CleanName(_procNames.Length > 0 ? _procNames : _regName);
+
+    /// <summary>Strip the "(R)"/"(TM)" trademark tokens (and the ®/™ symbols) that Windows
+    /// embeds in processor names, so the model line reads e.g. "12th Gen Intel Core i7-12700K"
+    /// instead of "12th Gen Intel(R) Core(TM) i7-12700K" (r48 cpu). Collapses the double space
+    /// the removal leaves behind. Applied in the getter so both the WMI and registry sources are
+    /// cleaned, and the Ark frequency match still works (its keys are model substrings).</summary>
+    private static string CleanName(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return s;
+        s = s.Replace("(R)", " ", StringComparison.OrdinalIgnoreCase)
+             .Replace("(TM)", " ", StringComparison.OrdinalIgnoreCase)
+             .Replace("\u00AE", " ")
+             .Replace("\u2122", " ");
+        while (s.Contains("  ")) s = s.Replace("  ", " ");
+        return s.Trim();
+    }
 
     private string _regName = "";
 
