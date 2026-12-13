@@ -33,7 +33,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
     {
         Title = "Drives";
 
-        var root = new StackPanel { Margin = new Thickness(8, 6, 8, 4) };
+        var root = new StackPanel { Margin = new Thickness(4, 6, 4, 4) };
         ContentHost.Children.Add(root);
 
         // ── header: [icon] Drives Meter ──

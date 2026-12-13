@@ -33,7 +33,7 @@ public class MainWindow : GadgetWindow<NetSettings>
     {
         Width = 10, Height = 6.5,                         // r37 net: half of the old 20×13
         VerticalAlignment = VerticalAlignment.Bottom,     // r37: sit on the line's bottom (was Center — floated high)
-        Margin = new Thickness(1, 0, 0, 0),               // r37: removed the old 5/4 gap — snug to label+value
+        Margin = new Thickness(1, 0, 3, 0),               // r38: one space between flag and value
         Visibility = Visibility.Collapsed,
     };
     private string? _prevCountry;
@@ -100,7 +100,7 @@ public class MainWindow : GadgetWindow<NetSettings>
     {
         Title = "Network";
 
-        var root = new StackPanel { Margin = new Thickness(8, 6, 8, 4) };
+        var root = new StackPanel { Margin = new Thickness(4, 6, 4, 4) };
         ContentHost.Children.Add(root);
 
         // ── header: [icon] Network Meter ──
@@ -201,7 +201,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         var spHdrRow = new Grid();
         spHdrRow.ColumnDefinitions.Add(new ColumnDefinition());
         spHdrRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var spHdr = new TextBlock { Text = "Speed Test", Foreground = Theme.White, FontSize = Theme.Body, FontWeight = FontWeights.Bold };
+        var spHdr = new TextBlock { Text = "Speed test", Foreground = Theme.White, FontSize = Theme.Body, FontWeight = FontWeights.Normal };
         Grid.SetColumn(spHdr, 0); spHdrRow.Children.Add(spHdr);
 
         // links: open speedtest.net in the browser, or run the local CLI. Plain TextBlocks
@@ -275,7 +275,7 @@ public class MainWindow : GadgetWindow<NetSettings>
         spRatesLine.Inlines.Add(new Run("SPD ") { Foreground = Theme.White });
         spRatesLine.Inlines.Add(new Run("\u25BC ") { Foreground = Theme.Yellow });
         spRatesLine.Inlines.Add(_spDown);
-        spRatesLine.Inlines.Add(new Run("   \u25B2 ") { Foreground = Theme.Green });
+        spRatesLine.Inlines.Add(new Run(" \u25B2 ") { Foreground = Theme.Green });
         spRatesLine.Inlines.Add(_spUp);
         _spSection.Children.Add(spRatesLine);
 
@@ -288,9 +288,9 @@ public class MainWindow : GadgetWindow<NetSettings>
         spPingLine.Inlines.Add(new Run("Ping ") { Foreground = Theme.White });
         spPingLine.Inlines.Add(new Run("\u25CB ") { Foreground = Theme.Blue });        // idle
         spPingLine.Inlines.Add(_spIdle);
-        spPingLine.Inlines.Add(new Run("  \u25BC ") { Foreground = Theme.Yellow });    // latency during download
+        spPingLine.Inlines.Add(new Run(" \u25BC ") { Foreground = Theme.Yellow });    // latency during download
         spPingLine.Inlines.Add(_spDownLat);
-        spPingLine.Inlines.Add(new Run("  \u25B2 ") { Foreground = Theme.Green });     // latency during upload
+        spPingLine.Inlines.Add(new Run(" \u25B2 ") { Foreground = Theme.Green });     // latency during upload
         spPingLine.Inlines.Add(_spUpLat);
         _spSection.Children.Add(spPingLine);
 
@@ -567,6 +567,7 @@ public class MainWindow : GadgetWindow<NetSettings>
                 else _countryFlag.Visibility = Visibility.Collapsed;
                 _prevCountry = country;
                 _prevCountryCode = cc;
+                FitCountryValue();
             }
 
             // "Last Change" line (r19 net-a): blinks whenever the stamp updates — INCLUDING
@@ -702,14 +703,37 @@ public class MainWindow : GadgetWindow<NetSettings>
         catch { return ""; }
     }
 
-    /// <summary>"dd MMM yyyy HH:mm:ss" with the month title-cased (r19 net-a: the
-    /// "Last Change 06 Dic 2026 18:33:21" line under the external IP).</summary>
+    /// <summary>"dd/MMM/yyyy HH:mm" with the month title-cased (r38 net: the
+    /// "Last Change 13/Dic/2026 23:12" line under the external IP).</summary>
     private static string FmtLastChange(DateTime d)
     {
         string month = d.ToString("MMM");
         if (!string.IsNullOrEmpty(month))
             month = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(month);
-        return d.ToString("dd ") + month + d.ToString(" yyyy HH:mm:ss");
+        return d.ToString("dd/") + month + d.ToString("/yyyy HH:mm");
+    }
+
+    /// <summary>r38 net: shrink only the country VALUE so a long name fits the one line
+    /// (the "Country " label and the flag keep the fixed Body size).</summary>
+    private void FitCountryValue()
+    {
+        try
+        {
+            double lineW = _countryLine.ActualWidth;
+            if (lineW <= 0) lineW = GadgetWidth - 8;          // root horizontal margin 4 + 4
+            double ppd;
+            try { ppd = System.Windows.Media.VisualTreeHelper.GetDpi(_countryLine).PixelsPerDip; } catch { ppd = 1.0; }
+            var tf = new System.Windows.Media.Typeface(Theme.Ui, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+            double W(string s, double sz) => new System.Windows.Media.FormattedText(
+                s, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                tf, sz, System.Windows.Media.Brushes.Transparent, ppd).Width;
+            double fixedPart = W("Country ", Theme.Body) + 10 + 4;   // flag width + its margins
+            double avail = Math.Max(8, lineW - fixedPart);
+            double size = Theme.Body;
+            while (size > 5 && W(_countryVal.Text, size) > avail) size -= 0.5;
+            _countryVal.FontSize = size;
+        }
+        catch { /* leave the default size */ }
     }
 
     private static double[] Trim(double[] a, int cap)
@@ -729,9 +753,9 @@ public class MainWindow : GadgetWindow<NetSettings>
         _spServer.Text = s.Server ?? "---";
         _spIsp.Text = s.Isp ?? "---";
         _spIdle.Text = s.IdleMs is double idle ? idle.ToString("0.0") + " ms" : "---";
-        _spDown.Text = s.DownloadMbps is double dl ? dl.ToString("0.00") + " Mbps" : "---";
+        _spDown.Text = s.DownloadMbps is double dl ? dl.ToString("0.0") + " Mbps" : "---";
         _spDownLat.Text = s.DownloadLatMs is double dlat ? dlat.ToString("0.0") + " ms" : "---";
-        _spUp.Text = s.UploadMbps is double ul ? ul.ToString("0.00") + " Mbps" : "---";
+        _spUp.Text = s.UploadMbps is double ul ? ul.ToString("0.0") + " Mbps" : "---";
         _spUpLat.Text = s.UploadLatMs is double ulat ? ulat.ToString("0.0") + " ms" : "---";
         _spLoss.Text = s.LossPct is double loss ? loss.ToString("0.0") + "%" : "---";
         _spLast.Text = s.LastRunAt is DateTime when ? FmtLastRun(when) : "---";

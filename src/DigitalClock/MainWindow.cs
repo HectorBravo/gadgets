@@ -57,7 +57,7 @@ public class MainWindow : GadgetWindow<ClockSettings>
             Cfg.Save();
         }
 
-        var root = new StackPanel { Margin = new Thickness(6, 6, 6, 6) };
+        var root = new StackPanel { Margin = new Thickness(3, 6, 3, 6) };
         ContentHost.Children.Add(root);
 
         Icon = Icons.Raster(Icons.Clock);       // rasterized: the taskbar HICON conversion needs a BitmapSource
