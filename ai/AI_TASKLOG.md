@@ -5,7 +5,36 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 49 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 50 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T50: Round 51 — aggregate option placement: network on top, drives label reverted
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">chore</span>
+- **Created**: 13-12-2026 16:44:33
+- **Last Updated**: 13-12-2026 16:48:00
+- **Time Spent**: 4m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending (this commit)
+- **Blockers**: none
+- **Findings & Notes**:
+  - User follow-up on T49: (1) the drives label must NOT carry the qualifiers "all drives" nor "off by default" — it now reads simply "Show aggregate graph", and the option keeps its place (first control of the Graphs tab); (2) on the network meter the aggregate checkbox must sit at the TOP of the Graphs tab for consistency with the drives meter.
+  - `src\NetworkMeter\OptionsWindow.cs`: moved "Show aggregated traffic" to the first position of the Graphs StackPanel (line 129, before the Graph-height and History sliders); the old bottom copy removed (verified exactly 1 occurrence remains).
+  - `src\DrivesMeter\OptionsWindow.cs:54`: label is now simply "Show aggregate graph" (both qualifiers removed per the user).
+  - **Verified**: both projects 0 errors; off-screen render of the real network options window (temp config store) shows the checkbox FIRST on the Graphs tab, `checked=False`; screenshot inspected.
+  - Published + swapped into `bin\` (SHA-matched): NetworkMeter 753,129 B `0C6FB8F7`, DrivesMeter 350,661 B `B4BA679E`. Neither gadget was running — no process killed.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 16:44:33) drives label as it was; network aggregate option on top → done.
 
 ---
 
@@ -1965,6 +1994,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 16:44:33 | [T50: Round 51 — aggregate option placement: network on top, drives label reverted](#task-t50-round-51--aggregate-option-placement-network-on-top-drives-label-reverted) | <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">chore</span> | 1/1 | 4m |
 | 13-12-2026 16:33:18 | [T49: Round 50 — aggregated traffic becomes opt-in (network + drives)](#task-t49-round-50--aggregated-traffic-becomes-opt-in-network--drives) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 8m |
 | 13-12-2026 16:33:11 | [T48: Round 49 — Digital Clock: week-number start day (Monday default)](#task-t48-round-49--digital-clock-week-number-start-day-monday-default) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 22m |
 | 13-12-2026 16:11:38 | [T47: Round 48 — CPU: strip "(R)"/"(TM)" from the processor name](#task-t47-round-48--cpu-strip-rtm-from-the-processor-name) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 1/1 | 6m |
