@@ -5,7 +5,40 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 50 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 51 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T51: Round 52 — releases */20261213_1648 + merge rounds 33–51 to main
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span>
+- **Created**: 13-12-2026 16:47:43
+- **Last Updated**: 13-12-2026 16:52:00
+- **Time Spent**: 12m
+- **Branch**: `main` (merge commit d97e371)
+- **Commit(s)**: [d97e371](https://github.com/HectorBravo/gadgets/commit/d97e371) (merge), [6883d75](https://github.com/HectorBravo/gadgets/commit/6883d75) (release script)
+- **Blockers**: none
+- **Findings & Notes**:
+  - Merged `chore/ai-narrow-gadgets-135` into `main` (`--no-ff`, d97e371): rounds 33–51 (narrow-to-135, drives speed test, drift monitor, week-start option, aggregate opt-in, UI compaction). Branch deleted local + remote afterwards.
+  - **Release packaging changed**: `release-csharp.ps1` default mode now publishes **framework-dependent SINGLE-FILE** (`-r win-x64 --self-contained false -p:PublishSingleFile=true`) → each zip contains ONLY the one exe (was exe + GadgetCore.dll + System.Management.dll + json). Verified server-side: every asset has a single binary. .NET 8 Desktop Runtime still required on the target machine.
+  - Releases published (notes file split per Rule 6 — verified every body has exactly Common + own section, 0 mojibake):
+    - `cpu-meter/20261213_1648` — CpuMeter.exe (667,089 B, SHA `FB006972`)
+    - `drives-meter/20261213_1648` — DrivesMeter.exe (350,661 B, SHA `C79D7127`)
+    - `network-meter/20261213_1648` — NetworkMeter.exe (753,129 B, SHA `E65B327E`)
+    - `digital-clock/20261213_1648` — DigitalClock.exe (334,283 B, SHA `4BA9C7C6`)
+  - `bin\` updated from the release publish outputs (SHA-matched) and launch-smoked 4/4 (own PIDs only).
+  - Notes written to `release-notes.md` (session scratch) covering everything since `*/20261210_0510`; the zip of the PREVIOUS release was inspected first to document the packaging change accurately.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 16:47:43) "finally like these versions" → compile + new GitHub release; single-binary zips → done.
 
 ---
 
@@ -1994,6 +2027,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 16:47:43 | [T51: Round 52 — releases \*/20261213_1648 + merge rounds 33–51 to main](#task-t51-round-52--releases-20261213_1648--merge-rounds-3351-to-main) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 1/1 | 12m |
 | 13-12-2026 16:44:33 | [T50: Round 51 — aggregate option placement: network on top, drives label reverted](#task-t50-round-51--aggregate-option-placement-network-on-top-drives-label-reverted) | <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">chore</span> | 1/1 | 4m |
 | 13-12-2026 16:33:18 | [T49: Round 50 — aggregated traffic becomes opt-in (network + drives)](#task-t49-round-50--aggregated-traffic-becomes-opt-in-network--drives) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 8m |
 | 13-12-2026 16:33:11 | [T48: Round 49 — Digital Clock: week-number start day (Monday default)](#task-t48-round-49--digital-clock-week-number-start-day-monday-default) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 22m |
