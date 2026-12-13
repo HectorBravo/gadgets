@@ -351,12 +351,12 @@ public class MainWindow : GadgetWindow<NetSettings>
         _aggSection.Children.Add(totalsRow);
 
         // ── traffic graph (upload green / download yellow — #N3) ──
-        _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
+        _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 20, 80);
         _graph.LegendFormat = v => Fmt.Rate(v);
         _aggSection.Children.Add(_graph);
         root.Children.Add(_aggSection);
 
-        OpenOptions = () => { var w = new OptionsWindow(Cfg) { Owner = this }; w.Show(); };
+        OpenOptions = () => ShowOptionsOnce(() => new OptionsWindow(Cfg) { Owner = this });
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += (_, _) => Refresh();
@@ -618,7 +618,7 @@ public class MainWindow : GadgetWindow<NetSettings>
             perIf[s.Id] = (tx, rx);
         }
 
-        double graphHeight = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
+        double graphHeight = Math.Clamp(Cfg.Data.GraphHeight, 20, 80);
         foreach (var s in samples)
             if (_blocks.TryGetValue(s.Id, out var b) && perIf.TryGetValue(s.Id, out var h))
                 b.Update(s, Cfg.Data.SpeedUnit, h.tx, h.rx, cap, graphHeight, showGraphs);

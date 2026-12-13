@@ -56,7 +56,7 @@ public static class Theme
     /// <summary>Standard size for gadget body labels and values (#f round 4 — bigger, closer to the originals).</summary>
     public const double Body = 9;      // r31: homogeneous gadget body size for ALL gadgets (was 13)
     public const double Title = 12;    // r31: gadget header title + prominent right value (was 15 inline)
-    public const double Time = 30;     // r31: clock HH:MM[:SS] digits (was 40) - sized to fit the 128 panel
+    public const double Time = 22.5;   // r41: clock digits reduced to 3/4 of the r31 size (was 30)
 
     private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
     private static Pen FrozenPen(Color c) { var p = new Pen(new SolidColorBrush(c), 1); p.Freeze(); return p; }

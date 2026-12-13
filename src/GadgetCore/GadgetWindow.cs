@@ -65,6 +65,26 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
     /// <summary>Set by the gadget to open its Options window from the menu.</summary>
     public Action? OpenOptions { get; set; }
 
+    private Window? _optionsWin;
+
+    /// <summary>
+    /// Single-instance helper for a gadget's Options window (r41 global): while one is open,
+    /// further clicks on the menu/right-click entry simply raise it instead of stacking a
+    /// new window on top.
+    /// </summary>
+    protected void ShowOptionsOnce(Func<Window> factory)
+    {
+        if (_optionsWin != null)
+        {
+            try { _optionsWin.Activate(); } catch { /* window vanished mid-click */ }
+            return;
+        }
+        var w = factory();
+        _optionsWin = w;
+        w.Closed += (_, _) => _optionsWin = null;
+        w.Show();
+    }
+
     /// <summary>Optional update-line text (null/empty hides the bottom line).</summary>
     public Func<string?> UpdateLineProvider { get; set; } = () => null;
 
@@ -103,15 +123,16 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         Content = _panel;
 
         // ── footer line (r6d): ALWAYS visible. Normally shows the build stamp; hosts the
-        //    flashing update notice when one exists; ⟳ re-checks manually on demand ──
-        var footer = new Grid { Margin = new Thickness(3, 2, 3, 3) };
+        //    flashing update notice when one exists; ⟳ re-checks manually on demand.
+        //    r41: the space it occupies is deliberately minimal (tight margins + 9px text). ──
+        var footer = new Grid { Margin = new Thickness(3, 0, 3, 1) };
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });   // ⟳ on the LEFT (r7d)
         footer.ColumnDefinitions.Add(new ColumnDefinition());                              // build/update text
 
         _updateLine = new TextBlock
         {
             Foreground = Theme.Muted,
-            FontSize = 10,
+            FontSize = 9,
             VerticalAlignment = VerticalAlignment.Center,
             TextWrapping = TextWrapping.Wrap,        // r31: long "New version available…" must never
                                                        // force the SizeToContent panel wider than GadgetWidth

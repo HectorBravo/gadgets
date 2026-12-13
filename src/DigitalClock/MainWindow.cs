@@ -1,4 +1,4 @@
-﻿using System.Windows;
+﻿﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -138,7 +138,7 @@ public class MainWindow : GadgetWindow<ClockSettings>
         syncRow.MouseLeftButtonUp += (_, e) => { e.Handled = true; _ = SyncTimeAsync(); };
         root.Children.Add(syncRow);
 
-        OpenOptions = () => { var w = new OptionsWindow(Cfg) { Owner = this }; w.Show(); };
+        OpenOptions = () => ShowOptionsOnce(() => new OptionsWindow(Cfg) { Owner = this });
 
         // r29 CPU: refresh just after each wall-clock second boundary — 1 wake-up per second
         // instead of 4 (the old 250 ms poll). The interval re-arms to the next boundary on

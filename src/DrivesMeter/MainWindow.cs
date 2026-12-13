@@ -121,12 +121,12 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         root.Children.Add(_aggrRow);
 
         // ── aggregated activity graph (reads + writes) ──
-        _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
+        _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 20, 80);
         _graph.Capacity = HistCap();
         _graph.LegendFormat = v => Fmt.Rate(v);
         root.Children.Add(_graph);
 
-        OpenOptions = () => { var w = new OptionsWindow(Cfg) { Owner = this }; w.Show(); };
+        OpenOptions = () => ShowOptionsOnce(() => new OptionsWindow(Cfg) { Owner = this });
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += (_, _) => Refresh();
@@ -214,7 +214,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         {
             _graph.Visibility = Visibility.Visible;
             _graph.Capacity = cap;
-            _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
+            _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 20, 80);
             _graph.SetSeries(new List<Series>
             {
                 new("reads", Trim(_sampler.AggrReadHist.Snapshot(), cap), Theme.Hex("#bfffb2")),
@@ -230,7 +230,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
     /// <summary>One rate cell: ▲/▼ icon immediately to the LEFT of its value, both pushed to
     /// the right edge of the cell so rates line up across rows (r6c) and the icon hugs the
     /// number as it did before (drives-a, r8). The icon takes the value's brush.</summary>
-    internal static FrameworkElement MakeRateCell(string icon, TextBlock value)
+    internal static FrameworkElement MakeRateCell(string icon, TextBlock value, double leftGap = 8)
     {
         var dp = new DockPanel { LastChildFill = false, HorizontalAlignment = HorizontalAlignment.Right };
         value.FontSize = Theme.Body;
@@ -243,7 +243,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             Foreground = value.Foreground,
             // left margin = the visible gap between the PREVIOUS cell's "KB/s" and this
             // icon — matches the network meter's two-space separation (r18 drives-a)
-            Margin = new Thickness(8, 0, 3, 0),
+            Margin = new Thickness(leftGap, 0, 3, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
         // MUST dock the icon right too — with the default (Left) it floated to the far edge,
@@ -275,8 +275,8 @@ public class MainWindow : GadgetWindow<DrivesSettings>
 
         // per-drive sequential read/write benchmark (T40) — link line + result cells
         private readonly TextBlock _spLink = new();
-        private readonly TextBlock _spRead = new();
-        private readonly TextBlock _spWrite = new();
+        private readonly TextBlock _spRead = new() { Text = "---" };
+        private readonly TextBlock _spWrite = new() { Text = "---" };
         private readonly TextBlock _spVal = new();
 
 
@@ -355,8 +355,8 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             _spRead.Foreground = Theme.Green;             // read → green (#D7)
             _spWrite.Foreground = Theme.Yellow;           // write → yellow (#D7)
             var spVals = new StackPanel { Orientation = Orientation.Horizontal };
-            spVals.Children.Add(MakeRateCell("\u25B2", _spRead));
-            spVals.Children.Add(MakeRateCell("\u25BC", _spWrite));
+            spVals.Children.Add(MakeRateCell("\u25B2", _spRead, 4));
+            spVals.Children.Add(MakeRateCell("\u25BC", _spWrite, 4));
             Grid.SetColumn(spVals, 2); spRow.Children.Add(spVals);
 
             Root.Children.Add(spRow);
@@ -421,7 +421,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             _benchRead = Gaps(BenchSlots);
             _benchWrite = Gaps(BenchSlots);
             _benchReadN = _benchWriteN = _benchWriteOff = 0;
-            _spRead.Text = _spWrite.Text = "";
+            _spRead.Text = _spWrite.Text = "---";
             _spLink.Text = "Stop test";
             _spLink.ToolTip = "Stop the speed test";
             _spVal.Foreground = Theme.Muted;
@@ -528,7 +528,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             // per-drive graph (reads green / writes yellow — same colors as the text) (#D7),
             // trimmed to the configured history (#g r4/#18) and sized by the height option (#a r5)
             _graph.Visibility = cfg.ShowPerDriveGraph ? Visibility.Visible : Visibility.Collapsed;
-            _graph.Height = Math.Clamp(cfg.GraphHeight, 30, 240);
+            _graph.Height = Math.Clamp(cfg.GraphHeight, 20, 80);
             if (cfg.ShowPerDriveGraph)
             {
                 int cap = Math.Clamp((int)cfg.HistorySeconds, 30, Sampler.GraphLen);

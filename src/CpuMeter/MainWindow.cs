@@ -118,7 +118,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
         root.Children.Add(_barsHost);
 
         // â”€â”€ total history graph â”€â”€
-        _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
+        _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 20, 80);
         _graph.Capacity = _histCap;
         // Fixed 0-100% axis (r29): CPU usage is a percentage, so the graph must not auto-zoom
         // to the plotted peak - a 20% load should read as low, not fill the height. FixedMax
@@ -129,7 +129,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
 
         // keep a handle so options can toggle the graph live
 
-        OpenOptions = () => { var w = new OptionsWindow(Cfg) { Owner = this }; w.Show(); };
+        OpenOptions = () => ShowOptionsOnce(() => new OptionsWindow(Cfg) { Owner = this });
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += (_, _) => Refresh();
@@ -144,7 +144,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
     /// <summary>Options hooks: live graph visibility / height and RAM-Swap rebuild.</summary>
     public void ApplyGraphVisibility() => _graph.Visibility = Cfg.Data.ShowGraph ? Visibility.Visible : Visibility.Collapsed;
 
-    public void ApplyGraphHeight(double h) => _graph.Height = Math.Clamp(h, 30, 240);
+    public void ApplyGraphHeight(double h) => _graph.Height = Math.Clamp(h, 20, 80);
 
     public void InvalidateMemRows() => _memBuilt = false;
 
