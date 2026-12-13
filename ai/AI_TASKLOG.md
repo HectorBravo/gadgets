@@ -17,7 +17,7 @@
 - **Last Updated**: 13-12-2026 05:05:00
 - **Time Spent**: 30m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: [631047e](https://github.com/HectorBravo/gadgets/commit/631047e) (log), [04f18a6](https://github.com/HectorBravo/gadgets/commit/04f18a6) (code)
+- **Commit(s)**: [631047e](https://github.com/HectorBravo/gadgets/commit/631047e) (log), [04f18a6](https://github.com/HectorBravo/gadgets/commit/04f18a6) (code), [3a5e033](https://github.com/HectorBravo/gadgets/commit/3a5e033) (fix: write-phase slot offset)
 - **Blockers**: none
 - **Findings & Notes**:
   - Delivered: orange **Speed test** link under each drive's ▲/▼ row (hover "Perform a speed test"), a **live 60-slot graph** (30 s read + 30 s write, one point per second), and inline `▲ read  ▼ write` results using the same `MakeRateCell` layout as the live rates.
@@ -27,6 +27,7 @@
   - **Measured here** (engine compiled into a throwaway harness): CUSU CV7000-P 2 TB NVMe (`C:`) read **avg 6718 MB/s**, steady 6680–6797 across all 30 s (spec 7000); write **burst 5180 → collapse 607 MB/s** as the SLC cache exhausted, recovering to ~1950 MB/s TLC, **honest avg 3249**. HDD (`D:`, ST10000VN0004) read 115 / write 121 MB/s with genuine stall/burst variance. 30+30 samples every run.
   - That NVMe write curve is the exact justification for the graph: the headline number alone would have claimed 5180.
   - `LineGraph` gained **NaN-gap awareness** (scale ignores non-finite values; polyline breaks and restarts) so the write series does not draw during the read phase of the shared axis.
+  - **Bug caught by self-review after the first push** (`3a5e033`): `_benchWriteOff` was only assigned *after* the `await`, so during the very first run the write phase wrote into slots 0-29 — **on top of the read series**, leaving the right half blank. Now latched on the first write sample (`if (_benchWriteN == 0) _benchWriteOff = _benchReadN;`), which also handles a read phase cut short by Stop. Verified with an 8-case slot-arithmetic harness (full / stopped mid-read / short read + write / second run — all PASS). Lesson: an off-screen render of the shared control does **not** validate the caller's index arithmetic.
   - The link doubles as **Stop test** while running (60 s must not be a hostage); cancellation stops the streams and the temp file is deleted in `finally` on every path (verified — no leftovers on any probed folder).
   - Dropped a `Directory.CreateDirectory` from the probe: the gadget must not invent folders on a user's volume.
   - **`bin\` latent trap found & fixed**: stale loose `DrivesMeter.dll`/`System.Management.dll` + `*.deps.json` from an older non-single-file publish sat beside the exes (the 54 KB stale DLL had **none** of the new code). Proved all four exes run 4/4 with every loose file renamed away, then deleted them — `bin\` is now only the 4 exes + `speedtest.*`.
