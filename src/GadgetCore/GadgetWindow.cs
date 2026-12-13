@@ -255,6 +255,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
             _updateLine.Foreground = _flasher.Brush;
             _updateLine.FontWeight = FontWeights.Bold;
             _updateLine.Cursor = Cursors.Hand;
+            _updateLine.ToolTip = "Click to update";   // r37: hint moved from the banner text to a hover
             _flasher.Start();
         }
         else if (_statusMsg != null && DateTime.Now < _statusUntil)
@@ -265,6 +266,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
             _updateLine.Foreground = Theme.Muted;
             _updateLine.FontWeight = FontWeights.Normal;
             _updateLine.Cursor = Cursors.Arrow;
+            _updateLine.ToolTip = null;
             _flasher.Stop();
         }
         else
@@ -277,6 +279,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
             _updateLine.Foreground = Theme.Muted;
             _updateLine.FontWeight = FontWeights.Normal;
             _updateLine.Cursor = Cursors.Arrow;
+            _updateLine.ToolTip = null;
             _flasher.Stop();
         }
     }

@@ -4,9 +4,9 @@ namespace HectorBravo.Gadgets.Core;
 
 /// <summary>
 /// Wires an UpdateService to a GadgetWindow&lt;T&gt;: periodic GitHub checks + the
-/// flashing light-blue "New version available — click to update" line at the
-/// BOTTOM of the gadget body (the window grows by that line's height only while it is
-/// visible). Clicking applies the update: download → swap helper → relaunch.
+/// flashing light-blue "New version available" line at the BOTTOM of the gadget body
+/// (the window grows by that line's height only while it is visible). The full hint
+/// ("Click to update") is a hover tooltip on that line; clicking applies the update.
 /// </summary>
 public sealed class UpdateNotifier<T> where T : BaseSettings, new()
 {
@@ -22,7 +22,7 @@ public sealed class UpdateNotifier<T> where T : BaseSettings, new()
 
         host.UpdateLineProvider = () => _info == null
             ? null
-            : "New version available — click to update";   // r35: no build tag in the banner (user request)
+            : "New version available";   // r37: short notice only — "Click to update" is now a hover tooltip (GadgetWindow)
         host.OnUpdateClick = async () =>
         {
             // r35: always download the LATEST release available at click time. If a newer
