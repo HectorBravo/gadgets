@@ -99,17 +99,17 @@ public class MainWindow : GadgetWindow<ClockSettings>
 
         _date.Foreground = Theme.Yellow;
         _date.FontSize = Theme.Body;
-        _date.Margin = new Thickness(0, 2, 0, 0);
+        _date.Margin = new Thickness(0, 1, 0, 0);   // r42 clock: tighter interline (2→1)
         root.Children.Add(_date);
 
         _info.Foreground = Theme.Green;
         _info.FontSize = Theme.Body;
-        _info.Margin = new Thickness(0, 2, 0, 0);
+        _info.Margin = new Thickness(0, 1, 0, 0);   // r42 clock: tighter interline (2→1)
         root.Children.Add(_info);
 
         _uptime.Foreground = Theme.Fg;
         _uptime.FontSize = Theme.Body;
-        _uptime.Margin = new Thickness(0, 2, 0, 0);
+        _uptime.Margin = new Thickness(0, 1, 0, 0);   // r42 clock: tighter interline (2→1)
         root.Children.Add(_uptime);
 
         // "Sync time" row: icon + text (clickable) + result of the last sync (#C1)
@@ -117,7 +117,7 @@ public class MainWindow : GadgetWindow<ClockSettings>
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Left,   // r32: keep the Sync-time link flush left
-            Margin = new Thickness(0, 2, 0, 0),
+            Margin = new Thickness(0, 1, 0, 0),   // r42 clock: tighter interline (2→1)
             Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = "Synchronize the system clock with the NTP server (server set in options). Applying needs administrator rights.",
         };

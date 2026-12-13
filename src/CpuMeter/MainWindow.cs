@@ -299,12 +299,12 @@ public class MainWindow : GadgetWindow<CpuSettings>
                 Grid.SetColumn(idx, 0); rowGrid.Children.Add(idx);
 
                 // load bar â€” 2/3 of the bar space (r18 cpu-c), 3/4 of the r13 7px height
-                var load = new UsageBar { Height = 5, Margin = new Thickness(2, 1, 2, 1), Color = Theme.CoreColors[globalBar % Theme.CoreColors.Length] };
+                var load = new UsageBar { Height = 5, Margin = new Thickness(2, 0, 2, 0), Color = Theme.CoreColors[globalBar % Theme.CoreColors.Length] };   // r42 cpu: tighter interline (bar v-margin 1→0)
                 globalBar++;
                 Grid.SetColumn(load, 1); rowGrid.Children.Add(load);
 
                 // clock bar â€” 1/3 of the bar space (r18 cpu-c)
-                var clock = new UsageBar { Height = 5, Margin = new Thickness(0, 1, 1, 1), Color = Theme.Hex("#3a6ea5") };
+                var clock = new UsageBar { Height = 5, Margin = new Thickness(0, 0, 1, 0), Color = Theme.Hex("#3a6ea5") };   // r42 cpu: tighter interline (bar v-margin 1→0)
                 Grid.SetColumn(clock, 2); rowGrid.Children.Add(clock);
 
                 var mhz = new TextBlock { FontSize = FsRow, Foreground = Theme.White, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 1, 0), VerticalAlignment = VerticalAlignment.Center };
