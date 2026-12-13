@@ -54,6 +54,7 @@ None yet.
   - **Decisive test** (`harness` compiling the real `DriveSpeedTest.cs`): run 1 cancelled mid-READ at 3 s, then run 2 started immediately — `run1 cancelled=True`, `run2 read=5 samples, no error`, `no orphan temp files`. 4/4 PASS. Proves bug 5's sharing-violation root is gone.
   - Build **0 errors**; launched `bin\DrivesMeter.exe` (idle state captured — Speed test link present, graph hidden, no "Close graph"). Published + swapped into `bin\`, SHA256 match `CB87FD3E` (350,661 B).
   - **AVG line follow-up (r44b)**: the ▲read/▼write result line now has an **`AVG`** label on its left and is **hidden at idle** — the container `_spVals` starts `Collapsed`, is shown when a test starts (`OnSpeedTest`), and is re-hidden by `ResetBenchView()` (close/stop/fail). On a **finished** test it stays visible with the final values. Idle capture confirms the line is gone; the separate per-drive **live** rate line (▲/▼ KB/s) is unaffected. Build 0 errors; published + swapped into `bin\`, SHA256 match `5CC1D268`.
+  - **AVG alignment follow-up (r45b)**: `_spVals` converted from a right-aligned `StackPanel` to a **2-column `Grid`** — **`AVG` pinned LEFT** (col 0, Auto), the **▲read / ▼write cells RIGHT-aligned** (col 1 holds a right-aligned StackPanel). Off-screen render at 135 px confirms AVG-left / values-right. Build 0 errors; published + swapped into `bin\`, SHA256 match `F3F34965`.
 
 ### User Confirmations
 
