@@ -31,9 +31,9 @@ public class MainWindow : GadgetWindow<NetSettings>
     private readonly Run _countryVal = new("---");        // value part (blink flashes the line)
     private readonly System.Windows.Controls.Image _countryFlag = new()   // real flag image (r22)
     {
-        Width = 20, Height = 13,                          // flagcdn w40 aspect (2.5:2)
-        VerticalAlignment = VerticalAlignment.Center,
-        Margin = new Thickness(5, 0, 4, 0),
+        Width = 10, Height = 6.5,                         // r37 net: half of the old 20×13
+        VerticalAlignment = VerticalAlignment.Bottom,     // r37: sit on the line's bottom (was Center — floated high)
+        Margin = new Thickness(1, 0, 0, 0),               // r37: removed the old 5/4 gap — snug to label+value
         Visibility = Visibility.Collapsed,
     };
     private string? _prevCountry;
@@ -151,7 +151,7 @@ public class MainWindow : GadgetWindow<NetSettings>
             Foreground = Theme.Orange,             // clickable affordance (r16 global-c)
             FontSize = Theme.Body,
             Cursor = Cursors.Hand,
-            Margin = new Thickness(0, 2, 6, 0),
+            Margin = new Thickness(0, 2, 2, 0),
             VerticalAlignment = VerticalAlignment.Top,
             ToolTip = "Re-check the external IP",
         };
@@ -225,7 +225,7 @@ public class MainWindow : GadgetWindow<NetSettings>
             ev.Handled = true;
         };
         spLinks.Children.Add(runLink);
-        spLinks.Children.Add(new TextBlock { Text = "  ·  ", Foreground = Theme.Muted, FontSize = Theme.Body });
+        spLinks.Children.Add(new TextBlock { Text = " · ", Foreground = Theme.Muted, FontSize = Theme.Body });
         var webLink = new TextBlock
         {
             Text = "Web test",                       // renamed from "Test Externally" (r14 net-c) — fits one line
@@ -885,7 +885,7 @@ public class MainWindow : GadgetWindow<NetSettings>
             _nameBox.HorizontalAlignment = HorizontalAlignment.Left;
             Root.Children.Add(_nameBox);
 
-            _descLine.FontSize = 11;
+            _descLine.FontSize = Theme.Body;
             _descLine.Foreground = Theme.Muted;
             _descLine.TextTrimming = TextTrimming.CharacterEllipsis;
             Root.Children.Add(_descLine);
