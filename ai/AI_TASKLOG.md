@@ -27,6 +27,7 @@
   - Fix (`src/DrivesMeter/DriveSpeedTest.cs`): per-run **unique** temp name (`__gadgets_speedtest_<guid>.tmp`) + `SweepOrphans(dir)` best-effort delete of any `__gadgets_speedtest*.tmp` left by a previously killed run.
   - **Decisive test** (`harness` compiling the real `DriveSpeedTest.cs`): run 1 cancelled mid-READ at 3 s, then run 2 started immediately — `run1 cancelled=True`, `run2 read=5 samples, no error`, `no orphan temp files`. 4/4 PASS. Proves bug 5's sharing-violation root is gone.
   - Build **0 errors**; launched `bin\DrivesMeter.exe` (idle state captured — Speed test link present, graph hidden, no "Close graph"). Published + swapped into `bin\`, SHA256 match `CB87FD3E` (350,661 B).
+  - **AVG line follow-up (r44b)**: the ▲read/▼write result line now has an **`AVG`** label on its left and is **hidden at idle** — the container `_spVals` starts `Collapsed`, is shown when a test starts (`OnSpeedTest`), and is re-hidden by `ResetBenchView()` (close/stop/fail). On a **finished** test it stays visible with the final values. Idle capture confirms the line is gone; the separate per-drive **live** rate line (▲/▼ KB/s) is unaffected. Build 0 errors; published + swapped into `bin\`, SHA256 match `5CC1D268`.
 
 ### User Confirmations
 
@@ -37,6 +38,7 @@ None yet.
 **Confirmed (user provided):**
 
 - (13-12-2026 15:38:29) drives speed-test close/interrupt/fail bug list → all five fixed this round.
+- (13-12-2026 15:49:00) follow-up: `AVG` label on the left + show the line only during/after a test, hide it on close → done (idle-hidden confirmed).
 
 ---
 
