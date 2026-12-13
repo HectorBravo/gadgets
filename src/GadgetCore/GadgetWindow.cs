@@ -104,7 +104,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
 
         // ── footer line (r6d): ALWAYS visible. Normally shows the build stamp; hosts the
         //    flashing update notice when one exists; ⟳ re-checks manually on demand ──
-        var footer = new Grid { Margin = new Thickness(6, 2, 6, 3) };
+        var footer = new Grid { Margin = new Thickness(3, 2, 3, 3) };
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });   // ⟳ on the LEFT (r7d)
         footer.ColumnDefinitions.Add(new ColumnDefinition());                              // build/update text
 

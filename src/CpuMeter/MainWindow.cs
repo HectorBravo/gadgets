@@ -57,7 +57,7 @@ public class MainWindow : GadgetWindow<CpuSettings>
     {
         Title = "CPU Usage";
 
-        var root = new StackPanel { Margin = new Thickness(5, 4, 5, 3) };
+        var root = new StackPanel { Margin = new Thickness(2.5, 4, 2.5, 3) };
         ContentHost.Children.Add(root);
 
         // â”€â”€ header: [icon] CPU Usage   15% â”€â”€
