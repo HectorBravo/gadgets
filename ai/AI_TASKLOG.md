@@ -4,21 +4,20 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
-| 13-12-2026 05:10:00 | [T41: Round-41 UI polish batch](#task-t41-round-41-ui-polish-batch) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 5/9 | 35m | none |
 
-> ⚠️ **1 open task** — [T41](#task-t41-round-41-ui-polish-batch). 40 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 41 completed task(s) — [View completed tasks](#completed-tasks)
 
 ---
 
 ## Task T41: Round-41 UI polish batch
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
 - **Created**: 13-12-2026 05:10:00
-- **Last Updated**: 13-12-2026 05:45:00
-- **Time Spent**: 35m
+- **Last Updated**: 13-12-2026 06:05:00
+- **Time Spent**: 70m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending
+- **Commit(s)**: [a34f431](https://github.com/HectorBravo/gadgets/commit/a34f431) (log), [7f27aeb](https://github.com/HectorBravo/gadgets/commit/7f27aeb) (graph height / options / clock / speed-test format), [6bb82e5](https://github.com/HectorBravo/gadgets/commit/6bb82e5) (spacing)
 - **Blockers**: none
 - **Findings & Notes**:
   - Graph height default is now **40** (`GadgetCore\Config.cs` `BaseSettings.GraphHeight`); every slider + every runtime clamp is **20…80** (was 30…240) in Cpu/Network/Drives `OptionsWindow` + their `MainWindow` clamps.
@@ -26,6 +25,7 @@
   - Footer ("New version available…") space reduced: footer grid margin `3,2,3,3 → 3,0,3,1`, update-line `FontSize 10 → 9`.
   - Digital Clock main digits: `Theme.Time 30 → 22.5` (3/4).
   - **Drives speed test** (this round): result cells use `Fmt.RateU(x, RateUnit.Auto)` = always 4 significant digits distributed 1,3 / 2,2 / 3,1 (user confirmed this over the earlier compact 2-digit idea); `_spRead`/`_spWrite` initialise to `"---"` and reset to `"---"` at test start; the ▲/▼ icon left gap in the speed-test row tightened to **4** via a new optional `MakeRateCell(..., double leftGap = 8)` parameter (live-rate cells keep 8).
+  - **S6–S9 spacing** (screenshot-verified on each gadget): CPU core-row bar vertical margin 2→1 (tighter interline), MHz right margin 2→1 and clock-bar right margin→1 so bar→MHz→% hug; CPU memory row top margin 2→1; Network speed-test section + graphs-toggle top margin 3→1; Drives graphs-toggle 3→1 and drive-rows top 4→2; Digital Clock info/uptime top→2 and sync-row top 6→2 (homogeneous sub-line spacing).
 
 ### User Confirmations
 
@@ -44,10 +44,10 @@
 - [x] S3 — Reduce "New version available" footer space
 - [x] S4 — Digital Clock clock font to 3/4 size
 - [x] S5 — Drives speed test: 4-digit value format + "---" placeholders + tighter ▲/▼ gap
-- [ ] S6 — CPU core rows: reduce interline space; single space between clock value and % (accounting for "100%"); widen the bar area and push right leaving one-space margin before the clock value (2/3 load + 1/3 clock with a gap)
-- [ ] S7 — CPU memory section: reduce line spacing
-- [ ] S8 — Network meter: homogeneous interline spacing (notably last-change ↔ speed-test) and margins before/between/after the "Hide individual graphs" + "No low-traffic filter" lines
-- [ ] S9 — Drives meter: reduce extra spacing on the two toggle lines; Digital Clock: homogenise the interline spacing of the lines below the digits
+- [x] S6 — CPU core rows: reduce interline space; single space between clock value and % (accounting for "100%"); widen the bar area and push right leaving one-space margin before the clock value (2/3 load + 1/3 clock with a gap)
+- [x] S7 — CPU memory section: reduce line spacing
+- [x] S8 — Network meter: homogeneous interline spacing (notably last-change ↔ speed-test) and margins before/between/after the "Hide individual graphs" + "No low-traffic filter" lines
+- [x] S9 — Drives meter: reduce extra spacing on the two toggle lines; Digital Clock: homogenise the interline spacing of the lines below the digits
 
 ### Full Context Notes for AI Agents
 
@@ -63,7 +63,7 @@
   - DrivesMeter `MainWindow.cs`: the `_graphsToggle` + `_filterToggle` lines (~24-27, built near header) margins.
   - DigitalClock `MainWindow.cs`: lines below the HH:MM[:SS] (title/date/etc.) interline spacing.
 - Verification approach used so far: `dotnet build -c Release` (all 5 = 0 errors); numeric repro of formatter strings; window screenshot via `GetWindowRect`+`CopyFromScreen` on my own PID (start `-PassThru`, `Stop-Process -Id` only that PID). Note: at startup the Drives Meter hides idle drives (low-traffic filter, no history) so a drive's speed-test row is not on-screen until the drive clears >2 KB/s for ≥2 s — can't force cache-bypassing disk I/O from PowerShell, so live-value screenshots are not captured here (formatter verified numerically instead).
-- Next: implement S6–S9 (pixel-level spacing — verify each with a screenshot loop), then `dotnet publish` all 4 FD single-file exes into `bin\` (SHA-match), launch-survive smoke on own PIDs, final log update (T41 done + real commit hash), dedicated `docs(ai):` log commit then push.
+- DONE (this round): S6–S9 (pixel-level spacing — verify each with a screenshot loop), then `dotnet publish` all 4 FD single-file exes into `bin\` (SHA-match), launch-survive smoke on own PIDs, final log update (T41 done + real commit hash), dedicated `docs(ai):` log commit then push.
 
 ## Task T40: Add per-drive Speed test read write benchmark
 
@@ -1716,6 +1716,8 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 05:10:00 | [T41: Round-41 UI polish batch](#task-t41-round-41-ui-polish-batch) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 9/9 | 70m |
+
 | 13-12-2026 04:36:00 | [T40: Per-drive Speed test (30 s read + 30 s write) with live graph](#task-t40-add-per-drive-speed-test-read-write-benchmark) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 5/5 | 30m |
 | 13-12-2026 04:25:00 | [T39: Padding halved + network speed-test label/date/flag/SPD-Ping + dynamic country](#task-t39-padding-halved-plus-network-speed-test-label-date-flag-spd-ping-dynamic-country) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 11m |
 | 13-12-2026 04:10:00 | [T38: Update banner shorter text, click-to-update as hover](#task-t38-update-banner-shorter-text-with-click-to-update-as-hover-tooltip) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 2/2 | 5m |
