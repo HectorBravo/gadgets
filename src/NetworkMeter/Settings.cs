@@ -25,6 +25,11 @@ public class NetSettings : BaseSettings
     /// seconds inside the history window; with no history yet it stays hidden (default on).</summary>
     public bool FilterLowTraffic { get; set; } = true;
 
+    /// <summary>Show the aggregated traffic (header + totals + graph) — off by default (r50).
+    /// The r20 safety rule still applies: the group stays visible when individual graphs are
+    /// hidden, so the gadget always has at least one graph.</summary>
+    public bool ShowAggregate { get; set; } = false;
+
     /// <summary>Unit for both upload and download (#N2).</summary>
     public RateUnit SpeedUnit { get; set; } = RateUnit.Auto;
 

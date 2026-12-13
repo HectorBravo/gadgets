@@ -20,7 +20,7 @@ namespace HectorBravo.Gadgets.Core;
 public class GadgetWindow<T> : Window where T : BaseSettings, new()
 {
     /// <summary>Gadget width at 100% scale (DIP) — the Drives Meter reference width.</summary>
-    public const double GadgetWidth = 236;
+    public const double GadgetWidth = 135;   // r32: one desktop icon column (was 128 in r31, 236 before)
 
     protected readonly ConfigStore<T> Cfg;
     private readonly string _snapName;
@@ -65,6 +65,26 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
     /// <summary>Set by the gadget to open its Options window from the menu.</summary>
     public Action? OpenOptions { get; set; }
 
+    private Window? _optionsWin;
+
+    /// <summary>
+    /// Single-instance helper for a gadget's Options window (r41 global): while one is open,
+    /// further clicks on the menu/right-click entry simply raise it instead of stacking a
+    /// new window on top.
+    /// </summary>
+    protected void ShowOptionsOnce(Func<Window> factory)
+    {
+        if (_optionsWin != null)
+        {
+            try { _optionsWin.Activate(); } catch { /* window vanished mid-click */ }
+            return;
+        }
+        var w = factory();
+        _optionsWin = w;
+        w.Closed += (_, _) => _optionsWin = null;
+        w.Show();
+    }
+
     /// <summary>Optional update-line text (null/empty hides the bottom line).</summary>
     public Func<string?> UpdateLineProvider { get; set; } = () => null;
 
@@ -103,16 +123,19 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         Content = _panel;
 
         // ── footer line (r6d): ALWAYS visible. Normally shows the build stamp; hosts the
-        //    flashing update notice when one exists; ⟳ re-checks manually on demand ──
-        var footer = new Grid { Margin = new Thickness(6, 2, 6, 3) };
+        //    flashing update notice when one exists; ⟳ re-checks manually on demand.
+        //    r41: the space it occupies is deliberately minimal (tight margins + 9px text). ──
+        var footer = new Grid { Margin = new Thickness(3, 0, 3, 0) };   // r42: bottom margin 1→0 (shorter gadget)
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });   // ⟳ on the LEFT (r7d)
         footer.ColumnDefinitions.Add(new ColumnDefinition());                              // build/update text
 
         _updateLine = new TextBlock
         {
             Foreground = Theme.Muted,
-            FontSize = 10,
+            FontSize = 9,
             VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,        // r31: long "New version available…" must never
+                                                       // force the SizeToContent panel wider than GadgetWidth
             Tag = "clickable",                       // presses here never start a drag
         };
         _updateLine.MouseLeftButtonUp += (_, e) =>
@@ -126,7 +149,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         {
             Text = "\u27F3",
             Foreground = Theme.Orange,             // clickable affordances are orange (r16 global-c)
-            FontSize = 11,
+            FontSize = 10,                         // r42: 11→10 so the ⟳ no longer inflates the footer row height
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 6, 0),
             Cursor = Cursors.Hand,
@@ -217,6 +240,13 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
     /// <summary>Content host inside the scaled panel (gadgets add their root here).</summary>
     public Grid ContentHost => _layout;
 
+    /// <summary>
+    /// Override the shared <see cref="GadgetWidth"/> for ONE gadget (r31 — narrowing the
+    /// layouts to match the originals, starting with CPU Usage). The default stays 236, so
+    /// gadgets that never call this are unaffected. Must be called from the gadget ctor.
+    /// </summary>
+    protected void SetContentWidth(double w) => _layout.Width = w;
+
     /// <summary>The bottom update-line TextBlock (flashing) — managed by UpdateNotifier.</summary>
     public TextBlock UpdateLineText => _updateLine;
 
@@ -246,6 +276,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
             _updateLine.Foreground = _flasher.Brush;
             _updateLine.FontWeight = FontWeights.Bold;
             _updateLine.Cursor = Cursors.Hand;
+            _updateLine.ToolTip = "Click to update";   // r37: hint moved from the banner text to a hover
             _flasher.Start();
         }
         else if (_statusMsg != null && DateTime.Now < _statusUntil)
@@ -256,6 +287,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
             _updateLine.Foreground = Theme.Muted;
             _updateLine.FontWeight = FontWeights.Normal;
             _updateLine.Cursor = Cursors.Arrow;
+            _updateLine.ToolTip = null;
             _flasher.Stop();
         }
         else
@@ -268,6 +300,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
             _updateLine.Foreground = Theme.Muted;
             _updateLine.FontWeight = FontWeights.Normal;
             _updateLine.Cursor = Cursors.Arrow;
+            _updateLine.ToolTip = null;
             _flasher.Stop();
         }
     }

@@ -35,12 +35,12 @@ public static class TimeSync
         if (Math.Abs(offset.TotalSeconds) > MaxSafeOffset.TotalSeconds)
             return $"rejected: offset too large ({FmtSpan(offset)}) — refusing to jump the clock";
 
-        // Preferred path: let the Windows Time service do it. It runs as SYSTEM (no UAC dance),
-        // honours MaxPos/MaxNegPhaseCorrection clamps, and logs its own audit trail.
-        var viaService = TryResyncViaService();
-        if (viaService != null) return viaService;
-
-        // Fallback: direct set — only for the small offsets that passed the guard above.
+        // r32 FIX (revert-on-repress bug): the old code tried `w32tm /resync /force` FIRST, which
+        // IGNORES the offset we measured against the user's configured NTP server and instead
+        // resyncs to whatever peer the Windows Time service is configured with — a DIFFERENT
+        // (and often absent/stale) source. That made the clock jump to one time on one press and
+        // another on the next. We now apply ONLY the offset measured from the configured server,
+        // directly, so the result is deterministic and repeatable (a second press → ~0 offset → no-op).
         try
         {
             var t = DateTime.UtcNow + offset;

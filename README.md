@@ -67,6 +67,25 @@ The published apps are **framework-dependent**: the target machine needs the
 **.NET 8 Desktop Runtime** installed. For a no-prerequisite single-file exe, use
 the self-contained mode of the release script (see below).
 
+### Deploying to `bin\` (standing convention)
+
+> **After every change round, always publish and copy the generated binaries into
+> the repo's top-level `bin\`** (the folder the user actually runs from), and
+> SHA-verify each copy. Do not consider a round complete until `bin\` reflects it.
+
+```powershell
+foreach ($g in 'CpuMeter','NetworkMeter','DrivesMeter','DigitalClock') {
+  dotnet publish "src\$g\$g.csproj" -c Release -r win-x64 --self-contained false `
+    -p:PublishSingleFile=true -o "$env:TEMP\pub_$g"
+  Copy-Item "$env:TEMP\pub_$g\$g.exe" "bin\$g.exe" -Force
+  # verify: (Get-FileHash "$env:TEMP\pub_$g\$g.exe").Hash -eq (Get-FileHash "bin\$g.exe").Hash
+}
+```
+
+If a gadget is running, close it first (or use the rename-swap trick) — a locked
+exe will not copy. `bin\` also holds `speedtest.exe` / `speedtest.md` used by the
+Network Meter's speed test.
+
 ### CpuMeter clock readings
 
 Per-core effective clocks come from **PDH** (`Processor Information\Processor Frequency`)

@@ -1,4 +1,4 @@
-﻿using System.Windows;
+﻿﻿using System.Windows;
 using System.Windows.Controls;
 using HectorBravo.Gadgets.Core;
 
@@ -124,9 +124,10 @@ public class OptionsWindow : OptionsWindowBase
 
         AddTab("Interfaces", ip);
 
-        // Graphs tab
+        // Graphs tab — the aggregate option comes FIRST (top), matching the drives meter
         var gp = new StackPanel { Margin = new Thickness(12) };
-        gp.Children.Add(new LabeledSlider("Graph height (px):", 30, 240, 5, cfg.Data.GraphHeight, v =>
+        gp.Children.Add(Check("Show aggregated traffic", cfg.Data.ShowAggregate, v => { cfg.Data.ShowAggregate = v; cfg.Save(); }));
+        gp.Children.Add(new LabeledSlider("Graph height (px):", 20, 80, 5, cfg.Data.GraphHeight, v =>
         {
             cfg.Data.GraphHeight = Math.Round(v);
             cfg.Save();

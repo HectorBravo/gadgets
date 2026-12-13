@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Threading;
+using System.Threading;
 using HectorBravo.Gadgets.Core;
 
 namespace HectorBravo.Gadgets.DrivesMeter;
@@ -33,7 +34,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
     {
         Title = "Drives";
 
-        var root = new StackPanel { Margin = new Thickness(8, 6, 8, 4) };
+        var root = new StackPanel { Margin = new Thickness(4, 6, 4, 4) };
         ContentHost.Children.Add(root);
 
         // ── header: [icon] Drives Meter ──
@@ -49,7 +50,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         {
             Text = "Drives Meter",
             Foreground = Theme.TitleFg,          // white + bold (#13)
-            FontSize = 15,
+            FontSize = Theme.Title,
             FontWeight = FontWeights.Bold,
             Margin = new Thickness(6, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
@@ -62,7 +63,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         _graphsToggle.FontSize = Theme.Body;
         _graphsToggle.Foreground = Theme.Orange;      // clickable affordance (r16 global-c)
         _graphsToggle.Cursor = System.Windows.Input.Cursors.Hand;
-        _graphsToggle.Margin = new Thickness(0, 3, 0, 1);
+        _graphsToggle.Margin = new Thickness(0, 1, 0, 0);
         _graphsToggle.Tag = "clickable";
         _graphsToggle.Text = Cfg.Data.ShowPerDriveGraph ? "Hide individual graphs" : "Show individual graphs";
         _graphsToggle.MouseLeftButtonUp += (_, ev) =>
@@ -100,7 +101,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         root.Children.Add(_filterToggle);
 
         // ── per-drive blocks ──
-        _driveRows.Margin = new Thickness(0, 4, 0, 2);
+        _driveRows.Margin = new Thickness(0, 2, 0, 2);
         root.Children.Add(_driveRows);
 
         // ── aggregate reads/writes values (#D3 + r5d + r6b): an "Aggregated" header and
@@ -120,12 +121,12 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         root.Children.Add(_aggrRow);
 
         // ── aggregated activity graph (reads + writes) ──
-        _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
+        _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 20, 80);
         _graph.Capacity = HistCap();
         _graph.LegendFormat = v => Fmt.Rate(v);
         root.Children.Add(_graph);
 
-        OpenOptions = () => { var w = new OptionsWindow(Cfg) { Owner = this }; w.Show(); };
+        OpenOptions = () => ShowOptionsOnce(() => new OptionsWindow(Cfg) { Owner = this });
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += (_, _) => Refresh();
@@ -133,7 +134,8 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         RegisterPausableTimer(_timer);   // r29 CPU: stop sampling while minimized
         _timer.Start();
 
-        var updater = new UpdateNotifier<DrivesSettings>(this, new UpdateService("drives-meter", "DrivesMeter.exe"));
+        // r35: update notifications re-enabled (banner now omits the build tag)
+        _ = new UpdateNotifier<DrivesSettings>(this, new UpdateService("drives-meter", "DrivesMeter.exe"));
     }
 
     /// <summary>Active drive letters: slots up to the first "off", skipping blanks.</summary>
@@ -161,6 +163,11 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         return r;
     }
 
+    /// <summary>True when the given drive currently has a speed test running or its finished
+    /// result graph on screen — such a drive is kept visible so a test is never torn down by
+    /// unrelated drive activity (r46 drives).</summary>
+    private bool DriveHasBench(string letter) => _blocks.TryGetValue(letter, out var b) && b.HasBenchOnScreen;
+
     private void Refresh()
     {
         var samples = _sampler.Sample(ActiveSlots());
@@ -170,22 +177,31 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         // inside the history window; no history yet ⇒ hidden until the rule is met. The
         // aggregate rings keep sampling EVERY selected drive either way.
         int cap = HistCap();
-        var shown = Cfg.Data.FilterLowTraffic
-            ? samples.Where(s => _sampler.MeetsTrafficThreshold(s.Letter, cap)).ToList()
-            : samples;
+        // A drive with a running (or just-finished, graph-open) speed test is force-kept on
+        // screen even if the low-traffic filter would hide it, so an unrelated drive becoming
+        // active can never tear the test down (r46 drives).
+        var shown = (Cfg.Data.FilterLowTraffic
+            ? samples.Where(s => _sampler.MeetsTrafficThreshold(s.Letter, cap) || DriveHasBench(s.Letter)).ToList()
+            : samples);
 
-        // rebuild the drive blocks only when the selected set (or graph mode) changed
+        // reconcile the drive blocks WITHOUT destroying an in-flight (or finished) speed test:
+        // reuse existing DriveBlock instances, create missing ones, drop drives no longer shown,
+        // then reorder to match `shown`. The old clear-and-rebuild wiped a running test's graph
+        // whenever another drive's visibility changed (r46 drives).
         string key = string.Join(",", shown.Select(s => s.Letter)) + "|" + Cfg.Data.ShowPerDriveGraph;
         if (key != _blockKey)
         {
             _blockKey = key;
-            _driveRows.Children.Clear();
-            _blocks.Clear();
+            var keep = shown.Select(s => s.Letter).ToHashSet();
+            foreach (var letter in _blocks.Keys.ToList())
+                if (!keep.Contains(letter)) { _driveRows.Children.Remove(_blocks[letter].Root); _blocks.Remove(letter); }
+            foreach (var d in shown)
+                if (!_blocks.ContainsKey(d.Letter)) _blocks[d.Letter] = new DriveBlock(d.Letter);
             foreach (var d in shown)
             {
-                var b = new DriveBlock(d.Letter);
-                _blocks[d.Letter] = b;
-                _driveRows.Children.Add(b.Root);
+                var root = _blocks[d.Letter].Root;
+                _driveRows.Children.Remove(root);
+                _driveRows.Children.Add(root);
             }
         }
 
@@ -196,10 +212,10 @@ public class MainWindow : GadgetWindow<DrivesSettings>
                 b.Update(d, _sampler.HistFor(d.Letter), Cfg.Data);
         }
 
-        // aggregate values row + graph — hidden when only one drive is shown (r13 drives-a) —
-        // r20: ALSO when the per-drive graphs are hidden and only one drive is shown,
-        // otherwise the gadget would have no graph at all (same rule as the network meter).
-        bool showAgg = shown.Count > 1 || !Cfg.Data.ShowPerDriveGraph;
+        // aggregate values row + graph — opt-in (r50: ShowGraph, off by default) —
+        // r13/r20: force-shown when the per-drive graphs are hidden and only one drive is
+        // shown, otherwise the gadget would have no graph at all (same rule as the network meter).
+        bool showAgg = Cfg.Data.ShowGraph || !Cfg.Data.ShowPerDriveGraph;
         _aggrRow.Visibility = showAgg ? Visibility.Visible : Visibility.Collapsed;
 
         double ar = Math.Max(0, _sampler.AggrReadHist.Count > 0 ? _sampler.AggrReadHist[_sampler.AggrReadHist.Count - 1] : 0);
@@ -212,7 +228,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         {
             _graph.Visibility = Visibility.Visible;
             _graph.Capacity = cap;
-            _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 30, 240);
+            _graph.Height = Math.Clamp(Cfg.Data.GraphHeight, 20, 80);
             _graph.SetSeries(new List<Series>
             {
                 new("reads", Trim(_sampler.AggrReadHist.Snapshot(), cap), Theme.Hex("#bfffb2")),
@@ -228,7 +244,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
     /// <summary>One rate cell: ▲/▼ icon immediately to the LEFT of its value, both pushed to
     /// the right edge of the cell so rates line up across rows (r6c) and the icon hugs the
     /// number as it did before (drives-a, r8). The icon takes the value's brush.</summary>
-    internal static FrameworkElement MakeRateCell(string icon, TextBlock value)
+    internal static FrameworkElement MakeRateCell(string icon, TextBlock value, double leftGap = 8)
     {
         var dp = new DockPanel { LastChildFill = false, HorizontalAlignment = HorizontalAlignment.Right };
         value.FontSize = Theme.Body;
@@ -241,7 +257,7 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             Foreground = value.Foreground,
             // left margin = the visible gap between the PREVIOUS cell's "KB/s" and this
             // icon — matches the network meter's two-space separation (r18 drives-a)
-            Margin = new Thickness(8, 0, 3, 0),
+            Margin = new Thickness(leftGap, 0, 3, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
         // MUST dock the icon right too — with the default (Left) it floated to the far edge,
@@ -268,20 +284,35 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         private readonly TextBlock _readVal = new();        // ▲ rate right-aligned in its half (r6c)
         private readonly TextBlock _writeVal = new();       // ▼ rate right-aligned in its half (r6c)
         private readonly LineGraph _graph;
+        private readonly string _letter;      // target volume for the per-drive speed test
+
+
+        // per-drive sequential read/write benchmark (T40) — link line + result cells
+        private readonly TextBlock _spLink = new();
+        private readonly TextBlock _spRead = new() { Text = "---" };
+        private readonly TextBlock _spWrite = new() { Text = "---" };
+        private readonly TextBlock _spVal = new();
+        private readonly TextBlock _spClose = new();   // "Close graph" hides the benchmark result (visible only after a finished run)
+        // r45: full-width row — "AVG" pinned LEFT, the ▲read / ▼write cells RIGHT.
+        // Collapsed at idle, shown while a test runs / is finished, hidden on close.
+        private readonly Grid _spVals = new() { Visibility = Visibility.Collapsed };
+
 
         public DriveBlock(string letter)
         {
+            _letter = letter;
+
             // drive letter + % badge on the right
             var head = new Grid();
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             _name.Foreground = Theme.White;
-            _name.FontSize = 13;
+            _name.FontSize = Theme.Title;
             _name.FontWeight = FontWeights.Bold;
             Grid.SetColumn(_name, 0); head.Children.Add(_name);
 
-            _pct.FontSize = 13;
+            _pct.FontSize = Theme.Title;
             _pct.FontWeight = FontWeights.Bold;
             _pct.HorizontalAlignment = HorizontalAlignment.Right;
             Grid.SetColumn(_pct, 1); head.Children.Add(_pct);
@@ -305,8 +336,74 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             Grid.SetColumn(_bar, 1); totalRow.Children.Add(_bar);
             Root.Children.Add(totalRow);
 
-            // read/write line (green ▲ reads / yellow ▼ writes — #D7), clustered at the right
-            // edge like the network per-interface rates row (drives-a r12)
+            // ── per-drive Speed test (T40): orange link-style label on the left, results in
+            //    the same ▲/▼ rate cells as the live row above. Mirrors the network meter's
+            //    "Speed test … Run test" header line, so both gadgets read alike.
+            // Speed-test header line: "Speed test" (left) · live progress (fills) · a
+            // right-aligned ✕ that hides the benchmark graph. The ✕ appears only once a
+            // test has finished and is hidden again the instant a new test starts.
+            var spRow = new Grid { Margin = new Thickness(0, 2, 0, 0) };
+            spRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });   // link
+            spRow.ColumnDefinitions.Add(new ColumnDefinition());                              // progress
+            spRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });    // close ✕
+
+            _spLink.Text = "Speed test";
+            _spLink.FontSize = Theme.Body;
+            _spLink.Foreground = Theme.Orange;            // clickable affordance (r16 global-c)
+            _spLink.Cursor = System.Windows.Input.Cursors.Hand;
+            _spLink.Tag = "clickable";
+            _spLink.ToolTip = "Perform a speed test";
+            _spLink.MouseLeftButtonUp += (_, ev) => { OnSpeedTest(); ev.Handled = true; };
+            Grid.SetColumn(_spLink, 0); spRow.Children.Add(_spLink);
+
+            _spVal.FontSize = Theme.Body;
+            _spVal.Foreground = Theme.Muted;
+            _spVal.Margin = new Thickness(6, 0, 0, 0);
+            _spVal.HorizontalAlignment = HorizontalAlignment.Left;   // progress hugs the link
+            _spVal.Text = "";
+            Grid.SetColumn(_spVal, 1); spRow.Children.Add(_spVal);
+
+            // r44: the close affordance is the text "Close graph" (not a ✕); clicking it
+            // returns the whole benchmark sub-view to idle (graph + button hidden, status
+            // word and read/write cells cleared) so nothing lingers (r44 drives-b/bugs).
+            _spClose.Text = "Close graph";
+            _spClose.FontSize = Theme.Body;
+            _spClose.Foreground = Theme.Orange;           // clickable affordance
+            _spClose.Cursor = System.Windows.Input.Cursors.Hand;
+            _spClose.Tag = "clickable";
+            _spClose.ToolTip = "Close the speed-test graph";
+            _spClose.HorizontalAlignment = HorizontalAlignment.Right;
+            _spClose.Margin = new Thickness(6, 0, 0, 0);
+            _spClose.Visibility = Visibility.Collapsed;
+            _spClose.MouseLeftButtonUp += (_, ev) => { ResetBenchView(); ev.Handled = true; };
+            Grid.SetColumn(_spClose, 2); spRow.Children.Add(_spClose);
+
+            Root.Children.Add(spRow);
+
+            // results line: "AVG" pinned LEFT, ▲ read + ▼ write RIGHT-aligned (r45 drives).
+            // Hidden until a test runs; values stay live during the run and are kept at the
+            // end; the whole line re-hides when the graph is closed.
+            _spRead.Foreground = Theme.Green;             // read → green (#D7)
+            _spWrite.Foreground = Theme.Yellow;           // write → yellow (#D7)
+            _spVals.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });   // AVG (left)
+            _spVals.ColumnDefinitions.Add(new ColumnDefinition());                              // fills, pushes cells right
+            var spValsAvg = new TextBlock { Text = "AVG", FontSize = Theme.Body, Foreground = Theme.White, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(spValsAvg, 0); _spVals.Children.Add(spValsAvg);
+            var spValsRight = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            spValsRight.Children.Add(MakeRateCell("\u25B2", _spRead, 4));
+            spValsRight.Children.Add(MakeRateCell("\u25BC", _spWrite, 4));
+            Grid.SetColumn(spValsRight, 1); _spVals.Children.Add(spValsRight);
+            Root.Children.Add(_spVals);
+
+            // ── benchmark graph: live during a speed test, then kept so the shape stays
+            //    inspectable (T40). Hidden until the first run. ──
+            _benchGraph.Margin = new Thickness(0, 3, 0, 0);
+            _benchGraph.Visibility = Visibility.Collapsed;
+            Root.Children.Add(_benchGraph);
+
+            // real-time read/write line (green ▲ / yellow ▼), placed directly ABOVE the
+            // per-drive graph for consistency with the aggregated view (r47 drives). The
+            // speed-test link + AVG + bench graph sit above this line.
             var rwLine = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 1, 0, 0) };
             _readVal.Foreground = Theme.Green;
             _writeVal.Foreground = Theme.Yellow;
@@ -325,7 +422,162 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             Root.Children.Add(_graph);
         }
 
+        // ── benchmark state (T40) ────────────────────────────────────────────────
+        // one slot per second of each phase: 30 s read then 30 s write. Gaps are NaN so a
+        // series simply does not draw where it has no data yet (LineGraph breaks the line).
+        private const int BenchSlots = 2 * DriveSpeedTest.SecondsPerPhase;
+        private readonly LineGraph _benchGraph = new() { Height = 46 };
+        private double[] _benchRead = Gaps(BenchSlots);
+        private double[] _benchWrite = Gaps(BenchSlots);
+        private int _benchReadN, _benchWriteN, _benchWriteOff;
+        private CancellationTokenSource? _benchCts;
+        private int _sizeMb;                      // latest SpeedTestSizeMb from Options
+
+        /// <summary>True while this drive has a speed test running or its finished result graph
+        /// is on screen. Used by the host to force-keep this drive visible (r46 drives).</summary>
+        public bool HasBenchOnScreen => _benchCts != null || _benchGraph.Visibility == Visibility.Visible;
+
+        private static double[] Gaps(int n)
+        {
+            var a = new double[n];
+            for (int i = 0; i < n; i++) a[i] = double.NaN;
+            return a;
+        }
+
+        // Mean of the non-NaN samples in a bench array (read lives at the low indices,
+        // write at the offset high indices — NaN in the gaps is skipped). Value is MB/s.
+        private static double AvgFilled(double[] a)
+        {
+            double s = 0; int c = 0;
+            foreach (var v in a) if (!double.IsNaN(v)) { s += v; c++; }
+            return c > 0 ? s / c : 0;
+        }
+
+        // Remaining seconds of the current 30 s phase (count = samples taken so far).
+        private static int RemSeconds(int count)
+            => Math.Max(0, DriveSpeedTest.SecondsPerPhase - Math.Min(count, DriveSpeedTest.SecondsPerPhase));
+
+        /// <summary>Repaint the benchmark graph (read green / write yellow over the shared
+        /// 60-second axis, so a drive that throttles mid-test is obvious).</summary>
+        private void PushBench()
+        {
+            _benchGraph.Capacity = BenchSlots;
+            _benchGraph.LegendFormat = v => v >= 1024 ? (v / 1024.0).ToString("0.##") + " GB/s"
+                                                      : v.ToString("0") + " MB/s";
+            _benchGraph.SetSeries(new List<Series>
+            {
+                new("read",  _benchRead,  Theme.Hex("#bfffb2")),
+                new("write", _benchWrite, Theme.Hex("#ffe14d")),
+            });
+        }
+
+        /// <summary>Return the benchmark sub-view to its idle state: the graph and the
+        /// "Close graph" button are hidden and the progress/result word + read/write cells
+        /// are cleared. Called when a test is stopped, fails, or its finished graph is
+        /// closed, so nothing stale lingers (r44 drives).</summary>
+        private void ResetBenchView()
+        {
+            _benchGraph.Visibility = Visibility.Collapsed;
+            _spClose.Visibility = Visibility.Collapsed;
+            _spVals.Visibility = Visibility.Collapsed;   // r44: hide the AVG line too (close / stop / fail)
+            _spVal.Text = "";
+            _spRead.Text = _spWrite.Text = "---";
+        }
+
+        /// <summary>Start the benchmark — or cancel it: while it runs the same link reads
+        /// "Stop test", because 60 s is too long to be a hostage.</summary>
+        private async void OnSpeedTest()
+        {
+            if (_benchCts is { } running) { running.Cancel(); return; }
+
+            var cts = new CancellationTokenSource();
+            _benchCts = cts;
+            _benchRead = Gaps(BenchSlots);
+            _benchWrite = Gaps(BenchSlots);
+            _benchReadN = _benchWriteN = _benchWriteOff = 0;
+            _spRead.Text = _spWrite.Text = "---";
+            _spLink.Text = "Stop test";
+            _spLink.ToolTip = "Stop the speed test";
+            _spVal.Foreground = Theme.Muted;
+            _spVal.Text = "preparing…";
+            _benchGraph.Visibility = Visibility.Visible;
+            _spVals.Visibility = Visibility.Visible;      // r44: AVG line shows while the test runs
+            _spClose.Visibility = Visibility.Collapsed;   // ✕ returns only when this test ends
+            PushBench();
+
+            // samples arrive from worker threads → marshal to the UI thread
+            Action<bool, double> onSample = (isRead, mbps) => System.Windows.Application
+                .Current!.Dispatcher.Invoke(() =>
+            {
+                if (isRead)
+                {
+                    if (_benchReadN < BenchSlots) _benchRead[_benchReadN++] = mbps;
+                    double rAvg = AvgFilled(_benchRead);
+                    if (rAvg > 0) _spRead.Text = Fmt.RateU(rAvg * 1024.0 * 1024.0, RateUnit.Auto);   // live read avg (MB/s→B/s)
+                    _spVal.Text = "read " + RemSeconds(_benchReadN) + " s";
+                }
+                else
+                {
+                    // the write phase continues on the same axis, immediately after the read;
+                    // the offset is latched on the first write sample because the read phase
+                    // may have been cut short by Stop (then write must not overlap it)
+                    if (_benchWriteN == 0) _benchWriteOff = _benchReadN;
+                    int slot = _benchWriteOff + _benchWriteN;
+                    if (slot < BenchSlots) _benchWrite[slot] = mbps;
+                    _benchWriteN++;
+                    double wAvg = AvgFilled(_benchWrite);
+                    if (wAvg > 0) _spWrite.Text = Fmt.RateU(wAvg * 1024.0 * 1024.0, RateUnit.Auto);   // live write avg (MB/s→B/s)
+                    _spVal.Text = "write " + RemSeconds(_benchWriteN) + " s";
+                }
+                PushBench();
+            });
+
+            try
+            {
+                var r = await DriveSpeedTest.RunAsync(_letter, _sizeMb, onSample, cts.Token);
+                if (r.Cancelled)
+                {
+                    // user pressed Stop before it finished → discard the partial run entirely:
+                    // no stale graph and no misleading result (r44 drives-a).
+                    ResetBenchView();
+                }
+                else if (r.Ok)
+                {
+                    _spRead.Text = Fmt.RateU(r.ReadAvg, RateUnit.Auto);
+                    _spWrite.Text = Fmt.RateU(r.WriteAvg, RateUnit.Auto);
+                    _spRead.Foreground = Theme.Green;
+                    _spWrite.Foreground = Theme.Yellow;
+                    _spVal.Foreground = Theme.Muted;
+                    _spVal.Text = "done";
+                    PushBench();
+                    _spClose.Visibility = Visibility.Visible;   // finished graph → "Close graph"
+                }
+                else
+                {
+                    // genuine failure (not a user stop): nothing to keep, and the message is
+                    // RED — never the orange link colour (r44 drives-b).
+                    ResetBenchView();
+                    _spVal.Foreground = Theme.Red;
+                    _spVal.Text = r.Error ?? "failed";
+                }
+            }
+            catch (Exception ex)
+            {
+                ResetBenchView();
+                _spVal.Foreground = Theme.Red;
+                _spVal.Text = ex.Message;
+            }
+            finally
+            {
+                _spLink.Text = "Speed test";
+                _spLink.ToolTip = "Perform a speed test";
+                cts.Dispose();
+                _benchCts = null;
+            }
+        }
+
         public void Update(DriveSample d, (HectorBravo.Gadgets.Core.Ring read, HectorBravo.Gadgets.Core.Ring write) hist, DrivesSettings cfg)
+
         {
             double total = d.Total > 0 ? d.Total : 1;
             double used = (double)d.Total - d.Free;
@@ -360,10 +612,12 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             _readVal.Text = Fmt.RateU(d.ReadBps, cfg.ReadWriteUnit);
             _writeVal.Text = Fmt.RateU(d.WriteBps, cfg.ReadWriteUnit);
 
+            _sizeMb = cfg.SpeedTestSizeMb;          // picked up by the next speed test
+
             // per-drive graph (reads green / writes yellow — same colors as the text) (#D7),
             // trimmed to the configured history (#g r4/#18) and sized by the height option (#a r5)
             _graph.Visibility = cfg.ShowPerDriveGraph ? Visibility.Visible : Visibility.Collapsed;
-            _graph.Height = Math.Clamp(cfg.GraphHeight, 30, 240);
+            _graph.Height = Math.Clamp(cfg.GraphHeight, 20, 80);
             if (cfg.ShowPerDriveGraph)
             {
                 int cap = Math.Clamp((int)cfg.HistorySeconds, 30, Sampler.GraphLen);

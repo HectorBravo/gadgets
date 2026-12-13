@@ -1,9 +1,9 @@
 # release-csharp.ps1 — build + package + publish the C#/WPF gadgets to GitHub Releases.
 #
 # Two packaging modes:
-#   * default (framework-dependent): small exes, one zip per gadget with
-#     exe + GadgetCore.dll + deps.json + runtimeconfig.json (NO .pdb). The target
-#     machine must have the .NET 8 Desktop Runtime installed.
+#   * default (framework-dependent SINGLE-FILE): one exe per gadget (zip contains
+#     ONLY <Name>.exe). The target machine must have the .NET 8 Desktop Runtime
+#     installed. (r52: was a loose publish with exe + GadgetCore.dll + json.)
 #   * -SelfContained: PublishSingleFile + SelfContained win-x64 → ONE big exe per
 #     gadget with the whole .NET runtime bundled; runs anywhere, no install needed.
 #
@@ -65,7 +65,8 @@ foreach ($slug in $Gadgets.Keys) {
         dotnet publish $proj -c Release -o $pubDir -r win-x64 --self-contained true `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --nologo
     } else {
-        dotnet publish $proj -c Release -o $pubDir --nologo
+        dotnet publish $proj -c Release -o $pubDir -r win-x64 --self-contained false `
+            -p:PublishSingleFile=true --nologo
     }
     if ($LASTEXITCODE -ne 0) { throw "publish $asm FAILED" }
 
@@ -98,7 +99,7 @@ foreach ($slug in $Gadgets.Keys) {
     $buildIntro = if ($SelfContained) {
         "C#/WPF build of the $asm gadget (stamp $Stamp). Self-contained single-file: no .NET install required, runs on any 64-bit Windows. Contents: $asm.exe."
     } else {
-        "C#/WPF build of the $asm gadget (stamp $Stamp). Framework-dependent: install the .NET 8 Desktop Runtime to run. Contents: $asm.exe + GadgetCore.dll + runtime manifests."
+        "C#/WPF build of the $asm gadget (stamp $Stamp). Framework-dependent single-file: install the .NET 8 Desktop Runtime to run. Contents: $asm.exe (a single binary)."
     }
     $tail = @($buildIntro, $commonBlock, $ownSection) | Where-Object { $_ } 
     $notes = ($tail -join "`r`n`r`n")

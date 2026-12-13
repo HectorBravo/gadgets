@@ -1,4 +1,4 @@
-﻿using System.Windows;
+﻿﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -35,6 +35,14 @@ public class MainWindow : GadgetWindow<ClockSettings>
 
     private bool _syncing;
 
+    // r33: passive drift monitor — checks NTP every 5 min and shows a small notice when the
+    // system clock is off by more than this threshold. It NEVER auto-applies a correction.
+    private const double DriftThresholdSeconds = 2.0;
+    private readonly DispatcherTimer _driftTimer = new();
+    private bool _driftChecking;
+    private bool _driftNoticeShown;
+    private DateTime _manualUntil = DateTime.MinValue;   // suppress the auto notice briefly after a manual sync
+
     public MainWindow() : base("DigitalClock", new ConfigStore<ClockSettings>("DigitalClock"))
     {
         Title = "Digital Clock";
@@ -49,7 +57,7 @@ public class MainWindow : GadgetWindow<ClockSettings>
             Cfg.Save();
         }
 
-        var root = new StackPanel { Margin = new Thickness(12, 8, 12, 8) };
+        var root = new StackPanel { Margin = new Thickness(3, 6, 3, 6) };
         ContentHost.Children.Add(root);
 
         Icon = Icons.Raster(Icons.Clock);       // rasterized: the taskbar HICON conversion needs a BitmapSource
@@ -64,7 +72,7 @@ public class MainWindow : GadgetWindow<ClockSettings>
         {
             Text = "Digital Clock",
             Foreground = Theme.TitleFg,          // white + bold, like the other gadgets (#13)
-            FontSize = 15,
+            FontSize = Theme.Title,
             FontWeight = FontWeights.Bold,
             Margin = new Thickness(6, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
@@ -76,12 +84,12 @@ public class MainWindow : GadgetWindow<ClockSettings>
         // NON-BOLD (r17 clock-c); all light blue. AM/PM (12h without seconds) shrinks.
         var timeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0) };
         _time.Foreground = Theme.Blue;
-        _time.FontSize = 40;
+        _time.FontSize = Theme.Time;
         _time.FontWeight = FontWeights.Bold;
         timeRow.Children.Add(_time);
 
         _suffix.Foreground = Theme.Blue;      // seconds share the HH:MM light blue (#C2)
-        _suffix.FontSize = 40;               // same size as HH:MM (r17 clock-c)
+        _suffix.FontSize = Theme.Time;        // same size as HH:MM (r17 clock-c)
         _suffix.FontWeight = FontWeights.Normal;   // …but non-bold
         _suffix.VerticalAlignment = VerticalAlignment.Bottom;
         _suffix.Margin = new Thickness(2, 0, 0, 0);
@@ -90,45 +98,47 @@ public class MainWindow : GadgetWindow<ClockSettings>
         root.Children.Add(timeRow);
 
         _date.Foreground = Theme.Yellow;
-        _date.FontSize = 13;
-        _date.Margin = new Thickness(0, 2, 0, 0);
+        _date.FontSize = Theme.Body;
+        _date.Margin = new Thickness(0, 1, 0, 0);   // r42 clock: tighter interline (2→1)
         root.Children.Add(_date);
 
         _info.Foreground = Theme.Green;
-        _info.FontSize = 12;
-        _info.Margin = new Thickness(0, 4, 0, 0);
+        _info.FontSize = Theme.Body;
+        _info.Margin = new Thickness(0, 1, 0, 0);   // r42 clock: tighter interline (2→1)
         root.Children.Add(_info);
 
         _uptime.Foreground = Theme.Fg;
-        _uptime.FontSize = 12;
-        _uptime.Margin = new Thickness(0, 3, 0, 0);
+        _uptime.FontSize = Theme.Body;
+        _uptime.Margin = new Thickness(0, 1, 0, 0);   // r42 clock: tighter interline (2→1)
         root.Children.Add(_uptime);
 
         // "Sync time" row: icon + text (clickable) + result of the last sync (#C1)
         var syncRow = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Margin = new Thickness(0, 6, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Left,   // r32: keep the Sync-time link flush left
+            Margin = new Thickness(0, 1, 0, 0),   // r42 clock: tighter interline (2→1)
             Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = "Synchronize the system clock with the NTP server (server set in options). Applying needs administrator rights.",
         };
-        syncRow.Children.Add(new TextBlock { Text = "\uD83D\uDD59", FontSize = 12 });   // 🕙
+        // r35: the 🕙 emoji did not render (invisible glyph) yet still occupied space and pushed
+        // "Sync time" right — it looked un-aligned. Removed so the link text is flush left.
         syncRow.Children.Add(new TextBlock
         {
-            Text = " Sync time",
+            Text = "Sync time",
             Foreground = Theme.Orange,             // clickable affordance (r16 global-c)
-            FontSize = 12,
+            FontSize = Theme.Body,
             VerticalAlignment = VerticalAlignment.Center,
         });
         _syncStatus.Foreground = Theme.Muted;
-        _syncStatus.FontSize = 11;
+        _syncStatus.FontSize = Theme.Body;
         _syncStatus.VerticalAlignment = VerticalAlignment.Center;
         _syncStatus.Margin = new Thickness(6, 0, 0, 0);
         syncRow.Children.Add(_syncStatus);
         syncRow.MouseLeftButtonUp += (_, e) => { e.Handled = true; _ = SyncTimeAsync(); };
         root.Children.Add(syncRow);
 
-        OpenOptions = () => { var w = new OptionsWindow(Cfg) { Owner = this }; w.Show(); };
+        OpenOptions = () => ShowOptionsOnce(() => new OptionsWindow(Cfg) { Owner = this });
 
         // r29 CPU: refresh just after each wall-clock second boundary — 1 wake-up per second
         // instead of 4 (the old 250 ms poll). The interval re-arms to the next boundary on
@@ -144,7 +154,20 @@ public class MainWindow : GadgetWindow<ClockSettings>
         RegisterPausableTimer(_timer);
         _timer.Start();
 
-        var updater = new UpdateNotifier<ClockSettings>(this, new UpdateService("digital-clock", "DigitalClock.exe"));
+        // r33: passive NTP drift monitor. First check ~15 s after startup, then every 5 min.
+        // Read-only: if the clock is off by > 2 s it just shows the same small status line the
+        // manual Sync uses (yellow); clicking "Sync time" is what actually corrects it.
+        _driftTimer.Tick += async (_, _) =>
+        {
+            _driftTimer.Interval = TimeSpan.FromMinutes(5);   // 15 s first tick, 5 min after
+            await CheckDriftAsync();
+        };
+        _driftTimer.Interval = TimeSpan.FromSeconds(15);
+        RegisterPausableTimer(_driftTimer);
+        _driftTimer.Start();
+
+        // r35: update notifications re-enabled (banner now omits the build tag)
+        _ = new UpdateNotifier<ClockSettings>(this, new UpdateService("digital-clock", "DigitalClock.exe"));
     }
 
     /// <summary>Query the NTP server and (if allowed) step the system clock.</summary>
@@ -152,6 +175,7 @@ public class MainWindow : GadgetWindow<ClockSettings>
     {
         if (_syncing) return;
         _syncing = true;
+        _syncStatus.Foreground = Theme.Muted;
         _syncStatus.Text = "querying…";
         try
         {
@@ -167,6 +191,49 @@ public class MainWindow : GadgetWindow<ClockSettings>
         finally
         {
             _syncing = false;
+            // let the manual result stand for a minute before the passive drift monitor may replace it
+            _manualUntil = DateTime.Now.AddSeconds(60);
+            _driftNoticeShown = false;
+        }
+    }
+
+    /// <summary>
+    /// r33 passive drift check: measures the NTP offset without changing anything. If the clock
+    /// is off by more than the threshold, show a small yellow notice on the Sync line; when it is
+    /// back within the threshold, clear only that auto notice (never a manual result).
+    /// </summary>
+    private async Task CheckDriftAsync()
+    {
+        if (_syncing || _driftChecking) return;
+        _driftChecking = true;
+        try
+        {
+            var r = await SntpClient.QueryAsync(Cfg.Data.NtpServer);
+            double off = r.Offset.TotalSeconds;
+
+            // A fresh manual sync result takes precedence over the passive notice.
+            if (DateTime.Now < _manualUntil) return;
+
+            if (Math.Abs(off) > DriftThresholdSeconds)
+            {
+                _syncStatus.Text = $"clock off {off:+0.0;-0.0}s";
+                _syncStatus.Foreground = Theme.Yellow;
+                _driftNoticeShown = true;
+            }
+            else if (_driftNoticeShown)
+            {
+                _syncStatus.Text = "";
+                _syncStatus.Foreground = Theme.Muted;
+                _driftNoticeShown = false;
+            }
+        }
+        catch
+        {
+            // offline / server unreachable — never nag about drift we could not actually measure
+        }
+        finally
+        {
+            _driftChecking = false;
         }
     }
 
@@ -190,7 +257,7 @@ public class MainWindow : GadgetWindow<ClockSettings>
         }
         // seconds keep the HH:MM size (r17 clock-c); AM/PM stays smaller so it doesn't
         // dominate the 12-hour layout
-        _suffix.FontSize = opt.ShowSeconds ? 40 : 20;
+        _suffix.FontSize = opt.ShowSeconds ? Theme.Time : 20;
 
         if (opt.ShowDate)
         {
@@ -208,15 +275,15 @@ public class MainWindow : GadgetWindow<ClockSettings>
         else _date.Visibility = Visibility.Collapsed;
 
         var parts = new List<string>();
-        if (opt.ShowDayOfYear) parts.Add($"Day: {s.DayOfYear}");
-        if (opt.ShowWeek) parts.Add($"Week: {s.IsoWeek}");
-        if (opt.ShowQuarter) parts.Add($"Quarter: {s.Quarter}");
+        if (opt.ShowDayOfYear) parts.Add($"Day {s.DayOfYear}");
+        if (opt.ShowWeek) parts.Add($"Week {s.WeekNumber(opt.WeekStartDay)}");
+        if (opt.ShowQuarter) parts.Add($"Quarter {s.Quarter}");
         _info.Text = string.Join("  ", parts);
         _info.Visibility = parts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         if (opt.ShowUptime)
         {
-            _uptime.Text = "UT Current: " + Sampler.FmtUptime(s.UptimeSecs);
+            _uptime.Text = "Uptime " + Sampler.FmtUptime(s.UptimeSecs);
             _uptime.Visibility = Visibility.Visible;
         }
         else _uptime.Visibility = Visibility.Collapsed;

@@ -5,10 +5,538 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **31 completed task(s)** — [View completed tasks](#completed-tasks)
-> No open tasks — every task is completed.
+> ✅ **No open tasks — every task is completed.** 50 completed task(s) — [View completed tasks](#completed-tasks)
 
 ---
+
+## Task T50: Round 51 — aggregate option placement: network on top, drives label reverted
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">chore</span>
+- **Created**: 13-12-2026 16:44:33
+- **Last Updated**: 13-12-2026 16:48:00
+- **Time Spent**: 4m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending (this commit)
+- **Blockers**: none
+- **Findings & Notes**:
+  - User follow-up on T49: (1) the drives label must NOT carry the qualifiers "all drives" nor "off by default" — it now reads simply "Show aggregate graph", and the option keeps its place (first control of the Graphs tab); (2) on the network meter the aggregate checkbox must sit at the TOP of the Graphs tab for consistency with the drives meter.
+  - `src\NetworkMeter\OptionsWindow.cs`: moved "Show aggregated traffic" to the first position of the Graphs StackPanel (line 129, before the Graph-height and History sliders); the old bottom copy removed (verified exactly 1 occurrence remains).
+  - `src\DrivesMeter\OptionsWindow.cs:54`: label is now simply "Show aggregate graph" (both qualifiers removed per the user).
+  - **Verified**: both projects 0 errors; off-screen render of the real network options window (temp config store) shows the checkbox FIRST on the Graphs tab, `checked=False`; screenshot inspected.
+  - Published + swapped into `bin\` (SHA-matched): NetworkMeter 753,129 B `0C6FB8F7`, DrivesMeter 350,661 B `B4BA679E`. Neither gadget was running — no process killed.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 16:44:33) drives label as it was; network aggregate option on top → done.
+
+---
+
+## Task T49: Round 50 — aggregated traffic becomes opt-in (network + drives)
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 13-12-2026 16:33:18
+- **Last Updated**: 13-12-2026 16:40:00
+- **Time Spent**: 8m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending (this commit)
+- **Blockers**: none
+- **Findings & Notes**:
+  - The network meter had NO option for the aggregate group (it was always shown when >1 interface); the drives meter had `ShowGraph` but it only gated the **graph**, not the "Aggregated" header + ▲/▼ totals row.
+  - `src\NetworkMeter\Settings.cs`: new `ShowAggregate = false` (off by default).
+  - `src\DrivesMeter\Settings.cs`: `ShowGraph` default flipped `true → false`.
+  - `src\NetworkMeter\MainWindow.cs:503` / `src\DrivesMeter\MainWindow.cs:218`: visibility is now opt-in driven —
+    `(Cfg.Data.ShowAggregate || !showGraphs)` and `(Cfg.Data.ShowGraph || !Cfg.Data.ShowPerDriveGraph)`.
+    The r13/r20 safety rule is PRESERVED: the group is force-shown when individual graphs are hidden and only one
+    interface/drive is shown, so the gadget never ends up with no graph at all. In the drives meter the header +
+    totals row are now gated by `showAgg` too (previously only the graph was).
+  - Options: network gains "Show aggregated traffic" on the Graphs tab; the drives label now reads
+    "Show aggregate graph (all drives) — off by default".
+  - **Migration note**: the user's saved configs do NOT contain the new keys, so System.Text.Json leaves the
+    property default ⇒ both gadgets start with the aggregate hidden, as requested. No migration flag needed.
+  - **Verified**: all 5 projects 0 errors; off-screen render of the REAL options windows (temp config stores,
+    the user's config never touched) confirms network "Show aggregated traffic" `checked=False` and drives
+    "Show aggregate graph (all drives) — off by default" `checked=False` with per-drive graphs still `True`.
+  - Published + swapped into `bin\` (SHA-matched): NetworkMeter 753,129 B `365A7011`, DrivesMeter 350,661 B `4B4E44E8`.
+    CpuMeter/DigitalClock were running from `bin\` but are unaffected (not republished), so no process was killed.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 16:33:18) network: option to show/hide aggregated traffic, non default; same for drives meter → done.
+
+---
+
+## Task T48: Round 49 — Digital Clock: week-number start day (Monday default)
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 13-12-2026 16:33:11
+- **Last Updated**: 13-12-2026 16:55:00
+- **Time Spent**: 22m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending (this commit)
+- **Blockers**: none
+- **Findings & Notes**:
+  - User wanted an option for **when the week starts** (to count the week number), default **Monday** — not a weekday-name toggle.
+  - `Settings.cs`: added `DayOfWeek WeekStartDay = DayOfWeek.Monday`.
+  - `Sampler.cs`: added `ClockSnapshot.WeekNumber(DayOfWeek weekStart)` — counts weeks from the chosen start day (counter resets on each `weekStart`; week 1 = first week containing a `weekStart` day). The old `IsoWeek` used the static `ISOWeek.GetWeekOfYear` which is **always Monday** and ignored the setting.
+  - `MainWindow.cs:279`: display now uses `s.WeekNumber(opt.WeekStartDay)` instead of `s.IsoWeek`.
+  - `OptionsWindow.cs`: added a "Week starts on:" radio group (Monday/Sunday) on the **Format** tab, saved immediately.
+  - **Verified**: brute-force test across 2023–2027 (every day, both week starts) = **0 fails**; today (Sun 2026-12-13) → Mon=49, Sun=50, ISO=50. Options render confirmed (Monday selected by default).
+  - **Note**: several `editor` tool calls in this round silently no-op'd (returned success but didn't write) — caught each by re-reading from disk with `Select-String` and re-applying. Always verify edits landed.
+  - Published + swapped into `bin\DigitalClock.exe` (SHA `BABC54F1`); the user's running instance (PID 31328) was stopped to unlock the file and must be relaunched.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 16:33:11) week-start option default Monday → done.
+- (13-12-2026 16:55:00) clarified: option is for **when the week starts** to count the week number, not the weekday name → week-number calc now honors `WeekStartDay`.
+
+---
+
+## Task T46: Round 47 — drives: real-time R/W directly above the per-drive graph
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 13-12-2026 16:10:46
+- **Last Updated**: 13-12-2026 16:13:00
+- **Time Spent**: 6m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending (this commit)
+- **Blockers**: none
+- **Findings & Notes**:
+  - Reordered the per-drive block for consistency with the aggregated view: the **real-time ▲read/▼write line now sits directly above the per-drive graph**, with the whole speed-test group (link + AVG + bench graph) above it.
+  - `src\DrivesMeter\MainWindow.cs`: moved the `rwLine` block from before the speed-test header to just before `_graph` is added to `Root`. New order: name → Used/Free → Total → Speed-test link → AVG → bench graph → **real-time R/W** → per-drive graph.
+  - Build **0 errors**; published + swapped into `bin\`, SHA256 match `38B505BD`; capture confirms the new order.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 16:10:46) real-time R/W on top of the graph, speed-test link/details/graph above → done.
+
+---
+
+## Task T47: Round 48 — CPU: strip "(R)"/"(TM)" from the processor name
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 16:11:38
+- **Last Updated**: 13-12-2026 16:14:00
+- **Time Spent**: 6m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending (this commit)
+- **Blockers**: none
+- **Findings & Notes**:
+  - The model line showed "12th Gen Intel(R) Core(TM) i7-12700K"; the user wants "(R)"/"(TM)" removed.
+  - `src\CpuMeter\Sampler.cs`: added `CleanName(string)` (removes "(R)"/"(TM)" case-insensitively + the ®/™ symbols, collapses the leftover double space) and applied it in the `ProcessorNames` getter, so both the WMI (`Win32_Processor.Name`) and registry (`ProcessorNameString`) sources are cleaned at one point. The Ark frequency match still works (its keys are model substrings like "12700K", unaffected).
+  - Build **0 errors**; published + swapped into `bin\`, SHA256 match `977B001E`; capture confirms "12th Gen Intel Core i7-12700K".
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 16:11:38) remove "(R)"/"(TM)" from the CPU name → done.
+
+---
+
+## Task T45: Round 46 — drives: a running speed test must survive another drive appearing
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 15:58:45
+- **Last Updated**: 13-12-2026 16:02:00
+- **Time Spent**: 12m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending (this commit)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Bug**: with a speed test running on drive C:, when another drive reported activity and the low-traffic filter showed it, the test's graph + details disappeared.
+  - **Root cause** (`src\DrivesMeter\MainWindow.cs` `Refresh()`): the visible-set change triggered a **full clear-and-rebuild** (`_driveRows.Children.Clear(); _blocks.Clear();`), destroying the C: `DriveBlock` and recreating a fresh one — the in-flight `OnSpeedTest` was left updating detached controls, so the bench graph/details vanished.
+  - **Fix**: (1) **incremental reconcile** — reuse existing `DriveBlock` instances, create only missing ones, drop drives no longer shown, then reorder to match `shown` (no more `_blocks.Clear()`); (2) **force-keep** a drive while `HasBenchOnScreen` (`_benchCts != null || _benchGraph.Visibility == Visible`) so the filter can't hide the tested drive mid-test or after it finishes. New host helper `DriveHasBench(letter)` + `DriveBlock.HasBenchOnScreen` property.
+  - Build **0 errors**; published + swapped into `bin\`, SHA256 match `CC3BE2E2`; normal idle display render-verified (no regression in the common path).
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 15:58:45) a running speed test must not disappear when another drive shows activity → fixed (preserve blocks + force-keep bench drives).
+
+---
+
+## Task T44: Round 45 — network speed-test header: "Speed test" is the run link
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 13-12-2026 15:51:43
+- **Last Updated**: 13-12-2026 15:54:00
+- **Time Spent**: 8m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending (this commit)
+- **Blockers**: none
+- **Findings & Notes**:
+  - `src\NetworkMeter\MainWindow.cs` header row reworked (r45 net-a): the **"Speed test"** title is now itself the orange left-aligned link that runs the internal test (`spHdr` carries the `runLink` handler + orange/greyed colour + hand cursor + tooltip). The separate **"Run test"** TextBlock and the **" · "** separator were removed; **"Web test"** stays as an orange right-aligned link opening speedtest.net.
+  - Build **0 errors**; published FD single-file exe → `bin\`, SHA256 match `C3CB6B30`; idle capture confirms "Speed test" (orange, left) + "Web test" (orange, right) with no "Run test"/dot.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 15:51:43) make "Speed test" the run link (drop "Run test" + dot), keep "Web test" right-aligned → done.
+
+---
+
+## Task T43: Round 44 — drives speed-test close/interrupt/fail state-machine fixes
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 15:38:29
+- **Last Updated**: 13-12-2026 15:42:00
+- **Time Spent**: 15m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending (this commit)
+- **Blockers**: none
+- **Findings & Notes**:
+  - Five reported bugs, all in the per-drive Speed-test sub-view:
+    1. graph stayed visible after pressing Stop; 2. the "failed" message used the orange **link** colour; 3. "failed" lingered after the graph was closed; 4. close affordance should be the text **"Close graph"** not a ✕; 5. starting a **second** test showed no graph.
+  - Root causes: the `finally` block always kept the graph open + showed the close button (even on cancel); a user Stop during pre-fill returned `Ok=false, Cancelled=true, Error=null` and fell into the failure branch → printed **"failed"** (a stop mislabeled as failure); errors used `Theme.Orange`; the close handler never cleared the status text; and the temp file used a **fixed** name `__gadgets_speedtest__.tmp` so a just-cancelled run's still-open NO_BUFFERING handle could collide → sharing violation → 0 samples → blank graph on run 2.
+  - Fix (`src/DrivesMeter/MainWindow.cs`): new `ResetBenchView()` (hides graph + button, clears status + read/write to `---`) used by the close button and the **cancel/fail/catch** paths; result handling rewritten to branch **Cancelled first** (→ discard, no stale graph) **then Ok** (keep graph, "done", show "Close graph") **then failure** (reset + **`Theme.Red`** message). `finally` now only resets the link + disposes the cts.
+  - Fix (`src/DrivesMeter/DriveSpeedTest.cs`): per-run **unique** temp name (`__gadgets_speedtest_<guid>.tmp`) + `SweepOrphans(dir)` best-effort delete of any `__gadgets_speedtest*.tmp` left by a previously killed run.
+  - **Decisive test** (`harness` compiling the real `DriveSpeedTest.cs`): run 1 cancelled mid-READ at 3 s, then run 2 started immediately — `run1 cancelled=True`, `run2 read=5 samples, no error`, `no orphan temp files`. 4/4 PASS. Proves bug 5's sharing-violation root is gone.
+  - Build **0 errors**; launched `bin\DrivesMeter.exe` (idle state captured — Speed test link present, graph hidden, no "Close graph"). Published + swapped into `bin\`, SHA256 match `CB87FD3E` (350,661 B).
+  - **AVG line follow-up (r44b)**: the ▲read/▼write result line now has an **`AVG`** label on its left and is **hidden at idle** — the container `_spVals` starts `Collapsed`, is shown when a test starts (`OnSpeedTest`), and is re-hidden by `ResetBenchView()` (close/stop/fail). On a **finished** test it stays visible with the final values. Idle capture confirms the line is gone; the separate per-drive **live** rate line (▲/▼ KB/s) is unaffected. Build 0 errors; published + swapped into `bin\`, SHA256 match `5CC1D268`.
+  - **AVG alignment follow-up (r45b)**: `_spVals` converted from a right-aligned `StackPanel` to a **2-column `Grid`** — **`AVG` pinned LEFT** (col 0, Auto), the **▲read / ▼write cells RIGHT-aligned** (col 1 holds a right-aligned StackPanel). Off-screen render at 135 px confirms AVG-left / values-right. Build 0 errors; published + swapped into `bin\`, SHA256 match `F3F34965`.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 15:38:29) drives speed-test close/interrupt/fail bug list → all five fixed this round.
+- (13-12-2026 15:49:00) follow-up: `AVG` label on the left + show the line only during/after a test, hide it on close → done (idle-hidden confirmed).
+
+---
+
+## Task T42: Round-42 UI compaction + speed-test line tweaks
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 15:22:54
+- **Last Updated**: 13-12-2026 15:35:00
+- **Time Spent**: 15m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: [a78098d](https://github.com/HectorBravo/gadgets/commit/a78098d) (code)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Drives speed test** redesign verified in code (`DrivesMeter\MainWindow.cs`): header line = `Speed test` link (left) · live progress (fills) · right-aligned **✕** that hides the bench graph; ✕ is `Collapsed` at start and shown only in the `finally` after a test ends (line ~525), and hidden again the instant a new test starts (line ~465). Results moved to their **own right-aligned line** (`▲` read green / `▼` write yellow). Progress now shows **remaining** seconds of the current 30 s phase via `RemSeconds()` (`read N s` / `write N s`). Values are **live during** the run (running avg × 1024×1024 → B/s through `Fmt.RateU(..., RateUnit.Auto)`), not only at the end.
+  - **CPU**: core-row interline tightened further — load-bar vertical margin `(2,1,2,1)→(2,0,2,0)` and clock-bar `(0,1,1,1)→(0,0,1,0)` (`MainWindow.cs` ~302/307).
+  - **Network speed-test lines**: removed the `SPD ` word from the rates line (now starts `▼`); removed the `Ping ` word from the ping line (now starts `○`); `Last test` → `Last`; `FmtLastRun` forced to **en-US** month so the Last-test date shows `Dec`, not the culture's `Dic`. ALSO the *external-IP* "Last Change" formatter (`FmtLastChange`) is now forced to **en-US** too (user confirmed he wants English): "13/Dec/2026 23:12".
+  - **Digital Clock**: sub-line (date / day / uptime / sync) vertical margin `2→1` for tighter, homogeneous interline.
+  - **All gadgets footer**: "New version available" squeezed from the top — footer grid bottom margin `3,0,3,1→3,0,3,0`, and the ⟳ refresh glyph `FontSize 11→10` so it no longer inflates the footer row above the 9 px update text (`GadgetCore\GadgetWindow.cs`).
+  - Verified: 5 projects build **0 errors**; off-screen window captures of all four gadgets (`docs` scratch) inspected — no clipping, layout as intended. Published FD single-file exes swapped into `bin\` with SHA256 match: CpuMeter `363C8A81` 667089 B, NetworkMeter `82333C54` 753129 B, DrivesMeter `1DA28E14` 346565 B, DigitalClock `6F0FD26D` 330187 B.
+  - Side task this session: verified the `tasks` tool CAN schedule a run on a different provider/model (`hector-cuic` / `qwen4-35b` accepted + executed via run_now), but the tool exposes no way to read that run's output back into this conversation (output lives in the schedules hub). Test schedule deleted afterwards.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 15:22:54) Finish remaining inline vs. spawn sub-agents → "A" (do it inline).
+- (13-12-2026 15:22:54) Clean up subagents / scheduled model test and continue → done (test schedule deleted).
+- (13-12-2026 15:30:00) Standing instruction: **always copy the generated binaries to `bin\` every round** → recorded as the "Deploying to `bin\`" convention in the root README; apply on every future round.
+
+---
+
+## Task T41: Round-41 UI polish batch
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 13-12-2026 05:10:00
+- **Last Updated**: 13-12-2026 06:05:00
+- **Time Spent**: 70m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: [a34f431](https://github.com/HectorBravo/gadgets/commit/a34f431) (log), [7f27aeb](https://github.com/HectorBravo/gadgets/commit/7f27aeb) (graph height / options / clock / speed-test format), [6bb82e5](https://github.com/HectorBravo/gadgets/commit/6bb82e5) (spacing)
+- **Blockers**: none
+- **Findings & Notes**:
+  - Graph height default is now **40** (`GadgetCore\Config.cs` `BaseSettings.GraphHeight`); every slider + every runtime clamp is **20…80** (was 30…240) in Cpu/Network/Drives `OptionsWindow` + their `MainWindow` clamps.
+  - Options window is now **single-instance**: `GadgetWindow.ShowOptionsOnce(Func<Window>)` raises the existing window instead of stacking; all 4 gadgets wired (`OpenOptions = () => ShowOptionsOnce(() => new OptionsWindow(Cfg){Owner=this});`).
+  - Footer ("New version available…") space reduced: footer grid margin `3,2,3,3 → 3,0,3,1`, update-line `FontSize 10 → 9`.
+  - Digital Clock main digits: `Theme.Time 30 → 22.5` (3/4).
+  - **Drives speed test** (this round): result cells use `Fmt.RateU(x, RateUnit.Auto)` = always 4 significant digits distributed 1,3 / 2,2 / 3,1 (user confirmed this over the earlier compact 2-digit idea); `_spRead`/`_spWrite` initialise to `"---"` and reset to `"---"` at test start; the ▲/▼ icon left gap in the speed-test row tightened to **4** via a new optional `MakeRateCell(..., double leftGap = 8)` parameter (live-rate cells keep 8).
+  - **S6–S9 spacing** (screenshot-verified on each gadget): CPU core-row bar vertical margin 2→1 (tighter interline), MHz right margin 2→1 and clock-bar right margin→1 so bar→MHz→% hug; CPU memory row top margin 2→1; Network speed-test section + graphs-toggle top margin 3→1; Drives graphs-toggle 3→1 and drive-rows top 4→2; Digital Clock info/uptime top→2 and sync-row top 6→2 (homogeneous sub-line spacing).
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 05:40:00) Speed-test value digit style → "always 4 digits with the decimal separator; either 3,1 / 2,2 / 1,3" (= existing `Fmt.RateU` Auto scheme; reverts the brief 2-significant-digit experiment).
+
+### Subtasks / Plan
+
+- [x] S1 — Default graph height 40 + slider/clamp range 20…80 for all graph gadgets
+- [x] S2 — Single-instance Options window for all 4 gadgets
+- [x] S3 — Reduce "New version available" footer space
+- [x] S4 — Digital Clock clock font to 3/4 size
+- [x] S5 — Drives speed test: 4-digit value format + "---" placeholders + tighter ▲/▼ gap
+- [x] S6 — CPU core rows: reduce interline space; single space between clock value and % (accounting for "100%"); widen the bar area and push right leaving one-space margin before the clock value (2/3 load + 1/3 clock with a gap)
+- [x] S7 — CPU memory section: reduce line spacing
+- [x] S8 — Network meter: homogeneous interline spacing (notably last-change ↔ speed-test) and margins before/between/after the "Hide individual graphs" + "No low-traffic filter" lines
+- [x] S9 — Drives meter: reduce extra spacing on the two toggle lines; Digital Clock: homogenise the interline spacing of the lines below the digits
+
+### Full Context Notes for AI Agents
+
+> **Purpose**: self-contained knowledge base to resume/restart without other context.
+
+- Working branch: `chore/ai-narrow-gadgets-135`. Base is `main` (T40 per-drive speed test already merged). NOT yet merged back this round; NOT yet published to `bin\` — do the publish + relaunch after S6–S9 land (avoids double-publishing DrivesMeter).
+- Encoding: `.cs` sources under `src\CpuMeter`,`NetworkMeter`,`DrivesMeter` `MainWindow` are UTF-8 **without** BOM; the `OptionsWindow.cs` files are UTF-8 **with** BOM. Preserve exactly when editing bytes (a BOM flip = whole-file diff noise).
+- **Shared**: `GadgetCore\Config.cs` (`GraphHeight=40`), `GadgetCore\GadgetWindow.cs` (`ShowOptionsOnce`, footer margin/font), `GadgetCore\Theme.cs` (`Time=22.5`, `Body=9`, `Title=12`). `Fmt.RateU(v, RateUnit.Auto)` (in `GadgetCore\Fmt.cs`) = auto unit so value ∈ [1,1000), 4 sig digits `0.000`/`00.00`/`000.0`. Uses CURRENT culture → comma decimal on the user's Spanish box (consistent with live rates).
+- **Drives speed test** lives in `src\DrivesMeter\MainWindow.cs` inside `DriveBlock`: fields `_spLink/_spVal/_spRead/_spWrite` (~276-280); speed-test row built ~333-360 (`MakeRateCell("\u25B2", _spRead, 4)` / `"\u25BC", _spWrite, 4`); `OnSpeedTest()` ~415-488 (start sets `_spRead/_spWrite = "---"`, success sets them via `Fmt.RateU(r.ReadAvg/WriteAvg, RateUnit.Auto)`, ~475-476). `MakeRateCell` is ~233 with `leftGap` param feeding the icon `Thickness(leftGap,0,3,0)`. `DriveSpeedTest.Phase()` returns **bytes/second** (confirmed 186/238) so `RateU` unit is correct.
+- **Remaining layout targets**:
+  - CpuMeter `MainWindow.cs`: per-core row builder ~255-330 (`mhz.Text` is the bare MHz number; clock↔% spacing + bar widths), memory/`SetMemLine` ~490-525.
+  - NetworkMeter `MainWindow.cs`: header lines ~128-200 (external IP / country / last-change / speed-test) and the two toggle lines — equalise their interline margins.
+  - DrivesMeter `MainWindow.cs`: the `_graphsToggle` + `_filterToggle` lines (~24-27, built near header) margins.
+  - DigitalClock `MainWindow.cs`: lines below the HH:MM[:SS] (title/date/etc.) interline spacing.
+- Verification approach used so far: `dotnet build -c Release` (all 5 = 0 errors); numeric repro of formatter strings; window screenshot via `GetWindowRect`+`CopyFromScreen` on my own PID (start `-PassThru`, `Stop-Process -Id` only that PID). Note: at startup the Drives Meter hides idle drives (low-traffic filter, no history) so a drive's speed-test row is not on-screen until the drive clears >2 KB/s for ≥2 s — can't force cache-bypassing disk I/O from PowerShell, so live-value screenshots are not captured here (formatter verified numerically instead).
+- DONE (this round): S6–S9 (pixel-level spacing — verify each with a screenshot loop), then `dotnet publish` all 4 FD single-file exes into `bin\` (SHA-match), launch-survive smoke on own PIDs, final log update (T41 done + real commit hash), dedicated `docs(ai):` log commit then push.
+
+## Task T40: Add per-drive Speed test read write benchmark
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 13-12-2026 04:36:00
+- **Last Updated**: 13-12-2026 05:05:00
+- **Time Spent**: 30m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: [631047e](https://github.com/HectorBravo/gadgets/commit/631047e) (log), [04f18a6](https://github.com/HectorBravo/gadgets/commit/04f18a6) (code), [3a5e033](https://github.com/HectorBravo/gadgets/commit/3a5e033) (fix: write-phase slot offset)
+- **Blockers**: none
+- **Findings & Notes**:
+  - Delivered: orange **Speed test** link under each drive's ▲/▼ row (hover "Perform a speed test"), a **live 60-slot graph** (30 s read + 30 s write, one point per second), and inline `▲ read  ▼ write` results using the same `MakeRateCell` layout as the live rates.
+  - **Scope grew mid-round** (user): 10 s → **30 s per phase**, and a live graph was added specifically to reveal sustained-vs-burst behaviour ("some drives start fast and then drop").
+  - **Engine = CrystalDiskMark's method, SEQ-only**: `FILE_FLAG_NO_BUFFERING` (bypasses the System Cache Manager) + `FILE_FLAG_WRITE_THROUGH` + 4 parallel sequential streams over disjoint regions + pseudo-random payload (so drive compression cannot flatter it). **No administrator rights** — only sector alignment is required.
+  - **Why a 1 GiB file measures a 7 GB/s drive**: with the cache bypassed the file is *looped* for the whole phase, so throughput is independent of file size; size is chosen only to respect free space (`min(1 GiB, free/8)`, ≥128 MiB, ≤ free/4) with an Options override. CDM does the same thing as an explicit user setting (16 MiB…8 GiB).
+  - **Measured here** (engine compiled into a throwaway harness): CUSU CV7000-P 2 TB NVMe (`C:`) read **avg 6718 MB/s**, steady 6680–6797 across all 30 s (spec 7000); write **burst 5180 → collapse 607 MB/s** as the SLC cache exhausted, recovering to ~1950 MB/s TLC, **honest avg 3249**. HDD (`D:`, ST10000VN0004) read 115 / write 121 MB/s with genuine stall/burst variance. 30+30 samples every run.
+  - That NVMe write curve is the exact justification for the graph: the headline number alone would have claimed 5180.
+  - `LineGraph` gained **NaN-gap awareness** (scale ignores non-finite values; polyline breaks and restarts) so the write series does not draw during the read phase of the shared axis.
+  - **Bug caught by self-review after the first push** (`3a5e033`): `_benchWriteOff` was only assigned *after* the `await`, so during the very first run the write phase wrote into slots 0-29 — **on top of the read series**, leaving the right half blank. Now latched on the first write sample (`if (_benchWriteN == 0) _benchWriteOff = _benchReadN;`), which also handles a read phase cut short by Stop. Verified with an 8-case slot-arithmetic harness (full / stopped mid-read / short read + write / second run — all PASS). Lesson: an off-screen render of the shared control does **not** validate the caller's index arithmetic.
+  - The link doubles as **Stop test** while running (60 s must not be a hostage); cancellation stops the streams and the temp file is deleted in `finally` on every path (verified — no leftovers on any probed folder).
+  - Dropped a `Directory.CreateDirectory` from the probe: the gadget must not invent folders on a user's volume.
+  - **`bin\` latent trap found & fixed**: stale loose `DrivesMeter.dll`/`System.Management.dll` + `*.deps.json` from an older non-single-file publish sat beside the exes (the 54 KB stale DLL had **none** of the new code). Proved all four exes run 4/4 with every loose file renamed away, then deleted them — `bin\` is now only the 4 exes + `speedtest.*`.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 04:36:00) Read method — raw physical-sector read needs administrator rights and fails on a mounted volume; safe file-based or elevated raw? → *"How do programs like CrystalDiskMark do it? I want to mimic it"* → implemented CrystalDiskMark's file-based direct-I/O method (no elevation).
+- (13-12-2026 04:45:00) Random 4 K workloads too? → *"Just sequential read/write, no need for 4K"* → SEQ only.
+- (13-12-2026 04:50:00) Temp-file size ("my NVMe reads 7000 MB/s so a 1 GB file won't be enough; how does that program know the size?") → answered: size is irrelevant to throughput because the file is looped; CDM exposes it as a user setting and checks free space. Auto-sizing + Options override shipped.
+- (13-12-2026 04:52:00) Duration + graph → *"I want a graph moving when doing the speed test… indeed i'd like to do a 30 seconds test of read and 30 seconds of write"* → 30 s per phase with a live per-second graph.
+
+### Subtasks / Plan
+
+- [x] Subtask 1 — Add the "Speed test" link line per drive (orange + hover "Perform a speed test"), network-style layout
+- [x] Subtask 2 — Implement the async direct-I/O benchmark (read + write phases) with running state, progress text and a cancel/reentrancy guard
+- [x] Subtask 3 — Show resulting read/write speeds inline (network-style) and delete the temp file on every exit path
+- [x] Subtask 4 — (added) Live per-second benchmark graph on a shared 60-slot axis; required NaN-gap support in `LineGraph`
+- [x] Subtask 5 — (added) 30 s per phase + Options tab for automatic/override temp-file size
+
+### Full Context Notes for AI Agents
+
+> **New file `src/DrivesMeter/DriveSpeedTest.cs`** (`internal static class`, **no unsafe context**): P/Invokes `CreateFileW`, `ReadFile`, `WriteFile`, `SetFilePointerEx`, `SetEndOfFile`, `CloseHandle`. `SecondsPerPhase = 30`, `BlockSize = 1 MiB`, `Streams = 4`, `Align = 4096`.
+> `RunAsync(letter, sizeMbOverride, Action<bool,double> onSample, CancellationToken)` → `DriveSpeedResult{Ok,Cancelled,Error,FileBytes,ReadAvg,WriteAvg,ReadPerSec,WritePerSec}`. Sequence: probe writable dirs (`<X>\Temp`, `<X>\Users\Public`, `<X>\`) **without creating them** (C:\ root is not writable for standard users) → create+pre-fill with `NO_BUFFERING|WRITE_THROUGH` → READ phase → WRITE phase → `finally { File.Delete }`.
+> `Phase(...)` starts 4 `Thread`s (`StreamLoop`), each with **its own handle** (own file pointer ⇒ no positional I/O), wrapping at its region end; a sampler loop adds exactly one MB/s sample per ~1 s and invokes `onSample`.
+> Alignment: `AlignedBuf` over-allocates `size + 4096`, pins with `GCHandle`, and uses the first 4096-aligned address — the OS requires the **buffer address** itself to be sector-aligned. `NativeMemory.AlignedAlloc` was abandoned (returns `void*`, needs `unsafe`).
+> **`MainWindow.cs` / `DriveBlock`**: new fields `_letter` (previously an unused ctor param), `_spLink/_spRead/_spWrite/_spVal`, `_benchGraph` (collapsed until first run), `_benchRead/_benchWrite` (NaN-filled `double[2*SecondsPerPhase]`), `_benchReadN/_benchWriteN/_benchWriteOff`, `_benchCts`, `_sizeMb` (from `cfg.SpeedTestSizeMb` in `Update`). `PushBench()` re-feeds `SetSeries` so the graph repaints live. Samples marshal via `System.Windows.Application.Current.Dispatcher` — **`Dispatcher` is NOT accessible from the nested `DriveBlock`** (it is not a `DispatcherObject`; that was a real compile error). `SpeedTestSizeMb` (0 = auto) lives in `Settings.cs`.
+> **`GadgetCore/LineGraph.cs`**: the vertical scale skips non-finite values and the polyline `BeginFigure`s again after a gap — required for the two-phase benchmark series, generally useful for sparse series.
+> **Harness patterns worth recreating**: (a) a console project that `<Compile Include>`s `DriveSpeedTest.cs` (self-contained, BCL only) to run real benchmarks; (b) a WPF harness with an explicit `[STAThread] Main` — **top-level statements are MTA and throw** when constructing WPF objects.
+> **Deployment gotchas**: strings in a single-file exe live on the UTF-16 `#US` heap and may start at **odd byte offsets**, so a whole-file Unicode decode gives false negatives — use a byte-pattern search. Single-file FD exes need **no** loose `*.dll`/`*.deps.json`; a stale one beside the exe is a genuine "my fix didn't appear" trap (now deleted from `bin\`).
+
+---
+
+## Task T39: Padding halved + network speed test label date flag spd ping dynamic country
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 04:25:00
+- **Last Updated**: 13-12-2026 04:36:00
+- **Time Spent**: 11m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: [6c16342](https://github.com/HectorBravo/gadgets/commit/6c16342) (code)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **All gadgets — halve the left/right padding** (distance from panel edge to text). Root StackPanel horizontal margins: CpuMeter `5→2.5`, Network `8→4`, Drives `8→4`, DigitalClock `6→3`; shared footer margin (GadgetWindow) `6→3` so the build line aligns. Vertical kept.
+  - **Network Speed-test header** — `"Speed Test"` bold → `"Speed test"` normal weight.
+  - **Network "Last Change"** — `dd MMM yyyy HH:mm:ss` → `dd/MMM/yyyy HH:mm` (title-cased month): "13/Dic/2026 23:12".
+  - **Network Country** — flag right margin `0→3` (one space before the value); added `FitCountryValue()` that measures the line and shrinks ONLY the value Run (Body→down to 5pt) so a long name (e.g. "Bosnia and Herzegovina") fits on one line instead of wrapping. Verified: "Spain"→9, "Bosnia and Herzegovina"→7.5.
+  - **Network SPD + Ping lines** — removed the extra spaces before the ▲/▼ separators (3→1 and 2→1); reduced the rate decimals from `0.00` to `0.0` (latency was already 0.0).
+  - **Verified** by renders: `cpu_pad.png` (halved padding, full CpuMeter window) and `net_r39.png` (country short+long/flag+space, date format, Speed test normal/lowercase, SPD/Ping single-space 1-decimal). All 5 projects 0 errors; all 4 exes republished + swapped into bin with SHA match (CpuMeter BE49DED8, NetworkMeter 6157CDE3, DrivesMeter 88024344, DigitalClock D4A4F407); launch-survive 4/4 (individual).
+  - **NOTE** — the per-drive Speed test also requested in this round was split out to a separate open task, [T40](#task-t40-add-per-drive-speed-test-read-write-benchmark).
+
+---
+
+## Task T38: Update banner shorter text with click-to-update as hover tooltip
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 04:10:00
+- **Last Updated**: 13-12-2026 04:13:00
+- **Time Spent**: 5m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: [2c8bb6a](https://github.com/HectorBravo/gadgets/commit/2c8bb6a) (code)
+- **Blockers**: none
+- **Findings & Notes**:
+  - `UpdateNotifier.UpdateLineProvider` now returns just `"New version available"` (was `"New version available — click to update"`).
+  - `GadgetWindow.RefreshUpdateLineVisibility`: the update branch sets `_updateLine.ToolTip = "Click to update"`; the status and idle/build-stamp branches set it to `null`, so the hint only appears on hover when an update is actually pending. Click behaviour is unchanged (`MouseLeftButtonUp → OnUpdateClick`, still the r35 always-latest re-check).
+  - Verified: focused render shows the banner as "New version available". Builds + publish + smoke shared with T37 (all 5 projects 0 errors; 4 exes swapped into bin with SHA match; individual launch-survive 4/4).
+
+---
+
+## Task T37: Graph label font and CPU and network layout tweaks
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 03:58:00
+- **Last Updated**: 13-12-2026 04:06:00
+- **Time Spent**: 8m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: [9d2ee3d](https://github.com/HectorBravo/gadgets/commit/9d2ee3d) (code)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Graph max-value label (all gadgets)** — `LineGraph.DrawLabel` used `Theme.Mono` @ `LabelFontSize=11`; now `Theme.Ui` (Segoe UI) @ `Theme.Body` (=9), i.e. the same face and size as the "Memory" header in CpuMeter. `LabelFontSize` const → `Theme.Body`. Applies to every gadget graph.
+  - **CPU processor name** — removed the down-only `Viewbox` that shrank long names (dual Xeons) onto one unreadable line; `_cpuName` is now `TextWrapping.Wrap` added directly. Render shows the 12700K name wrapping to two lines.
+  - **CPU counts** — `"{N} threads"` → `"{N} thr"`.
+  - **Network interface description line** (`_descLine`, e.g. "Realtek Gaming 2.5GbE…", "WireGuard Tunnel") — font `11` → `Theme.Body` so it matches the connection-name line above it ("Ethernet 3", "bestia").
+  - **Network Speed-Test links** — separator `"  ·  "` → `" · "` (was visually too wide).
+  - **Network Country flag** — `20×13` → `10×6.5` (half), `VerticalAlignment Center→Bottom` (was floating high), `Margin 5,0,4,0 → 1,0,0,0` (removed the extra gap so the flag is snug between "Country " and the value).
+  - **Network External-IP refresh icon** — right margin `6 → 2` (tighter to the "External" word).
+  - **Verified** by renders `cpu.png` (CPU) and `net_elem.png` (network elements + banner). Publish + smoke shared with T38.
+
+---
+
+## Task T36: Digital Clock — flush-left Sync-time link, "Uptime" label, no colons on Day/Week/Quarter
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 03:52:00
+- **Last Updated**: 13-12-2026 03:57:00
+- **Time Spent**: 5m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: [9e2029c](https://github.com/HectorBravo/gadgets/commit/9e2029c) (code)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Sync-time alignment**: the `🕙` emoji `TextBlock` (Text `"\uD83D\uDD59"`) renders no visible glyph in the gadget font but still occupies a cell before `" Sync time"`, pushing the link right so it looked un-left-aligned. Removed the emoji child and the leading space — the link text is now flush left (verified: it lines up with the date/info/uptime rows).
+  - **Uptime label**: `"UT Current: "` → `"Uptime "` (the value from `Sampler.FmtUptime` is `"5d 3h 2m 15s"`), so the line reads `Uptime 5d 3h 2m 15s`.
+  - **Colons dropped** on the info line: `Day: N`→`Day N`, `Week: N`→`Week N`, `Quarter: N`→`Quarter N`.
+  - **Verified** by off-screen render (`clk_rows.png`): Sync time flush-left, `Uptime 5d 3h 2m 15s`, `Day 347  Week 50  Quarter 4`. All 5 projects build 0 errors; DigitalClock republished (329,675 B, SHA8 `E6596668`) and swapped into `bin\` with hash match; launch-survive smoke 8 s (own PID only, user's running instance untouched).
+  - **Clock anomaly (not caused by this change):** T35/T34 record Last-Updated ~04:20–04:35 while the real wall clock is now 03:56 — this machine's clock drifted backwards between sessions (the very reason the Digital Clock has the r33 passive NTP drift monitor). The completed table is ordered newest-session-first; T36 is the most recent. Timestamps are left as recorded rather than silently rewritten.
+
+---
+
+## Task T35: Restore update banner (no build tag), always-update-to-latest on click, CPU clock-line & counts spacing
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#0969da;color:#fff;padding:2px 8;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 04:20:00
+- **Last Updated**: 13-12-2026 04:35:00
+- **Time Spent**: 30m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: [6563acc](https://github.com/HectorBravo/gadgets/commit/6563acc) (code), [21ec289](https://github.com/HectorBravo/gadgets/commit/21ec289) (log)
+- **Blockers**: none
+- **Findings & Notes**:
+  - the user did NOT want the update banner removed — only the build identifier shown in brackets (e.g. `(20261210_0510)`). Restored: uncommented `new UpdateNotifier<…>` in all 4 `MainWindow`s (as `_ = new …` to avoid an unused-local warning), un-hid the ⟳ manual-check button, and changed the line text from `"New version available ({tag}) — click to update"` to `"New version available — click to update"` (no build tag).
+  - **Always-latest fix**: `UpdateNotifier.CheckAsync` already returns the newest release and the 30-min periodic check updates `_info`, but `OnUpdateClick` downloaded the possibly-stale cached `_info`. Fixed: `OnUpdateClick` now re-runs `CheckAsync()` at click time and prefers the fresh result (falls back to cache if offline), so a release published after the last detection is still applied.
+  - **CPU clock-line jitter**: the "Avg" label moved as the highest-clock number changed digit count. Fixed by rendering the two clock numbers (`PHighestMhz`/`PAvgMhz`, `EHighestMhz`/`EAvgMhz`) in a **fixed 4-char monospace field** (`.PadLeft(4)` + `FontFamily = Theme.Mono`) so the field width is constant regardless of value (matches the mono MHz column in the core rows).
+  - **CPU counts double-spacing**: the separators before "N threads" and "N E-cores" were `"  "` (two spaces) → reduced to a single `" "`. (The socket-name→first-stat gap was left as-is; not flagged.)
+  - **Verification**: all 5 projects build 0 errors; off-screen CPU render (scale 1.0) shows `⟳ New version available — click to update` (no tag) + `CPU0 8 P-cores 8 threads 4 E-cores` (single) + `P CLK High 3662 Avg 983` / `E CLK High 1872 Avg 978` (mono, fixed field). The update apply path (download/swap) was NOT exercised (it would shut the app down and replace files).
+
+---
+
+## Task T34: Digital Clock passive NTP drift monitor (every 5 min, notice when > 2 s off)
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 13-12-2026 03:50:00
+- **Last Updated**: 13-12-2026 04:05:00
+- **Time Spent**: 25m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: [5dc5f0e](https://github.com/HectorBravo/gadgets/commit/5dc5f0e) (code), [aeb5cf0](https://github.com/HectorBravo/gadgets/commit/aeb5cf0) (log)
+- **Blockers**: none
+- **Findings & Notes**:
+  - New passive drift monitor on the Digital Clock: a `DispatcherTimer` (`_driftTimer`) queries NTP **every 5 min** (first tick ~15 s after startup) via `SntpClient.QueryAsync(Cfg.Data.NtpServer)`. It is **read-only** — it never calls `SetSystemTime`; correcting the clock is still only via the "Sync time" link.
+  - When `|offset| > DriftThresholdSeconds` (2 s) it writes a small notice on the existing Sync status line: `clock off +2.3s` in `Theme.Yellow`. When back within 2 s it clears **only** its own auto notice (tracked by `_driftNoticeShown`) and never a manual result.
+  - A fresh manual sync suppresses the auto notice for 60 s (`_manualUntil`) so the two don't fight; `_syncStatus.Foreground` is now explicitly set per path (Muted for manual/result, Yellow for drift). Network failures are swallowed (never nag about drift we couldn't measure). Registered via `RegisterPausableTimer`.
+  - **Verification**: all 5 projects build 0 errors; live-run of the new `bin\DigitalClock.exe` for 20 s (past the 15 s first tick) stayed alive — the real NTP query path runs without crashing (own PID only). Render harness reflection-injected the drift string to confirm placement: `🕙 Sync time  clock off +2.3s` (yellow value), one line, left-aligned, fits the 137px panel. Real >2 s drift can't be forced without moving the OS clock, so the yellow notice visual was verified by injection, not a live offset.
+
+---
+
+## Task T33: Narrow all gadgets to one icon column (135), remove update banner, left-align CPU/sync lines, fix clock sync revert
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#0969da;color:#fff;padding:2px 8;border-radius:12px;font-size:12px;">refactor</span>
+- **Created**: 13-12-2026 03:20:00
+- **Last Updated**: 13-12-2026 03:40:00
+- **Time Spent**: 1h 20m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: [c8f1db1](https://github.com/HectorBravo/gadgets/commit/c8f1db1) (code), [eac9e3c](https://github.com/HectorBravo/gadgets/commit/eac9e3c) (log)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Width**: `GadgetWindow.GadgetWidth` 128 → **135** (one desktop-icon column). All four gadgets render 137px (=135 + 1px border) at scale 1.0. NOTE: the user's earlier "194px" was NOT a layout bug — CpuMeter had a saved **150% scale** (128×1.5≈194); the layout Grid is always exactly `GadgetWidth` DIP. Verified via a visual-tree probe that forced `_scale` to 1.0.
+  - **Homogeneous fonts** (from the same narrowing task): `Theme.Body=9`, `Theme.Title=12`, `Theme.Time=30`; the CPU per-processor info lines each sit in a **DownOnly Viewbox** (`AddInfo`) so a line wider than the panel auto-shrinks to ONE line instead of clipping — also future-proofs long dual-Xeon model/count strings. The comment describing this trick existed but was never implemented; implemented now.
+  - **CPU reductions this round**: base/turbo 1-decimal + single class letter + single space (`P Base 3.6 GHz Turbo 4.9 GHz`); RAM/Commit/Swap drop the used-value unit + colon, shared unit, 1-decimal (`RAM 27.9 / 127.7 GB`) via new CPU-local `MemPair` (Drives meter untouched on `Fmt.Bytes`); cache single-spaced.
+  - **Left-align**: CPU P CLK / E CLK / cache lines were being centred by the Viewbox → set `HorizontalAlignment=Left`. DigitalClock **Sync time** link left-aligned.
+  - **Update banner removed** (user request): commented out the `new UpdateNotifier<…>` construction in all 4 `MainWindow`s (no auto-check, no flashing "New version available"), and hid the ⟳ manual-check button (`Visibility.Collapsed`). Footer now shows only the build stamp.
+  - **Clock sync revert bug — root cause**: `TimeSync.ApplyOffset` tried `w32tm /resync /force` FIRST, which **ignores the offset measured against the user's configured NTP server** and resyncs to the Windows Time service's own peer — a different/often-absent source — so successive presses jumped to different times. Removed the `TryResyncViaService()` path; only the direct `SetSystemTime(DateTime.UtcNow + offset)` (with the existing ±15 min + year-range guards) is used now → deterministic, a second press measures ~0 → no-op.
+  - **Verification**: all 5 projects build 0 errors; off-screen render harness (forces scale 1.0) inspected for all four gadgets — widths 137, CPU info lines + memory left-aligned and fitting, sync link left-aligned, no update banner. The apply paths of SetSystemTime were NOT exercised (would move the OS clock); logic reviewed + built only.
+
+---
+
 
 ## Task T32: Align per-gadget READMEs with current behavior (Options tabs, graph axis, clock sources)
 
@@ -1466,6 +1994,25 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 16:44:33 | [T50: Round 51 — aggregate option placement: network on top, drives label reverted](#task-t50-round-51--aggregate-option-placement-network-on-top-drives-label-reverted) | <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">chore</span> | 1/1 | 4m |
+| 13-12-2026 16:33:18 | [T49: Round 50 — aggregated traffic becomes opt-in (network + drives)](#task-t49-round-50--aggregated-traffic-becomes-opt-in-network--drives) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 8m |
+| 13-12-2026 16:33:11 | [T48: Round 49 — Digital Clock: week-number start day (Monday default)](#task-t48-round-49--digital-clock-week-number-start-day-monday-default) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 22m |
+| 13-12-2026 16:11:38 | [T47: Round 48 — CPU: strip "(R)"/"(TM)" from the processor name](#task-t47-round-48--cpu-strip-rtm-from-the-processor-name) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 1/1 | 6m |
+| 13-12-2026 16:10:46 | [T46: Round 47 — drives: real-time R/W directly above the per-drive graph](#task-t46-round-47--drives-real-time-rw-directly-above-the-per-drive-graph) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 6m |
+| 13-12-2026 15:58:45 | [T45: Round 46 — drives: a running speed test must survive another drive appearing](#task-t45-round-46--drives-a-running-speed-test-must-survive-another-drive-appearing) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 12m |
+| 13-12-2026 15:51:43 | [T44: Round 45 — network speed-test header: "Speed test" is the run link](#task-t44-round-45--network-speed-test-header-speed-test-is-the-run-link) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 8m |
+| 13-12-2026 15:38:29 | [T43: Round 44 — drives speed-test close/interrupt/fail state-machine fixes](#task-t43-round-44--drives-speed-test-closeinterruptfail-state-machine-fixes) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 15m |
+| 13-12-2026 15:22:54 | [T42: Round-42 UI compaction + speed-test line tweaks](#task-t42-round-42-ui-compaction--speed-test-line-tweaks) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 15m |
+| 13-12-2026 05:10:00 | [T41: Round-41 UI polish batch](#task-t41-round-41-ui-polish-batch) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 9/9 | 70m |
+
+| 13-12-2026 04:36:00 | [T40: Per-drive Speed test (30 s read + 30 s write) with live graph](#task-t40-add-per-drive-speed-test-read-write-benchmark) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 5/5 | 30m |
+| 13-12-2026 04:25:00 | [T39: Padding halved + network speed-test label/date/flag/SPD-Ping + dynamic country](#task-t39-padding-halved-plus-network-speed-test-label-date-flag-spd-ping-dynamic-country) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 11m |
+| 13-12-2026 04:10:00 | [T38: Update banner shorter text, click-to-update as hover](#task-t38-update-banner-shorter-text-with-click-to-update-as-hover-tooltip) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 2/2 | 5m |
+| 13-12-2026 03:58:00 | [T37: Graph label font + CPU wrap/thr + network flag/fonts](#task-t37-graph-label-font-and-cpu-and-network-layout-tweaks) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 7/7 | 8m |
+| 13-12-2026 03:52:00 | [T36: Digital Clock — flush-left Sync-time link, "Uptime" label, no colons on Day/Week/Quarter](#task-t36-digital-clock--flush-left-sync-time-link-uptime-label-no-colons-on-dayweekquarter) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 5m |
+| 13-12-2026 04:20:00 | [T35: Restore update banner (no build tag), always-update-to-latest on click, CPU clock-line & counts spacing](#task-t35-restore-update-banner-no-build-tag-always-update-to-latest-on-click-cpu-clock-line--counts-spacing) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 30m |
+| 13-12-2026 03:50:00 | [T34: Digital Clock passive NTP drift monitor (every 5 min, notice when > 2 s off)](#task-t34-digital-clock-passive-ntp-drift-monitor-every-5-min-notice-when--2-s-off) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 4/4 | 25m |
+| 13-12-2026 03:20:00 | [T33: Narrow all gadgets to one icon column (135), remove update banner, left-align CPU/sync lines, fix clock sync revert](#task-t33-narrow-all-gadgets-to-one-icon-column-135-remove-update-banner-left-align-cpusync-lines-fix-clock-sync-revert) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">refactor</span> | 8/8 | 1h 20m |
 | 10-12-2026 06:14:44 | [T32: Align per-gadget READMEs with current behavior (Options tabs, graph axis, clock sources)](#task-t32-align-per-gadget-readmes-with-current-behavior-options-tabs-graph-axis-clock-sources) | <span style="background-color:#8250df;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span> | 3/3 | 15m |
 | 10-12-2026 06:05:00 | [T31: Add gadget screenshots (docs/screenshots, Git LFS) to root + each per-gadget README; Network Meter published un-blurred per user decision](#task-t31-add-gadget-screenshots-to-readmes) | <span style="background-color:#8250df;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span> | 1/1 | 15m |
 
