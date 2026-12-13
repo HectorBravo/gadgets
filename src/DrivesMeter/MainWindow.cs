@@ -279,14 +279,9 @@ public class MainWindow : GadgetWindow<DrivesSettings>
         private readonly TextBlock _spWrite = new() { Text = "---" };
         private readonly TextBlock _spVal = new();
         private readonly TextBlock _spClose = new();   // "Close graph" hides the benchmark result (visible only after a finished run)
-        // r44: the ▲read / ▼write result line (with its "AVG" label) — collapsed at idle,
-        // shown while a test runs / is finished, and hidden again when the graph is closed.
-        private readonly StackPanel _spVals = new()
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Visibility = Visibility.Collapsed,
-        };
+        // r45: full-width row — "AVG" pinned LEFT, the ▲read / ▼write cells RIGHT.
+        // Collapsed at idle, shown while a test runs / is finished, hidden on close.
+        private readonly Grid _spVals = new() { Visibility = Visibility.Collapsed };
 
 
         public DriveBlock(string letter)
@@ -380,14 +375,19 @@ public class MainWindow : GadgetWindow<DrivesSettings>
 
             Root.Children.Add(spRow);
 
-            // results line: "AVG" label + ▲ read + ▼ write on their OWN line, right-aligned.
-            // Hidden until a test runs (r44 drives) — the values stay live during the run and
-            // are kept at the end; the whole line re-hides when the graph is closed.
+            // results line: "AVG" pinned LEFT, ▲ read + ▼ write RIGHT-aligned (r45 drives).
+            // Hidden until a test runs; values stay live during the run and are kept at the
+            // end; the whole line re-hides when the graph is closed.
             _spRead.Foreground = Theme.Green;             // read → green (#D7)
             _spWrite.Foreground = Theme.Yellow;           // write → yellow (#D7)
-            _spVals.Children.Add(new TextBlock { Text = "AVG", FontSize = Theme.Body, Foreground = Theme.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
-            _spVals.Children.Add(MakeRateCell("\u25B2", _spRead, 4));
-            _spVals.Children.Add(MakeRateCell("\u25BC", _spWrite, 4));
+            _spVals.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });   // AVG (left)
+            _spVals.ColumnDefinitions.Add(new ColumnDefinition());                              // fills, pushes cells right
+            var spValsAvg = new TextBlock { Text = "AVG", FontSize = Theme.Body, Foreground = Theme.White, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(spValsAvg, 0); _spVals.Children.Add(spValsAvg);
+            var spValsRight = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            spValsRight.Children.Add(MakeRateCell("\u25B2", _spRead, 4));
+            spValsRight.Children.Add(MakeRateCell("\u25BC", _spWrite, 4));
+            Grid.SetColumn(spValsRight, 1); _spVals.Children.Add(spValsRight);
             Root.Children.Add(_spVals);
 
             // ── benchmark graph: live during a speed test, then kept so the shape stays
