@@ -5,7 +5,48 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 48 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 49 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T49: Round 50 — aggregated traffic becomes opt-in (network + drives)
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 13-12-2026 16:33:18
+- **Last Updated**: 13-12-2026 16:40:00
+- **Time Spent**: 8m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending (this commit)
+- **Blockers**: none
+- **Findings & Notes**:
+  - The network meter had NO option for the aggregate group (it was always shown when >1 interface); the drives meter had `ShowGraph` but it only gated the **graph**, not the "Aggregated" header + ▲/▼ totals row.
+  - `src\NetworkMeter\Settings.cs`: new `ShowAggregate = false` (off by default).
+  - `src\DrivesMeter\Settings.cs`: `ShowGraph` default flipped `true → false`.
+  - `src\NetworkMeter\MainWindow.cs:503` / `src\DrivesMeter\MainWindow.cs:218`: visibility is now opt-in driven —
+    `(Cfg.Data.ShowAggregate || !showGraphs)` and `(Cfg.Data.ShowGraph || !Cfg.Data.ShowPerDriveGraph)`.
+    The r13/r20 safety rule is PRESERVED: the group is force-shown when individual graphs are hidden and only one
+    interface/drive is shown, so the gadget never ends up with no graph at all. In the drives meter the header +
+    totals row are now gated by `showAgg` too (previously only the graph was).
+  - Options: network gains "Show aggregated traffic" on the Graphs tab; the drives label now reads
+    "Show aggregate graph (all drives) — off by default".
+  - **Migration note**: the user's saved configs do NOT contain the new keys, so System.Text.Json leaves the
+    property default ⇒ both gadgets start with the aggregate hidden, as requested. No migration flag needed.
+  - **Verified**: all 5 projects 0 errors; off-screen render of the REAL options windows (temp config stores,
+    the user's config never touched) confirms network "Show aggregated traffic" `checked=False` and drives
+    "Show aggregate graph (all drives) — off by default" `checked=False` with per-drive graphs still `True`.
+  - Published + swapped into `bin\` (SHA-matched): NetworkMeter 753,129 B `365A7011`, DrivesMeter 350,661 B `4B4E44E8`.
+    CpuMeter/DigitalClock were running from `bin\` but are unaffected (not republished), so no process was killed.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 16:33:18) network: option to show/hide aggregated traffic, non default; same for drives meter → done.
 
 ---
 
@@ -1924,6 +1965,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 16:33:18 | [T49: Round 50 — aggregated traffic becomes opt-in (network + drives)](#task-t49-round-50--aggregated-traffic-becomes-opt-in-network--drives) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 8m |
 | 13-12-2026 16:33:11 | [T48: Round 49 — Digital Clock: week-number start day (Monday default)](#task-t48-round-49--digital-clock-week-number-start-day-monday-default) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 22m |
 | 13-12-2026 16:11:38 | [T47: Round 48 — CPU: strip "(R)"/"(TM)" from the processor name](#task-t47-round-48--cpu-strip-rtm-from-the-processor-name) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 1/1 | 6m |
 | 13-12-2026 16:10:46 | [T46: Round 47 — drives: real-time R/W directly above the per-drive graph](#task-t46-round-47--drives-real-time-rw-directly-above-the-per-drive-graph) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 6m |
