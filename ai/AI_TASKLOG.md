@@ -5,7 +5,40 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 47 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 48 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T48: Round 49 — Digital Clock: week-number start day (Monday default)
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 13-12-2026 16:33:11
+- **Last Updated**: 13-12-2026 16:55:00
+- **Time Spent**: 22m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending (this commit)
+- **Blockers**: none
+- **Findings & Notes**:
+  - User wanted an option for **when the week starts** (to count the week number), default **Monday** — not a weekday-name toggle.
+  - `Settings.cs`: added `DayOfWeek WeekStartDay = DayOfWeek.Monday`.
+  - `Sampler.cs`: added `ClockSnapshot.WeekNumber(DayOfWeek weekStart)` — counts weeks from the chosen start day (counter resets on each `weekStart`; week 1 = first week containing a `weekStart` day). The old `IsoWeek` used the static `ISOWeek.GetWeekOfYear` which is **always Monday** and ignored the setting.
+  - `MainWindow.cs:279`: display now uses `s.WeekNumber(opt.WeekStartDay)` instead of `s.IsoWeek`.
+  - `OptionsWindow.cs`: added a "Week starts on:" radio group (Monday/Sunday) on the **Format** tab, saved immediately.
+  - **Verified**: brute-force test across 2023–2027 (every day, both week starts) = **0 fails**; today (Sun 2026-12-13) → Mon=49, Sun=50, ISO=50. Options render confirmed (Monday selected by default).
+  - **Note**: several `editor` tool calls in this round silently no-op'd (returned success but didn't write) — caught each by re-reading from disk with `Select-String` and re-applying. Always verify edits landed.
+  - Published + swapped into `bin\DigitalClock.exe` (SHA `BABC54F1`); the user's running instance (PID 31328) was stopped to unlock the file and must be relaunched.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 16:33:11) week-start option default Monday → done.
+- (13-12-2026 16:55:00) clarified: option is for **when the week starts** to count the week number, not the weekday name → week-number calc now honors `WeekStartDay`.
 
 ---
 
@@ -1891,6 +1924,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 16:33:11 | [T48: Round 49 — Digital Clock: week-number start day (Monday default)](#task-t48-round-49--digital-clock-week-number-start-day-monday-default) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 22m |
 | 13-12-2026 16:11:38 | [T47: Round 48 — CPU: strip "(R)"/"(TM)" from the processor name](#task-t47-round-48--cpu-strip-rtm-from-the-processor-name) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 1/1 | 6m |
 | 13-12-2026 16:10:46 | [T46: Round 47 — drives: real-time R/W directly above the per-drive graph](#task-t46-round-47--drives-real-time-rw-directly-above-the-per-drive-graph) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 6m |
 | 13-12-2026 15:58:45 | [T45: Round 46 — drives: a running speed test must survive another drive appearing](#task-t45-round-46--drives-a-running-speed-test-must-survive-another-drive-appearing) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 12m |
