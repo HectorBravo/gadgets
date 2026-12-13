@@ -5,7 +5,33 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 43 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 44 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T44: Round 45 — network speed-test header: "Speed test" is the run link
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 13-12-2026 15:51:43
+- **Last Updated**: 13-12-2026 15:54:00
+- **Time Spent**: 8m
+- **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
+- **Commit(s)**: pending (this commit)
+- **Blockers**: none
+- **Findings & Notes**:
+  - `src\NetworkMeter\MainWindow.cs` header row reworked (r45 net-a): the **"Speed test"** title is now itself the orange left-aligned link that runs the internal test (`spHdr` carries the `runLink` handler + orange/greyed colour + hand cursor + tooltip). The separate **"Run test"** TextBlock and the **" · "** separator were removed; **"Web test"** stays as an orange right-aligned link opening speedtest.net.
+  - Build **0 errors**; published FD single-file exe → `bin\`, SHA256 match `C3CB6B30`; idle capture confirms "Speed test" (orange, left) + "Web test" (orange, right) with no "Run test"/dot.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 15:51:43) make "Speed test" the run link (drop "Run test" + dot), keep "Web test" right-aligned → done.
 
 ---
 
@@ -1782,6 +1808,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 15:51:43 | [T44: Round 45 — network speed-test header: "Speed test" is the run link](#task-t44-round-45--network-speed-test-header-speed-test-is-the-run-link) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 8m |
 | 13-12-2026 15:38:29 | [T43: Round 44 — drives speed-test close/interrupt/fail state-machine fixes](#task-t43-round-44--drives-speed-test-closeinterruptfail-state-machine-fixes) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 15m |
 | 13-12-2026 15:22:54 | [T42: Round-42 UI compaction + speed-test line tweaks](#task-t42-round-42-ui-compaction--speed-test-line-tweaks) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 15m |
 | 13-12-2026 05:10:00 | [T41: Round-41 UI polish batch](#task-t41-round-41-ui-polish-batch) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 9/9 | 70m |
