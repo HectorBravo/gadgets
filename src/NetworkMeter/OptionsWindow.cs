@@ -136,6 +136,7 @@ public class OptionsWindow : OptionsWindowBase
             cfg.Data.HistorySeconds = Math.Round(v);
             cfg.Save();
         }, " s"));
+        gp.Children.Add(Check("Show aggregated traffic", cfg.Data.ShowAggregate, v => { cfg.Data.ShowAggregate = v; cfg.Save(); }));
         AddTab("Graphs", gp);
 
         // Units tab (#N2)
