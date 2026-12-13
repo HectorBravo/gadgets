@@ -336,15 +336,6 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             Grid.SetColumn(_bar, 1); totalRow.Children.Add(_bar);
             Root.Children.Add(totalRow);
 
-            // read/write line (green ▲ reads / yellow ▼ writes — #D7), clustered at the right
-            // edge like the network per-interface rates row (drives-a r12)
-            var rwLine = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 1, 0, 0) };
-            _readVal.Foreground = Theme.Green;
-            _writeVal.Foreground = Theme.Yellow;
-            rwLine.Children.Add(MakeRateCell("\u25B2", _readVal));
-            rwLine.Children.Add(MakeRateCell("\u25BC", _writeVal));
-            Root.Children.Add(rwLine);
-
             // ── per-drive Speed test (T40): orange link-style label on the left, results in
             //    the same ▲/▼ rate cells as the live row above. Mirrors the network meter's
             //    "Speed test … Run test" header line, so both gadgets read alike.
@@ -409,6 +400,16 @@ public class MainWindow : GadgetWindow<DrivesSettings>
             _benchGraph.Margin = new Thickness(0, 3, 0, 0);
             _benchGraph.Visibility = Visibility.Collapsed;
             Root.Children.Add(_benchGraph);
+
+            // real-time read/write line (green ▲ / yellow ▼), placed directly ABOVE the
+            // per-drive graph for consistency with the aggregated view (r47 drives). The
+            // speed-test link + AVG + bench graph sit above this line.
+            var rwLine = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 1, 0, 0) };
+            _readVal.Foreground = Theme.Green;
+            _writeVal.Foreground = Theme.Yellow;
+            rwLine.Children.Add(MakeRateCell("\u25B2", _readVal));
+            rwLine.Children.Add(MakeRateCell("\u25BC", _writeVal));
+            Root.Children.Add(rwLine);
 
             // per-drive graph (#D2)
             _graph = new LineGraph
