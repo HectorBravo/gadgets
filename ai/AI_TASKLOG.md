@@ -5,7 +5,35 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 55 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 56 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T56: Round 59 — new release stamp `*/20261217_1305` (all gadgets), network consolidated
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span>
+- **Created**: 17-12-2026 15:04:44
+- **Last Updated**: 17-12-2026 15:08:00
+- **Time Spent**: 10m
+- **Branch**: [`fix/ai-update-check-honesty`](https://github.com/HectorBravo/gadgets/tree/fix/ai-update-check-honesty)
+- **Commit(s)**: none (no source changes — release operation only)
+- **Blockers**: none
+- **Findings & Notes**:
+  - User clarified T55's consolidation: they wanted ONE network release today, but since the update mechanism ships in ALL gadgets they now prefer a NEW stamp so every installed gadget sees "new version available". Supersedes T55's consolidate-into-1648 approach.
+  - Created `*/20261217_1305` for all four gadgets (Rule 6 bodies, single zip each, embedded tag verified in bin exes and assets); **deleted** `network-meter/20261213_1648` so network has exactly one release today. network-meter marked Latest.
+  - bin\ rebuilt with the new stamp (CpuMeter 652 KB, NetworkMeter 736 KB, DrivesMeter 343 KB, DigitalClock 327 KB); launch smoke 4/4 alive 8 s (own PIDs only).
+  - Remaining `*/20261213_1648` releases for cpu/drives/clock stay as history.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (17-12-2026 15:04:00) prefer a new release over consolidating into 1648 → done as `*/20261217_1305`; network's 1648 deleted.
 
 ---
 
@@ -2147,6 +2175,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 17-12-2026 15:04:44 | [T56: Round 59 — new release stamp `*/20261217_1305` (all gadgets), network consolidated](#task-t56-round-59--new-release-stamp-20261217_1305-all-gadgets-network-consolidated) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 4/4 | 10m |
 | 17-12-2026 12:20:00 | [T55: Round 58 — consolidated release `*/20261213_1648` (all gadgets) + embedded-tag rebuild](#task-t55-round-58--consolidated-release-20261213_1648-all-gadgets--embedded-tag-rebuild) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 5/5 | 25m |
 | 17-12-2026 08:30:00 | [T54: Round 55 — manual "check version" falsely said "up to date" when GitHub was unreachable (all gadgets)](#task-t54-round-55--manual-check-version-falsely-said-up-to-date-when-github-was-unreachable-all-gadgets) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 18m |
 | 17-12-2026 08:08:07 | [T53: Round 54 — external IP stuck on a stale value (WinINET cache) — in-process no-cache fetch; poll 5m→2m](#task-t53-round-54--external-ip-stuck-on-a-stale-value-wininet-cache--in-process-no-cache-fetch-poll-5m2m) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 20m |
