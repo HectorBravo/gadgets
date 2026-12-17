@@ -5,7 +5,155 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 51 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 56 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T56: Round 59 — new release stamp `*/20261217_1305` (all gadgets), network consolidated
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span>
+- **Created**: 17-12-2026 15:04:44
+- **Last Updated**: 17-12-2026 15:08:00
+- **Time Spent**: 10m
+- **Branch**: [`fix/ai-update-check-honesty`](https://github.com/HectorBravo/gadgets/tree/fix/ai-update-check-honesty)
+- **Commit(s)**: none (no source changes — release operation only)
+- **Blockers**: none
+- **Findings & Notes**:
+  - User clarified T55's consolidation: they wanted ONE network release today, but since the update mechanism ships in ALL gadgets they now prefer a NEW stamp so every installed gadget sees "new version available". Supersedes T55's consolidate-into-1648 approach.
+  - Created `*/20261217_1305` for all four gadgets (Rule 6 bodies, single zip each, embedded tag verified in bin exes and assets); **deleted** `network-meter/20261213_1648` so network has exactly one release today. network-meter marked Latest.
+  - bin\ rebuilt with the new stamp (CpuMeter 652 KB, NetworkMeter 736 KB, DrivesMeter 343 KB, DigitalClock 327 KB); launch smoke 4/4 alive 8 s (own PIDs only).
+  - Remaining `*/20261213_1648` releases for cpu/drives/clock stay as history.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (17-12-2026 15:04:00) prefer a new release over consolidating into 1648 → done as `*/20261217_1305`; network's 1648 deleted.
+
+---
+
+## Task T55: Round 58 — consolidated release `*/20261213_1648` (all gadgets) + embedded-tag rebuild
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span>
+- **Created**: 17-12-2026 12:20:00
+- **Last Updated**: 17-12-2026 12:41:30
+- **Time Spent**: 25m
+- **Branch**: [`fix/ai-update-check-honesty`](https://github.com/HectorBravo/gadgets/tree/fix/ai-update-check-honesty)
+- **Commit(s)**: none (no source changes — release operation only)
+- **Blockers**: none
+- **Findings & Notes**:
+  - User approved consolidating today's fixes into the existing `*/20261213_1648` releases; intermediate `*/20261217_0857`/`*/20261217_1221` tags created mid-session were **deleted** per that decision.
+  - **Critical catch**: the first republish (plain `dotnet publish`) produced exes with **NO embedded release tag** — the updater's r53 comparison needs `InformationalVersion = <slug>/<stamp>`, which only `release-csharp.ps1` injects. Rebuilt all four with `-p:InformationalVersion="<slug>/20261213_1648" -p:IncludeSourceRevisionInInformationalVersion=false`; verified the tag string present in every bin exe (ASCII scan) and uploaded asset.
+  - Final GitHub state (API-verified): each `*/20261213_1648` release has exactly **one asset** (`<Name>-1648.zip`, containing the single tagged exe); bodies = intro + Common changes + own-gadget section (Rule 6), stamp-consistent; network-meter marked **Latest**.
+  - bin\ updated with the four tagged exes (CpuMeter 652 KB, NetworkMeter 736 KB, DrivesMeter 343 KB, DigitalClock 327 KB); launch smoke 4/4 alive 8 s (own PIDs only).
+  - Old assets deleted: `cpu-meter-20261213_1648.zip`, `drives-meter-20261213_1648.zip`, `digital-clock-20261213_1648.zip`, and the **untagged** `NetworkMeter-r57.zip` (would have caused a permanent "new version" banner).
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (17-12-2026 12:20:00) deploy to bin + make releases; consolidate network's today-version with this one → done as `*/20261213_1648` for all four.
+
+---
+
+## Task T54: Round 55 — manual "check version" falsely said "up to date" when GitHub was unreachable (all gadgets)
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 17-12-2026 08:30:00
+- **Last Updated**: 17-12-2026 08:36:00
+- **Time Spent**: 18m
+- **Branch**: [`fix/ai-extip-stale-cache`](https://github.com/HectorBravo/gadgets/tree/fix/ai-extip-stale-cache) (this work pushed onto it; branch already carries T52 update-check + T53 ext-IP)
+- **Commit(s)**: [426b297](https://github.com/HectorBravo/gadgets/commit/426b297)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Symptom**: on other computers, clicking ⟳ "check version" never indicated a new version.
+  - **Investigation (empirical, not assumed)**: downloaded the RELEASED `network-meter/20261213_1648` asset → `ProductVersion=[network-meter/20261213_1648]` (tag IS embedded). Live unauth API call → 200, correct newest tag. Built a harness calling the real `UpdateService.CheckAsync`: installed-tag = current → `null` UP-TO-DATE, `LastCheckFailed=False`; installed-tag = old `1999…` → detects `network-meter/20261213_1648` NEW VERSION. ⇒ The tag-compare detection is CORRECT; a PC on the newest release legitimately says up-to-date.
+  - **Real defect**: `CheckAsync` returned `null` for BOTH "no newer release" AND "the call FAILED" (timeout / firewall / proxy / rate-limit 403 / bad body). `UpdateNotifier.OnManualCheck` then printed `Up to date — GitHub has nothing newer` even when GitHub was never reached — so a PC that couldn't reach api.github.com was falsely "current" and could never learn of a new release. Silent failure masquerading as success.
+  - **Fix** (`src\GadgetCore\UpdateService.cs` + `UpdateNotifier.cs`, shared by all 4 gadgets): new `UpdateService.LastCheckFailed` (true on non-success status, network exception, or unexpected body; reset each call); one retry after 3 s for transient blips; `OnManualCheck` now distinguishes three outcomes — flashing "New version available" (info) / "Couldn't check — can't reach GitHub" (`LastCheckFailed`) / "Up to date — GitHub has nothing newer". Auto-check stays silent.
+  - **Verified**: 4/4 build 0 errors; harness above proves the decision matrix; the failed path sets the flag by construction.
+  - **Deploy status**: all 4 gadgets were RUNNING → `bin\*.exe` locked (own-PID rule; not killed). Commit+push done; `bin` swap + smoke pending user closing the gadgets. Released GitHub assets NOT re-clobbered (offer: in-place on `*/20261213_1648`, same tag) so other PCs download/self-update pick it up.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- [ ] (17-12-2026 08:36:00) Close the 4 gadgets so I can swap all four `bin\*.exe` (+ smoke)? And re-clobber the 4 GitHub `*/20261213_1648` assets in place (same tag) so other PCs get the fix?
+
+**Confirmed (user provided):**
+
+- (17-12-2026 08:30:00) investigate + fix "check version doesn't indicate a new version" on all gadgets → root-caused (failed-check conflated with up-to-date) and fixed.
+
+---
+
+## Task T53: Round 54 — external IP stuck on a stale value (WinINET cache) → in-process no-cache fetch; poll 5m→2m
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 17-12-2026 08:08:07
+- **Last Updated**: 17-12-2026 08:15:00
+- **Time Spent**: 20m
+- **Branch**: [`fix/ai-extip-stale-cache`](https://github.com/HectorBravo/gadgets/tree/fix/ai-extip-stale-cache)
+- **Commit(s)**: [320530f](https://github.com/HectorBravo/gadgets/commit/320530f) (merge [2ca837d](https://github.com/HectorBravo/gadgets/commit/2ca837d) pulls in the T52 update-check fix so built binaries carry both)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Symptom**: the external IP genuinely changed but the gadget kept showing the old address.
+  - **Root cause (proven, not guessed)**: every re-fetch trigger works (link-state transitions, default-route fingerprint, 5-min poll, +3/+8/+20 s retries, per-second kick, manual ⟳) — but the FETCH returns a stale value. The gadget fetched via `powershell.exe` (**Windows PowerShell 5.1 / .NET Framework**), whose `Invoke-RestMethod` uses the **on-disk WinINET cache** (`%INetCache%`, shared across processes). Header probe: **`api.ipify.org` returns NO `Cache-Control`** at all (`cf-cache-status=DYNAMIC` → *not* cached at Cloudflare; the local WinINET cache is the culprit) so it is heuristically cached indefinitely; **`ip-api.com` returns `Cache-Control: private, max-age=600`** (10-min cacheable). Fresh PowerShell processes each read the SAME cached response → the address never updates.
+  - **Fix** (`src\NetworkMeter\ExternalIp.cs` rewritten): fetch **in-process** with `HttpClient`/`SocketsHttpHandler` (.NET 8 — no WinINET disk cache) + default headers `Cache-Control: no-cache,no-store,must-revalidate`, `Pragma: no-cache`, `Connection: close`, and a per-request `?nc=<ticks>` cache-buster. `api4.ipify.org` forces IPv4; country parsed from JSON (`JsonDocument`) instead of the old `name|code` string. Same shared client for ipify + ip-api.
+  - **Cadence** (`MainWindow.cs`): the line-520 fetch is now a **one-shot `NeedsKick`** (was every second — pointless once caching defeated, and would hammer ipify); the 5-min periodic poll reduced to **2 min** per the user's request (`ExtIpPollInterval`). Link/route transitions + delayed retries still force immediate re-fetches.
+  - **Verified**: build 0 errors (all 5); endpoint round-trip live — `api4.ipify.org/?nc=` → `31.215.72.212`, ip-api → `United Arab Emirates (AE)`; fixed `NetworkMeter.exe` PV=`network-meter/20261213_1648` (753,641 B).
+  - **Deploy status**: all 4 gadgets were RUNNING (since 6:24) holding `bin\*.exe` locked → could NOT swap `bin\NetworkMeter.exe` (own-PID-only rule; did not kill user processes). Fixed exe staged at `…\20261217_080807_r54-extip\pub_nm\NetworkMeter.exe`. GitHub `network-meter/20261213_1648` asset NOT re-clobbered yet (awaiting user OK; would be in-place, same tag → still one release).
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- [ ] (17-12-2026 08:15:00) Close the 4 running gadgets so I can swap `bin\NetworkMeter.exe` (+ smoke)? And re-clobber the GitHub `network-meter/20261213_1648` asset now (in place, same tag)?
+
+**Confirmed (user provided):**
+
+- (17-12-2026 08:08:07) investigate why the external IP isn't reflecting + fix → done (WinINET-cache root cause; in-process no-cache fetch).
+- (17-12-2026 08:08:07) periodic external-IP check every 2 minutes is enough → done (5m→2m).
+
+---
+
+## Task T52: Round 53 — updater compares embedded release tag, not file mtime
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 19:11:45
+- **Last Updated**: 13-12-2026 19:22:00
+- **Time Spent**: 15m
+- **Branch**: [`fix/ai-update-check-version-string`](https://github.com/HectorBravo/gadgets/tree/fix/ai-update-check-version-string)
+- **Commit(s)**: [ea46167](https://github.com/HectorBravo/gadgets/commit/ea46167)
+- **Blockers**: none
+- **Findings & Notes**:
+  - gris.vpn gadgets showed a **permanent** "New version available" banner despite being current. Root cause: `UpdateService` compared GitHub `published_at` against the exe **file mtime** (`LastWriteTime.ToUniversalTime()`, ±30 min window). A **zip** stores the entry's wall-clock time with NO timezone; extraction re-applies it in the extracting machine's zone — so an exe built in UTC+4 and extracted in UTC+1 arrives 3 h off → outside the window → permanent banner (timezone/transfer-channel corruption).
+  - **Fix (timezone-proof)**: embed the release tag as the binary's `InformationalVersion` and compare **version strings** (`myTag == latestTag`). The mtime path is kept ONLY as a fallback for legacy binaries that carry no embedded tag.
+  - `src\GadgetCore\UpdateService.cs`: added `using System.Reflection;`; new `BuildTag` (reads `Assembly.GetEntryAssembly()` `AssemblyInformationalVersionAttribute`, strips any `+<scmsha>` suffix); `CheckAsync` returns null (up to date) when `bestTag == myTag`, else falls back to mtime.
+  - `release-csharp.ps1`: precomputes `$tag` before publish and passes `-p:InformationalVersion=$tag -p:IncludeSourceRevisionInInformationalVersion=false` in BOTH the self-contained and framework publish branches.
+  - **Deployed WITHOUT a second release today**: rebuilt all four binaries embedding the existing tags `*/20261213_1648` and replaced the assets in place with `gh release upload --clobber`; each tag still has exactly **1 asset** (verified). Every exe's `ProductVersion` == its tag (proves embedding). `bin\` swapped, SHA-match: CpuMeter `61406689`, DrivesMeter `963E0AF3`, NetworkMeter `5729F876`, DigitalClock `00ADF066`; 4/4 launch-survive smoke.
+  - **User note**: the currently-RUNNING gris exes are still the old mtime build, so the banner persists there until they self-update (click banner → re-downloads the same tag → the fixed binary) or are restamped. The footer `build yyyyMMdd HH:mm` still uses mtime (cosmetic only).
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 19:11:45) fix the permanent update banner without cutting a second release today → done (assets replaced in place on the existing tags).
 
 ---
 
@@ -2027,6 +2175,11 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 17-12-2026 15:04:44 | [T56: Round 59 — new release stamp `*/20261217_1305` (all gadgets), network consolidated](#task-t56-round-59--new-release-stamp-20261217_1305-all-gadgets-network-consolidated) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 4/4 | 10m |
+| 17-12-2026 12:20:00 | [T55: Round 58 — consolidated release `*/20261213_1648` (all gadgets) + embedded-tag rebuild](#task-t55-round-58--consolidated-release-20261213_1648-all-gadgets--embedded-tag-rebuild) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 5/5 | 25m |
+| 17-12-2026 08:30:00 | [T54: Round 55 — manual "check version" falsely said "up to date" when GitHub was unreachable (all gadgets)](#task-t54-round-55--manual-check-version-falsely-said-up-to-date-when-github-was-unreachable-all-gadgets) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 18m |
+| 17-12-2026 08:08:07 | [T53: Round 54 — external IP stuck on a stale value (WinINET cache) — in-process no-cache fetch; poll 5m→2m](#task-t53-round-54--external-ip-stuck-on-a-stale-value-wininet-cache--in-process-no-cache-fetch-poll-5m2m) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 20m |
+| 13-12-2026 19:11:45 | [T52: Round 53 — updater compares embedded release tag, not file mtime](#task-t52-round-53--updater-compares-embedded-release-tag-not-file-mtime) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 15m |
 | 13-12-2026 16:47:43 | [T51: Round 52 — releases \*/20261213_1648 + merge rounds 33–51 to main](#task-t51-round-52--releases-20261213_1648--merge-rounds-3351-to-main) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 1/1 | 12m |
 | 13-12-2026 16:44:33 | [T50: Round 51 — aggregate option placement: network on top, drives label reverted](#task-t50-round-51--aggregate-option-placement-network-on-top-drives-label-reverted) | <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">chore</span> | 1/1 | 4m |
 | 13-12-2026 16:33:18 | [T49: Round 50 — aggregated traffic becomes opt-in (network + drives)](#task-t49-round-50--aggregated-traffic-becomes-opt-in-network--drives) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 8m |

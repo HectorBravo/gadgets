@@ -58,15 +58,22 @@ foreach ($slug in $Gadgets.Keys) {
     $proj = Join-Path $Root "src\$asm\$asm.csproj"
     $pubDir = Join-Path $Root "src\$asm\bin\publish$(if ($SelfContained) { '-sc' })"
 
+    # EMBED the release tag as the binary's InformationalVersion so the updater compares
+    # version STRINGS (myTag == latestTag) instead of file mtimes — immune to timezone/zip
+    # timestamp corruption (gris.vpn banner bug, r52). Line 85 recomputes the identical $tag.
+    $tag = "$slug/$Stamp$(if ($SelfContained) { '-sc' })"
+
     if (Test-Path $pubDir) { Remove-Item -LiteralPath $pubDir -Recurse -Force }
 
     Write-Host "`n=== Publishing $asm ($slug) stamp=$Stamp $(if ($SelfContained) {'[self-contained single-file]'}) ===" -ForegroundColor Cyan
     if ($SelfContained) {
         dotnet publish $proj -c Release -o $pubDir -r win-x64 --self-contained true `
-            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --nologo
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:InformationalVersion=$tag -p:IncludeSourceRevisionInInformationalVersion=false --nologo
     } else {
         dotnet publish $proj -c Release -o $pubDir -r win-x64 --self-contained false `
-            -p:PublishSingleFile=true --nologo
+            -p:PublishSingleFile=true `
+            -p:InformationalVersion=$tag -p:IncludeSourceRevisionInInformationalVersion=false --nologo
     }
     if ($LASTEXITCODE -ne 0) { throw "publish $asm FAILED" }
 

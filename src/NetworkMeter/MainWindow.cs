@@ -83,7 +83,7 @@ public class MainWindow : GadgetWindow<NetSettings>
     // link changes (a silent re-route — e.g. a tunnel exiting through another node —
     // would otherwise go unnoticed).
     private DateTime _lastExtIpPoll = DateTime.MinValue;
-    private static readonly TimeSpan ExtIpPollInterval = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan ExtIpPollInterval = TimeSpan.FromMinutes(2);
 
     // r20 net-c: delayed re-fetch schedule after a link transition (+3 s, +8 s, +20 s)
     private DateTime? _extIpRetryAt;
@@ -466,7 +466,7 @@ public class MainWindow : GadgetWindow<NetSettings>
             _extIpRetryAt = DateTime.Now.AddSeconds(ExtIpRetryDelaySec[0]);
         }
 
-        // r19 net-c: also re-check the external IP every 5 minutes (silent re-routes)
+        // r19 net-c: also re-check the external IP every 2 minutes (silent re-routes; r54: 5→2 min)
         if (DateTime.Now - _lastExtIpPoll >= ExtIpPollInterval)
         {
             _lastExtIpPoll = DateTime.Now;
@@ -517,7 +517,10 @@ public class MainWindow : GadgetWindow<NetSettings>
         // second would keep the Hyperlink mid-recreate and break clicks (r7g second cause).
         if (Cfg.Data.ShowExtIP)
         {
-            _extIp.Refresh();                       // fire-and-forget; Display shows "…" until ready
+            // r54: kick the FIRST fetch only — the periodic 5-min poll + link/route transitions +
+            // delayed retries drive every later refresh. (Previously this fired every second; with
+            // the WinINET cache gone a per-second hit would just hammer ipify, so gate it.)
+            if (_extIp.NeedsKick) _extIp.Refresh();
             _extGrid.Visibility = Visibility.Visible;
             string shown = _extIp.Display;
             if (!string.Equals(shown, _prevExtShown, StringComparison.Ordinal))
