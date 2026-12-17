@@ -5,7 +5,36 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 54 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 55 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T55: Round 58 — consolidated release `*/20261213_1648` (all gadgets) + embedded-tag rebuild
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span>
+- **Created**: 17-12-2026 12:20:00
+- **Last Updated**: 17-12-2026 12:41:30
+- **Time Spent**: 25m
+- **Branch**: [`fix/ai-update-check-honesty`](https://github.com/HectorBravo/gadgets/tree/fix/ai-update-check-honesty)
+- **Commit(s)**: none (no source changes — release operation only)
+- **Blockers**: none
+- **Findings & Notes**:
+  - User approved consolidating today's fixes into the existing `*/20261213_1648` releases; intermediate `*/20261217_0857`/`*/20261217_1221` tags created mid-session were **deleted** per that decision.
+  - **Critical catch**: the first republish (plain `dotnet publish`) produced exes with **NO embedded release tag** — the updater's r53 comparison needs `InformationalVersion = <slug>/<stamp>`, which only `release-csharp.ps1` injects. Rebuilt all four with `-p:InformationalVersion="<slug>/20261213_1648" -p:IncludeSourceRevisionInInformationalVersion=false`; verified the tag string present in every bin exe (ASCII scan) and uploaded asset.
+  - Final GitHub state (API-verified): each `*/20261213_1648` release has exactly **one asset** (`<Name>-1648.zip`, containing the single tagged exe); bodies = intro + Common changes + own-gadget section (Rule 6), stamp-consistent; network-meter marked **Latest**.
+  - bin\ updated with the four tagged exes (CpuMeter 652 KB, NetworkMeter 736 KB, DrivesMeter 343 KB, DigitalClock 327 KB); launch smoke 4/4 alive 8 s (own PIDs only).
+  - Old assets deleted: `cpu-meter-20261213_1648.zip`, `drives-meter-20261213_1648.zip`, `digital-clock-20261213_1648.zip`, and the **untagged** `NetworkMeter-r57.zip` (would have caused a permanent "new version" banner).
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (17-12-2026 12:20:00) deploy to bin + make releases; consolidate network's today-version with this one → done as `*/20261213_1648` for all four.
 
 ---
 
@@ -2118,6 +2147,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 17-12-2026 12:20:00 | [T55: Round 58 — consolidated release `*/20261213_1648` (all gadgets) + embedded-tag rebuild](#task-t55-round-58--consolidated-release-20261213_1648-all-gadgets--embedded-tag-rebuild) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 5/5 | 25m |
 | 17-12-2026 08:30:00 | [T54: Round 55 — manual "check version" falsely said "up to date" when GitHub was unreachable (all gadgets)](#task-t54-round-55--manual-check-version-falsely-said-up-to-date-when-github-was-unreachable-all-gadgets) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 18m |
 | 17-12-2026 08:08:07 | [T53: Round 54 — external IP stuck on a stale value (WinINET cache) — in-process no-cache fetch; poll 5m→2m](#task-t53-round-54--external-ip-stuck-on-a-stale-value-wininet-cache--in-process-no-cache-fetch-poll-5m2m) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 20m |
 | 13-12-2026 19:11:45 | [T52: Round 53 — updater compares embedded release tag, not file mtime](#task-t52-round-53--updater-compares-embedded-release-tag-not-file-mtime) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 15m |
