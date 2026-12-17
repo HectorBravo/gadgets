@@ -49,6 +49,11 @@ public sealed class UpdateNotifier<T> where T : BaseSettings, new()
                 _info = info;
                 _host.InvalidateUpdateLine();
             }
+            else if (_svc.LastCheckFailed)
+            {
+                // Could not reach GitHub at all — do NOT falsely claim "up to date" (r55).
+                _host.SetUpdateStatus($"Couldn't check — can't reach GitHub ({DateTime.Now:HH:mm})");
+            }
             else
             {
                 _host.SetUpdateStatus($"Up to date — GitHub has nothing newer ({DateTime.Now:HH:mm})");

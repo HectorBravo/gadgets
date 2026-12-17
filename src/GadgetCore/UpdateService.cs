@@ -145,67 +145,111 @@ public sealed class UpdateService
         }
     }
 
-    /// <summary>Newest release for THIS gadget published after our build, else null.</summary>
+    /// <summary>True if the most recent CheckAsync could NOT reach GitHub (network/timeout/
+    /// HTTP error). A null result AFTER a failure means "unknown", NOT "up to date". The manual
+    /// ⟳ uses this to tell "couldn't check" apart from "you are up to date" (r55).</summary>
+    public bool LastCheckFailed { get; private set; }
+
+    /// <summary>Newest release for THIS gadget newer than our embedded build tag, else null.
+    /// Sets LastCheckFailed=true and returns null on any network/HTTP failure, so callers must
+    /// NOT treat a null-after-failure as "up to date".</summary>
     public async Task<UpdateInfo?> CheckAsync(CancellationToken ct = default)
     {
-        try
+        LastCheckFailed = false;
+
+        // Retry once on a transient failure (a 5xx blip or momentary drop); otherwise a normal
+        // connection hiccup would be misread as "no update".
+        HttpResponseMessage? resp = null;
+        for (int attempt = 0; attempt < 2; attempt++)
         {
-            using var resp = await Http.GetAsync($"{RepoApi}/releases?per_page=100", ct).ConfigureAwait(false);
-            if (!resp.IsSuccessStatusCode) return null;
-
-            await using var stream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
-            if (doc.RootElement.ValueKind != JsonValueKind.Array) return null;
-
-            DateTime? bestPublished = null;
-            string? bestTag = null, bestUrl = null;
-
-            foreach (var el in doc.RootElement.EnumerateArray())
+            try
             {
-                if (!el.TryGetProperty("tag_name", out var tagEl)) continue;
-                var tag = tagEl.GetString();
-                if (tag == null || !tag.StartsWith(_gadget + "/", StringComparison.Ordinal)) continue;
-
-                DateTime published = DateTime.MinValue;
-                if (!el.TryGetProperty("published_at", out var pa) || pa.ValueKind != JsonValueKind.String)
-                    el.TryGetProperty("created_at", out pa);
-                if (pa.ValueKind == JsonValueKind.String &&
-                    DateTimeOffset.TryParse(pa.GetString(), out var parsed))
-                    published = parsed.UtcDateTime;
-
-                if ((bestPublished == null || published > bestPublished) &&
-                    el.TryGetProperty("assets", out var assets) &&
-                    assets.ValueKind == JsonValueKind.Array && assets.GetArrayLength() > 0 &&
-                    assets[0].TryGetProperty("browser_download_url", out var dl) &&
-                    dl.ValueKind == JsonValueKind.String)
-                {
-                    bestPublished = published;
-                    bestTag = tag;
-                    bestUrl = dl.GetString();
-                }
+                resp = await Http.GetAsync($"{RepoApi}/releases?per_page=100", ct).ConfigureAwait(false);
+                if (resp.IsSuccessStatusCode) break;
             }
-
-            if (bestPublished == null || bestUrl == null) return null;
-
-            // Version-string comparison (r52, timezone-proof): THIS build is up to date iff its
-            // embedded tag equals the newest release tag for the gadget — no clocks, no timezone,
-            // no transfer-channel timestamp corruption. Only if the binary carries no embedded tag
-            // (a legacy build) do we fall back to the old mtime heuristic.
-            string? myTag = BuildTag;
-            if (!string.IsNullOrEmpty(myTag))
+            catch (OperationCanceledException) { throw; }
+            catch { resp = null; }
+            if (attempt == 0)
             {
-                if (string.Equals(bestTag, myTag, StringComparison.Ordinal)) return null;
+                resp?.Dispose(); resp = null;
+                try { await Task.Delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false); }
+                catch (OperationCanceledException) { throw; }
             }
-            else
-            {
-                DateTime build = BuildStamp.ToUniversalTime();
-                if (Math.Abs((bestPublished.Value - build).TotalMinutes) < 30) return null;
-            }
-
-            return new UpdateInfo(bestPublished.Value, bestUrl, bestTag!);
         }
-        catch (OperationCanceledException) { throw; }
-        catch { return null; } // never disturb the gadget over a failed check
+
+        if (resp == null || !resp.IsSuccessStatusCode)
+        {
+            resp?.Dispose();
+            LastCheckFailed = true;   // could NOT reach GitHub → unknown, not "up to date"
+            return null;
+        }
+
+        using (resp)
+        {
+            try
+            {
+                await using var stream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
+                if (doc.RootElement.ValueKind != JsonValueKind.Array)
+                {
+                    LastCheckFailed = true;   // unexpected body after a 200 → treat as failed
+                    return null;
+                }
+
+                DateTime? bestPublished = null;
+                string? bestTag = null, bestUrl = null;
+
+                foreach (var el in doc.RootElement.EnumerateArray())
+                {
+                    if (!el.TryGetProperty("tag_name", out var tagEl)) continue;
+                    var tag = tagEl.GetString();
+                    if (tag == null || !tag.StartsWith(_gadget + "/", StringComparison.Ordinal)) continue;
+
+                    DateTime published = DateTime.MinValue;
+                    if (!el.TryGetProperty("published_at", out var pa) || pa.ValueKind != JsonValueKind.String)
+                        el.TryGetProperty("created_at", out pa);
+                    if (pa.ValueKind == JsonValueKind.String &&
+                        DateTimeOffset.TryParse(pa.GetString(), out var parsed))
+                        published = parsed.UtcDateTime;
+
+                    if ((bestPublished == null || published > bestPublished) &&
+                        el.TryGetProperty("assets", out var assets) &&
+                        assets.ValueKind == JsonValueKind.Array && assets.GetArrayLength() > 0 &&
+                        assets[0].TryGetProperty("browser_download_url", out var dl) &&
+                        dl.ValueKind == JsonValueKind.String)
+                    {
+                        bestPublished = published;
+                        bestTag = tag;
+                        bestUrl = dl.GetString();
+                    }
+                }
+
+                // No release for this gadget at all → nothing to compare against; genuine, NOT a failure.
+                if (bestPublished == null || bestUrl == null) return null;
+
+                // Version-string comparison (r52, timezone-proof): up to date iff the embedded tag
+                // equals the newest release tag for the gadget. Legacy (untagged) builds fall back to
+                // the old mtime heuristic.
+                string? myTag = BuildTag;
+                if (!string.IsNullOrEmpty(myTag))
+                {
+                    if (string.Equals(bestTag, myTag, StringComparison.Ordinal)) return null; // up to date
+                }
+                else
+                {
+                    DateTime build = BuildStamp.ToUniversalTime();
+                    if (Math.Abs((bestPublished.Value - build).TotalMinutes) < 30) return null;
+                }
+
+                return new UpdateInfo(bestPublished.Value, bestUrl, bestTag!);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch
+            {
+                LastCheckFailed = true;   // read/parse failure → unknown, not "up to date"
+                return null;
+            }
+        }
     }
 
     /// <summary>
