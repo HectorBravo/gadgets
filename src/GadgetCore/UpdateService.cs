@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
+using System.Reflection;
 using System.Text.Json;
 
 namespace HectorBravo.Gadgets.Core;
@@ -121,6 +122,29 @@ public sealed class UpdateService
         }
     }
 
+    /// <summary>Release tag EMBEDDED into the running binary at publish time (as its
+    /// AssemblyInformationalVersion), e.g. "cpu-meter/20261213_1648". Null for legacy
+    /// builds that were stamped only by file mtime. This is the timezone-proof build
+    /// identity used by CheckAsync — it replaces the fragile mtime comparison.</summary>
+    public static string? BuildTag
+    {
+        get
+        {
+            try
+            {
+                var iv = System.Reflection.Assembly.GetEntryAssembly()?
+                    .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()?
+                    .InformationalVersion;
+                if (string.IsNullOrWhiteSpace(iv)) return null;
+                int plus = iv.IndexOf('+');          // strip any "+<scmsha>" suffix
+                if (plus >= 0) iv = iv.Substring(0, plus);
+                iv = iv.Trim();
+                return iv.Length > 0 ? iv : null;
+            }
+            catch { return null; }
+        }
+    }
+
     /// <summary>Newest release for THIS gadget published after our build, else null.</summary>
     public async Task<UpdateInfo?> CheckAsync(CancellationToken ct = default)
     {
@@ -163,11 +187,20 @@ public sealed class UpdateService
 
             if (bestPublished == null || bestUrl == null) return null;
 
-            // Offer when our local build stamp DIFFERS from the latest release for this gadget
-            // (newer OR older — per nvidia_app strategy). A small tolerance absorbs the
-            // build→publish gap for the very release this exe came from.
-            DateTime build = BuildStamp.ToUniversalTime();
-            if (Math.Abs((bestPublished.Value - build).TotalMinutes) < 30) return null;
+            // Version-string comparison (r52, timezone-proof): THIS build is up to date iff its
+            // embedded tag equals the newest release tag for the gadget — no clocks, no timezone,
+            // no transfer-channel timestamp corruption. Only if the binary carries no embedded tag
+            // (a legacy build) do we fall back to the old mtime heuristic.
+            string? myTag = BuildTag;
+            if (!string.IsNullOrEmpty(myTag))
+            {
+                if (string.Equals(bestTag, myTag, StringComparison.Ordinal)) return null;
+            }
+            else
+            {
+                DateTime build = BuildStamp.ToUniversalTime();
+                if (Math.Abs((bestPublished.Value - build).TotalMinutes) < 30) return null;
+            }
 
             return new UpdateInfo(bestPublished.Value, bestUrl, bestTag!);
         }
