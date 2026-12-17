@@ -5,7 +5,37 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 51 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 52 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T52: Round 53 — updater compares embedded release tag, not file mtime
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 13-12-2026 19:11:45
+- **Last Updated**: 13-12-2026 19:22:00
+- **Time Spent**: 15m
+- **Branch**: [`fix/ai-update-check-version-string`](https://github.com/HectorBravo/gadgets/tree/fix/ai-update-check-version-string)
+- **Commit(s)**: [ea46167](https://github.com/HectorBravo/gadgets/commit/ea46167)
+- **Blockers**: none
+- **Findings & Notes**:
+  - gris.vpn gadgets showed a **permanent** "New version available" banner despite being current. Root cause: `UpdateService` compared GitHub `published_at` against the exe **file mtime** (`LastWriteTime.ToUniversalTime()`, ±30 min window). A **zip** stores the entry's wall-clock time with NO timezone; extraction re-applies it in the extracting machine's zone — so an exe built in UTC+4 and extracted in UTC+1 arrives 3 h off → outside the window → permanent banner (timezone/transfer-channel corruption).
+  - **Fix (timezone-proof)**: embed the release tag as the binary's `InformationalVersion` and compare **version strings** (`myTag == latestTag`). The mtime path is kept ONLY as a fallback for legacy binaries that carry no embedded tag.
+  - `src\GadgetCore\UpdateService.cs`: added `using System.Reflection;`; new `BuildTag` (reads `Assembly.GetEntryAssembly()` `AssemblyInformationalVersionAttribute`, strips any `+<scmsha>` suffix); `CheckAsync` returns null (up to date) when `bestTag == myTag`, else falls back to mtime.
+  - `release-csharp.ps1`: precomputes `$tag` before publish and passes `-p:InformationalVersion=$tag -p:IncludeSourceRevisionInInformationalVersion=false` in BOTH the self-contained and framework publish branches.
+  - **Deployed WITHOUT a second release today**: rebuilt all four binaries embedding the existing tags `*/20261213_1648` and replaced the assets in place with `gh release upload --clobber`; each tag still has exactly **1 asset** (verified). Every exe's `ProductVersion` == its tag (proves embedding). `bin\` swapped, SHA-match: CpuMeter `61406689`, DrivesMeter `963E0AF3`, NetworkMeter `5729F876`, DigitalClock `00ADF066`; 4/4 launch-survive smoke.
+  - **User note**: the currently-RUNNING gris exes are still the old mtime build, so the banner persists there until they self-update (click banner → re-downloads the same tag → the fixed binary) or are restamped. The footer `build yyyyMMdd HH:mm` still uses mtime (cosmetic only).
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (13-12-2026 19:11:45) fix the permanent update banner without cutting a second release today → done (assets replaced in place on the existing tags).
 
 ---
 
@@ -2027,6 +2057,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 13-12-2026 19:11:45 | [T52: Round 53 — updater compares embedded release tag, not file mtime](#task-t52-round-53--updater-compares-embedded-release-tag-not-file-mtime) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 15m |
 | 13-12-2026 16:47:43 | [T51: Round 52 — releases \*/20261213_1648 + merge rounds 33–51 to main](#task-t51-round-52--releases-20261213_1648--merge-rounds-3351-to-main) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 1/1 | 12m |
 | 13-12-2026 16:44:33 | [T50: Round 51 — aggregate option placement: network on top, drives label reverted](#task-t50-round-51--aggregate-option-placement-network-on-top-drives-label-reverted) | <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">chore</span> | 1/1 | 4m |
 | 13-12-2026 16:33:18 | [T49: Round 50 — aggregated traffic becomes opt-in (network + drives)](#task-t49-round-50--aggregated-traffic-becomes-opt-in-network--drives) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 1/1 | 8m |
