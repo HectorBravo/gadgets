@@ -5,7 +5,38 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 52 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 53 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T53: Round 54 — external IP stuck on a stale value (WinINET cache) → in-process no-cache fetch; poll 5m→2m
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 17-12-2026 08:08:07
+- **Last Updated**: 17-12-2026 08:15:00
+- **Time Spent**: 20m
+- **Branch**: [`fix/ai-extip-stale-cache`](https://github.com/HectorBravo/gadgets/tree/fix/ai-extip-stale-cache)
+- **Commit(s)**: [320530f](https://github.com/HectorBravo/gadgets/commit/320530f) (merge [2ca837d](https://github.com/HectorBravo/gadgets/commit/2ca837d) pulls in the T52 update-check fix so built binaries carry both)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Symptom**: the external IP genuinely changed but the gadget kept showing the old address.
+  - **Root cause (proven, not guessed)**: every re-fetch trigger works (link-state transitions, default-route fingerprint, 5-min poll, +3/+8/+20 s retries, per-second kick, manual ⟳) — but the FETCH returns a stale value. The gadget fetched via `powershell.exe` (**Windows PowerShell 5.1 / .NET Framework**), whose `Invoke-RestMethod` uses the **on-disk WinINET cache** (`%INetCache%`, shared across processes). Header probe: **`api.ipify.org` returns NO `Cache-Control`** at all (`cf-cache-status=DYNAMIC` → *not* cached at Cloudflare; the local WinINET cache is the culprit) so it is heuristically cached indefinitely; **`ip-api.com` returns `Cache-Control: private, max-age=600`** (10-min cacheable). Fresh PowerShell processes each read the SAME cached response → the address never updates.
+  - **Fix** (`src\NetworkMeter\ExternalIp.cs` rewritten): fetch **in-process** with `HttpClient`/`SocketsHttpHandler` (.NET 8 — no WinINET disk cache) + default headers `Cache-Control: no-cache,no-store,must-revalidate`, `Pragma: no-cache`, `Connection: close`, and a per-request `?nc=<ticks>` cache-buster. `api4.ipify.org` forces IPv4; country parsed from JSON (`JsonDocument`) instead of the old `name|code` string. Same shared client for ipify + ip-api.
+  - **Cadence** (`MainWindow.cs`): the line-520 fetch is now a **one-shot `NeedsKick`** (was every second — pointless once caching defeated, and would hammer ipify); the 5-min periodic poll reduced to **2 min** per the user's request (`ExtIpPollInterval`). Link/route transitions + delayed retries still force immediate re-fetches.
+  - **Verified**: build 0 errors (all 5); endpoint round-trip live — `api4.ipify.org/?nc=` → `31.215.72.212`, ip-api → `United Arab Emirates (AE)`; fixed `NetworkMeter.exe` PV=`network-meter/20261213_1648` (753,641 B).
+  - **Deploy status**: all 4 gadgets were RUNNING (since 6:24) holding `bin\*.exe` locked → could NOT swap `bin\NetworkMeter.exe` (own-PID-only rule; did not kill user processes). Fixed exe staged at `…\20261217_080807_r54-extip\pub_nm\NetworkMeter.exe`. GitHub `network-meter/20261213_1648` asset NOT re-clobbered yet (awaiting user OK; would be in-place, same tag → still one release).
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- [ ] (17-12-2026 08:15:00) Close the 4 running gadgets so I can swap `bin\NetworkMeter.exe` (+ smoke)? And re-clobber the GitHub `network-meter/20261213_1648` asset now (in place, same tag)?
+
+**Confirmed (user provided):**
+
+- (17-12-2026 08:08:07) investigate why the external IP isn't reflecting + fix → done (WinINET-cache root cause; in-process no-cache fetch).
+- (17-12-2026 08:08:07) periodic external-IP check every 2 minutes is enough → done (5m→2m).
 
 ---
 
@@ -2057,6 +2088,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 17-12-2026 08:08:07 | [T53: Round 54 — external IP stuck on a stale value (WinINET cache) — in-process no-cache fetch; poll 5m→2m](#task-t53-round-54--external-ip-stuck-on-a-stale-value-wininet-cache--in-process-no-cache-fetch-poll-5m2m) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 20m |
 | 13-12-2026 19:11:45 | [T52: Round 53 — updater compares embedded release tag, not file mtime](#task-t52-round-53--updater-compares-embedded-release-tag-not-file-mtime) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 15m |
 | 13-12-2026 16:47:43 | [T51: Round 52 — releases \*/20261213_1648 + merge rounds 33–51 to main](#task-t51-round-52--releases-20261213_1648--merge-rounds-3351-to-main) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 1/1 | 12m |
 | 13-12-2026 16:44:33 | [T50: Round 51 — aggregate option placement: network on top, drives label reverted](#task-t50-round-51--aggregate-option-placement-network-on-top-drives-label-reverted) | <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">chore</span> | 1/1 | 4m |
