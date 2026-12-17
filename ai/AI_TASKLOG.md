@@ -5,7 +5,37 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 53 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 54 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T54: Round 55 — manual "check version" falsely said "up to date" when GitHub was unreachable (all gadgets)
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 17-12-2026 08:30:00
+- **Last Updated**: 17-12-2026 08:36:00
+- **Time Spent**: 18m
+- **Branch**: [`fix/ai-extip-stale-cache`](https://github.com/HectorBravo/gadgets/tree/fix/ai-extip-stale-cache) (this work pushed onto it; branch already carries T52 update-check + T53 ext-IP)
+- **Commit(s)**: [426b297](https://github.com/HectorBravo/gadgets/commit/426b297)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Symptom**: on other computers, clicking ⟳ "check version" never indicated a new version.
+  - **Investigation (empirical, not assumed)**: downloaded the RELEASED `network-meter/20261213_1648` asset → `ProductVersion=[network-meter/20261213_1648]` (tag IS embedded). Live unauth API call → 200, correct newest tag. Built a harness calling the real `UpdateService.CheckAsync`: installed-tag = current → `null` UP-TO-DATE, `LastCheckFailed=False`; installed-tag = old `1999…` → detects `network-meter/20261213_1648` NEW VERSION. ⇒ The tag-compare detection is CORRECT; a PC on the newest release legitimately says up-to-date.
+  - **Real defect**: `CheckAsync` returned `null` for BOTH "no newer release" AND "the call FAILED" (timeout / firewall / proxy / rate-limit 403 / bad body). `UpdateNotifier.OnManualCheck` then printed `Up to date — GitHub has nothing newer` even when GitHub was never reached — so a PC that couldn't reach api.github.com was falsely "current" and could never learn of a new release. Silent failure masquerading as success.
+  - **Fix** (`src\GadgetCore\UpdateService.cs` + `UpdateNotifier.cs`, shared by all 4 gadgets): new `UpdateService.LastCheckFailed` (true on non-success status, network exception, or unexpected body; reset each call); one retry after 3 s for transient blips; `OnManualCheck` now distinguishes three outcomes — flashing "New version available" (info) / "Couldn't check — can't reach GitHub" (`LastCheckFailed`) / "Up to date — GitHub has nothing newer". Auto-check stays silent.
+  - **Verified**: 4/4 build 0 errors; harness above proves the decision matrix; the failed path sets the flag by construction.
+  - **Deploy status**: all 4 gadgets were RUNNING → `bin\*.exe` locked (own-PID rule; not killed). Commit+push done; `bin` swap + smoke pending user closing the gadgets. Released GitHub assets NOT re-clobbered (offer: in-place on `*/20261213_1648`, same tag) so other PCs download/self-update pick it up.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- [ ] (17-12-2026 08:36:00) Close the 4 gadgets so I can swap all four `bin\*.exe` (+ smoke)? And re-clobber the 4 GitHub `*/20261213_1648` assets in place (same tag) so other PCs get the fix?
+
+**Confirmed (user provided):**
+
+- (17-12-2026 08:30:00) investigate + fix "check version doesn't indicate a new version" on all gadgets → root-caused (failed-check conflated with up-to-date) and fixed.
 
 ---
 
@@ -2088,6 +2118,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 17-12-2026 08:30:00 | [T54: Round 55 — manual "check version" falsely said "up to date" when GitHub was unreachable (all gadgets)](#task-t54-round-55--manual-check-version-falsely-said-up-to-date-when-github-was-unreachable-all-gadgets) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 18m |
 | 17-12-2026 08:08:07 | [T53: Round 54 — external IP stuck on a stale value (WinINET cache) — in-process no-cache fetch; poll 5m→2m](#task-t53-round-54--external-ip-stuck-on-a-stale-value-wininet-cache--in-process-no-cache-fetch-poll-5m2m) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 20m |
 | 13-12-2026 19:11:45 | [T52: Round 53 — updater compares embedded release tag, not file mtime](#task-t52-round-53--updater-compares-embedded-release-tag-not-file-mtime) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 15m |
 | 13-12-2026 16:47:43 | [T51: Round 52 — releases \*/20261213_1648 + merge rounds 33–51 to main](#task-t51-round-52--releases-20261213_1648--merge-rounds-3351-to-main) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 1/1 | 12m |
