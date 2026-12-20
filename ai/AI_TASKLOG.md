@@ -5,7 +5,76 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 56 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 57 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T57: EtihadFlights gadget — ID90 standby monitor (trips, flight load, staff listing)
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 19-12-2026 17:56:00
+- **Last Updated**: 20-12-2026 12:35:00
+- **Time Spent**: 6h 20m
+- **Branch**: [`feat/ai-etihad-flights`](https://github.com/HectorBravo/gadgets/tree/feat/ai-etihad-flights)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - New gadget `src/EtihadFlights` (5th in the repo): shows upcoming Etihad trips, flight info (times, terminals, aircraft, onboard services, non-stop/duration, flight-status badge) and — for ID90/STAFF bookings — the full staff-travel picture: flight load per cabin and the staff listing with priority, status, check-in state and seats.
+  - No public API exists for staff-travel; the data comes from the site's private JSON endpoints, cookie-authenticated (Okta login in WebView2, OTP emailed). Endpoints are documented in Full Context Notes.
+  - Login is automated in a hidden WebView2 (`EtihadBrowser`): email → password → OTP (Gmail API reads the message locally) → cookies persisted in `%LOCALAPPDATA%\EtihadFlights\`. Session cookies are refreshed silently; on expiry the user is prompted (manual login window or Gmail OTP flow).
+  - UI matches the house style: same width (135 DIP), official Etihad logo icon (exe + window + header), right-click menu with grayed Options (no options window for this gadget), auto-refresh 5 min (slow 60 min when nothing is check-in-open), manual ⟳, blink-on-change (continuous until a click anywhere on the gadget, batched so nothing flashes while a full refresh is still loading).
+  - Collapsible per-flight sections; expanded by default for flights with open check-in.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (19-12-2026 18:30:00) gadget lives in this repo → `src/EtihadFlights` shares `../GadgetCore`.
+- (20-12-2026 11:05:00) listing colors: confirmed/can-fly-now → green, could-fly → blue, rejected → red, the user's own row → yellow.
+- (20-12-2026 11:40:00) changes flash continuously (not 10 s) until the user clicks anywhere on the gadget.
+- (20-12-2026 12:00:00) bin/ carries framework-dependent single-file exes only (no DLLs/PDBs/JSON).
+
+### Subtasks / Plan
+
+- [x] Research data sources (endpoints discovered + fixture capture)
+- [x] Data models + typed JSON client (source-gen context)
+- [x] WebView2 login flow with OTP + cookie persistence
+- [x] Gmail OTP provider (local read, seen-id tracking)
+- [x] UI: trip sections, route card, load table, staff listing, collapse
+- [x] Blink-on-change with batch-until-loaded semantics
+- [x] Icon pipeline (official logo → .ico BMP+PNG sizes, header raster)
+- [x] Fixture-driven dev mode + live refresh cadence
+- [x] Build, run, visual verification against the live site
+
+### Full Context Notes for AI Agents
+
+> **Purpose**: self-contained knowledge base to resume/restart without other context.
+
+**Endpoints** (all JSON, cookie auth; 401/403 ⇒ `NeedsLogin` ⇒ re-login flow):
+
+1. `POST https://www.etihad.com/ada-services/trip-store/web/v2/upcoming-trips` — body `{"currentPage":1,"pageSize":5,"type":"soft","language":"en"}`. Per trip: `bookingId`, `staffFlag`, `isId90`, `isStandby`, `segmentDetails[]` (origin/destination/`isUpcoming`), `encryptedData` (feeds #3), `journeyElementId`. Headers: `X-Client-Application: EYCOM`, `X-Client-Channel: WEB`, Referer `/en-ae/manage`.
+2. `POST https://digital.etihad.com/ada-services/staff-travel-service/service/staff-travel/v4/flightLoadAndPriority` — body `{lastName, recordLocator, source:"MYB", lang:"en", carrier:"EY", flightNumber, departureDate:"YYYY-MM-DD", originAirportCode, updatedBusinessListingFlag:true}`. Returns `load.cabinCounters[]` (capacity/booked/accepted/standby/listed/availability per cabin) + `boarding.economyOnloadList[]`/`businessOnloadList[]` (`StaffEntry`: firstName, lastName, seat, status Confirmed|Listed, checkedIn green-tick|red-cross, priority, isCurrentStaffTraveler). Only present for staff bookings.
+3. `POST https://digital.etihad.com/ada-services/bff-pnr-retrieval/service/gateway-orchestrator/v2/order?segmentsWithCoach=true` — body `{"encryptedParameters": <trip.encryptedData>, "language":"en"}`, Referer `digital.etihad.com/selfservice/...ssg-landing-page?initiateLogin=true`. Per leg: `departureTime`/`arrivalTime` (ISO w/ offset), `departureTerminal`/`arrivalTerminal`, `flightDuration`, `airCraftDetails{make,model}`, `cabinClassName`, `flightStatus`, `statusCode`. The token is stable for the PNR's lifetime (cached per booking in `EtihadBrowser`).
+4. Flight status (delay/cancellation, gate) via the SPA's flight-status XHR (`fetch-flight-status`), modeled by `FlightStatusResponse` (`Models.cs`), fixture `fixtures/flightstatus.json`.
+
+**Files**: `src/EtihadFlights/{Program,MainWindow,Models,Settings,EtihadApiClient,EtihadBrowser,CookieVault,GmailOtpProvider,LoginWindow}.cs`, `fixtures/{upcoming-trips,order,flightstatus}.json` (embedded resources; a `fixtures\` folder next to the exe overrides at runtime), `app.png` (official logo, embedded; `tools/icon-gen` rasterizes `app.ico` from it: BMP frames 16/32/48 + PNG 256 — PNG-only frames break Explorer's small-size rendering).
+
+**Key behaviors**:
+- `Settings.UseFixtures` flips between embedded fixtures and live API; defaults false.
+- Refresh: 5 min fast / 60 min slow (no upcoming flights or all check-in closed/departed). Manual ⟳ in header.
+- Blink: `Blinker.Flash(el)` (GadgetCore) started for changed elements once per full refresh cycle (`_loading` guard + signature dictionary keyed by booking/cabin/name); all flashes stop on any click inside the window.
+- Route card: airline-code badge (gold EY / blue partner), flight no + aircraft model (hyperlink to etihad.com aircraft page), `HH:mm TA → HH:mm T4` times+terminals, "Non-stop · duration · date", onboard services line keyed by aircraft make.
+- Load table: two columns (Economy|Business), rows cap/booked/ck-in/listed/open; booked>cap renders red, open 0 renders red.
+- Listing: merged eco/biz rows, `Prio` column padded for double digits (`E/B`), 3-char status, `Ci` ✓/✗, seat; colors per user decision above.
+- Per-flight collapse arrow (right side, 13px white ▸/▾); flights with open check-in default expanded.
+- Login: hidden WebView2 host; OTP prompt only when the session actually needs it (never on cookie-valid refresh). Gmail path reads the OTP message locally and tracks seen ids in `otp-seen.json`.
+
+**Verification**: build 0 warn/0 err; visual checks against the live site for EY101 AUH→MAD load numbers, listing order/priorities, colors, collapse, blink. `bin/` published framework-dependent single-file (`-p:PublishSingleFile=true --self-contained false`), only the exe is kept.
 
 ---
 
@@ -2175,6 +2244,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 19-12-2026 17:56:00 | [T57: EtihadFlights gadget — ID90 standby monitor (trips, flight load, staff listing)](#task-t57-etihadflights-gadget--id90-standby-monitor-trips-flight-load-staff-listing) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 9/9 | 6h 20m |
 | 17-12-2026 15:04:44 | [T56: Round 59 — new release stamp `*/20261217_1305` (all gadgets), network consolidated](#task-t56-round-59--new-release-stamp-20261217_1305-all-gadgets-network-consolidated) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 4/4 | 10m |
 | 17-12-2026 12:20:00 | [T55: Round 58 — consolidated release `*/20261213_1648` (all gadgets) + embedded-tag rebuild](#task-t55-round-58--consolidated-release-20261213_1648-all-gadgets--embedded-tag-rebuild) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 5/5 | 25m |
 | 17-12-2026 08:30:00 | [T54: Round 55 — manual "check version" falsely said "up to date" when GitHub was unreachable (all gadgets)](#task-t54-round-55--manual-check-version-falsely-said-up-to-date-when-github-was-unreachable-all-gadgets) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 18m |
