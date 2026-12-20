@@ -632,11 +632,21 @@ public class EtihadBrowser
     /// selector tabs show ONLY route codes ("AUH-MAD AUH-MAD MAD-AUH"), no dates, so switch to the
     /// target segment by its INDEX among the tabs, then click "Flight load and priority" and capture
     /// the trusted response (self-fetch is Akamai-403'd).</summary>
-    public async Task<FetchResult> GetLoadViaSpa(string token, int segIndex)
+    public async Task<FetchResult> GetLoadViaSpa(string token, int segIndex, Func<Task<string?>>? refreshToken = null)
     {
         long before = _cap.TryGetValue("flightload", out var v) ? v.seq : 0;
-        await NavigateAsync(_ss, Landing + "#encryptedParameters=" + token);
-        await Task.Delay(5000);   // mount the booking view + let the beacon validate for staff-travel
+        string clicked = "";
+        // Outer retry: a cold start can mount only the booking SHELL on the tokenized page
+        // (no flight tabs, no load control — seen 2026-12-20 22:35 after a gadget restart).
+        // Re-navigate once with a FRESH token before giving up.
+        for (int navPass = 0; navPass < 2; navPass++)
+        {
+            if (navPass > 0 && refreshToken != null)
+            {
+                try { var fresh = await refreshToken(); if (!string.IsNullOrEmpty(fresh)) token = fresh; } catch { }
+            }
+            await NavigateAsync(_ss, Landing + "#encryptedParameters=" + token);
+            await Task.Delay(5000);   // mount the booking view + let the beacon validate for staff-travel
         // 1) probe the page state WITHOUT clicking; 2) switch the flight-selector tab when the
         //    target segment isn't shown; 3) click "Flight load and priority" — retrying a few
         //    times, because the first click right after a segment switch can come back
@@ -669,7 +679,6 @@ public class EtihadBrowser
             "['mousedown','mouseup','click'].forEach(function(n){" +
             "el.dispatchEvent(new MouseEvent(n,{bubbles:true,cancelable:true,clientX:cx,clientY:cy}));});" +
             "return 'CLICKED_LOAD';})()";
-        string clicked = "";
         int loadClicks = 0;
         var lastLoadClick = DateTime.MinValue;
         // poll up to ~60 s; re-click the load control (max 4x, ≥6 s apart) until a REAL capture lands
@@ -691,7 +700,8 @@ public class EtihadBrowser
             // SWITCHED / NO_TABS / ERR — wait for the view to settle, then probe again
             await Task.Delay(3000);
         }
-        if (_cap.TryGetValue("flightload", out var cf) && cf.seq > before) clicked = "CLICKED_LOAD+CAPTURED";
+        if (_cap.TryGetValue("flightload", out var cf) && cf.seq > before) { clicked = "CLICKED_LOAD+CAPTURED"; break; }
+        } // navPass
         // always record the probe outcome (not only under ETIHAD_DEBUG) so live runs are diagnosable
         try
         {

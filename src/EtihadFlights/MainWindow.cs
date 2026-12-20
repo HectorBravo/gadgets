@@ -301,12 +301,19 @@ public class MainWindow : GadgetWindow<EtihadSettings>
                                 if (fstatus != null) v.Fs = fstatus;
                                 RenderTrips(views);   // status badge as soon as the order lands
 
-                                // load/priority: the site offers the button ONLY while this segment's
-                                // check-in window is open (timer "within-window-label") — skip otherwise
+                                // load/priority: the control exists while the check-in window is open
+                                // OR after the passenger checked in (proven 2026-12-20 22:55: the
+                                // already-checkedin flight still serves flightLoadAndPriority). Skip
+                                // when check-in is closed (departed) or the window hasn't opened yet
+                                // (timer-label) — probing those burns ~2.5 min per cycle for nothing.
                                 var leg = order == null ? null : FindLegIn(order.Segments?.FirstOrDefault(s => FindLegIn(s, v.Segment) != null), v.Segment);
                                 var timer = FindTimer(order, leg);
+                                var lbl = timer?.LabelKey ?? "";
+                                var loadOk = lbl.Equals("within-window-label", StringComparison.OrdinalIgnoreCase)
+                                    || lbl.Equals("already-checkedin-label", StringComparison.OrdinalIgnoreCase)
+                                    || lbl.Length == 0;   // no timer found — try anyway
                                 if (token != null && (trip.IsId90 || trip.StaffFlag)
-                                    && string.Equals(timer?.LabelKey, "within-window-label", StringComparison.OrdinalIgnoreCase))
+                                    && (loadOk || Environment.GetEnvironmentVariable("ETIHAD_FORCE_LOAD") != null))
                                 {
                                     // the tokenized page opens on the PNR's FIRST segment (possibly the
                                     // missed one) and its tabs show only route codes — pass this
@@ -317,7 +324,8 @@ public class MainWindow : GadgetWindow<EtihadSettings>
                                         && s.Destination == v.Segment.Destination
                                         && s.DepartureDate == v.Segment.DepartureDate);
                                     if (segIdx < 0) segIdx = 0;
-                                    var l = await _browser.GetLoadViaSpa(token, segIdx);
+                                    var l = await _browser.GetLoadViaSpa(token, segIdx,
+                                        () => _browser.GetTokenAsync(trip.BookingId));
                                     if (l.Ok)
                                     {
                                         v.Load = JsonSerializer.Deserialize(
