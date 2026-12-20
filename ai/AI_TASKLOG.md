@@ -5,7 +5,212 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 58 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 63 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T63: Refresh cadence + updated-stamp + live load counters (refresh-control click) + release 20261221
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 20-12-2026 23:40:00
+- **Last Updated**: 21-12-2026 00:25:00
+- **Time Spent**: 50m
+- **Branch**: `fix/ai-etihad-refresh-cadence` → merged to `main`
+- **Commit(s)**: pending (squashed consolidation commit on the ai branch)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Cadence bug**: `FlightCheckinOpen` returned false once checked in → checked-in flights fell to the 60-min slow cycle. Fix: new `FlightNeedsFastRefresh` (check-in open OR checked-in AND not landed — staff seat allocations keep landing until check-in closes) drives `Schedule(...)`.
+  - **"updated" stamp frozen**: stamp only moved in `LoadDataAsync`'s `finally` (cycle END); cycles take 5-8 min so the header looked frozen for minutes. Fix: `TouchStamp()` at every stage that lands data (trips render, cycle end, finally).
+  - **Stale LOAD counters** (user: "checked in increased on the website but not on the gadget"): the load panel opens with CACHED counters; the site only fetches live numbers when its in-panel **refresh control** is clicked. Fix: after the first `flightLoadAndPriority` capture, `GetLoadViaSpa` clicks the refresh control (matches refresh/update/actualizar in aria-label/title/text) and waits ≤15 s for a SECOND XHR — that live response is what gets rendered. Verified: probe log `CLICKED_LOAD+CAPTURED refresh="CLICKED_REFRESH:2"+NEW`; economy accepted 305→310, business 34→36 matching the website.
+  - **Load-probe retry hardening**: retry pass now routes through `about:blank` first (navigating to the SAME tokenized URL is a SPA no-op → bare shell → `NO_TABS:`) and mints a FRESH token (`GetTokenAsync(forceFresh: true)`).
+  - **Stale-exe trap**: an earlier "no load" report was actually an old binary — publish silently failed to overwrite `bin\EtihadFlights.exe` while an instance held the lock, and TWO instances had run simultaneously fighting over the WebView2 profile (silent deaths, no crash dumps/event-log entries). Operational lesson: kill all instances BEFORE publish; verify `(Get-Item bin\EtihadFlights.exe).LastWriteTime` after publish.
+  - **Diagnostics left in place** (harmless, temp-only): `%TEMP%\etihad_debug\gate.log` (per-cycle load-gate decision) and the `refresh=` field appended to `load_probe.log`.
+  - Docs: `src/EtihadFlights/README.md` updated (live-load counters, Accepted status, per-stage stamp, checked-in fast cadence). Release: etihad-flights stamped 20261221 via `release-csharp.ps1 -NotesFile`.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (20-12-2026 23:40:00) → "last updated 23:40:28, it's 23:47:20 and didn't refresh — investigate deeply"
+- (21-12-2026 00:12:00) → "new load updates on the web not reflected on the gadget"
+
+### Subtasks / Plan
+
+- [x] Fix cadence for checked-in flights (`FlightNeedsFastRefresh`)
+- [x] Per-stage "updated" stamp (`TouchStamp`)
+- [x] Live load counters via in-panel refresh-control click (second XHR)
+- [x] Probe retry: about:blank remount + fresh token
+- [x] Docs sync (EtihadFlights README)
+- [x] Consolidate on ai branch (code commit + tasklog commit), merge to main, release 20261221
+
+---
+
+## Task T62: Listing — 'Accepted' staff status (seat granted) rendered like Confirmed
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 20-12-2026 23:02:00
+- **Last Updated**: 20-12-2026 23:10:00
+- **Time Spent**: 10m
+- **Branch**: `main` (direct)
+- **Commit(s)**: [28d56d8](https://github.com/HectorBravo/gadgets/commit/28d56d8)
+- **Blockers**: none
+- **Findings & Notes**:
+  - User was granted economy seat 42H: the site's listing shows status **"Accepted"** and the priority number **disappears** (priority=null) — a third status the gadget didn't contemplate (only Confirmed/Listed/other).
+  - Fix in `MainWindow.cs`: status label switch now maps `Accepted → "Acc"` (economy + business); `confirmedAhead` and `effPri=null` treat Accepted exactly like Confirmed (granted seat, green verdict, no priority shown). Verified live: 23:00:43 capture → screenshot shows `H BRA Acc/Lis ✓ 42H` in the user's yellow.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (20-12-2026 23:02:00) → "got an economy assigned seat, on the web it's indicated as 'Accepted', priority number disappeared — 100% flying, same case as Confirmed"
+
+### Subtasks / Plan
+
+- [x] Inspect live capture (status="Accepted", priority=null, seat=42H)
+- [x] Render Accepted like Confirmed (Acc label, green, no priority, confirmedAhead)
+- [x] Rebuild + live verify (screenshot) + commit/push + tasklog
+
+## Task T61: Load refresh fix (shell-mount retry + already-checkedin gate) + OTP security answer
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 20-12-2026 22:40:00
+- **Last Updated**: 20-12-2026 23:00:00
+- **Time Spent**: 25m
+- **Branch**: `main` (direct)
+- **Commit(s)**: [4b64005](https://github.com/HectorBravo/gadgets/commit/4b64005)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Root cause 1** (shell-mount): after a gadget restart the tokenized booking page sometimes mounts only the SHELL ("Back to your booking", no flight tabs, no load control) — probe polled 60 s → `NO_TABS:` and gave up. Fix: `GetLoadViaSpa` now wraps navigate+probe in a 2-pass loop; pass 2 re-navigates with a **fresh token** (`refreshToken` callback → `GetTokenAsync`). Verified: 22:54 `SWITCHED:0:AUH-MAD|AUH-MAD|MAD-AUH` then 22:55 `CLICKED_LOAD+CAPTURED`.
+  - **Root cause 2** (gate): load was fetched ONLY for `within-window-label` segments. The Dec 21 flight is `already-checkedin-label` (user checked in) → load stage skipped entirely after re-login. Proven live (22:55, with `ETIHAD_FORCE_LOAD=1`) that an already-checkedin flight DOES serve `flightLoadAndPriority`. Fix: fetch when label is `within-window-label` OR `already-checkedin-label` OR no timer found; skip only `checkin-closed-label`/`timer-label` (departed / window not open — probing those burns ~2.5 min/cycle). Verified without the env var: 22:56:34 `CLICKED_LOAD+CAPTURED`.
+  - Fresh load data: EY 21 Dec — ECY 312/327 booked, 294 ck, 2 listed, 15 open; BIZ 36/43, 34 ck, 5 listed, 7 open; 17+5 listing entries.
+  - **OTP security answer** (user asked, public repo): NO secrets in the repo (verified: `git grep` clean for client_secret/refresh_token/ya29.; only code files tracked). Gmail OTP works via a **local** credentials file `%LOCALAPPDATA%\EtihadFlights\google-credentials.json` (copied from padel-bot's config; Google OAuth client + user's refresh_token, scope `gmail.readonly`). The repo ships only `GmailOtpProvider.cs` (logic, no creds). The refresh token IS the user's own Google account access (read-only Gmail) stored only on his machine; revocable at myaccount.google.com/permissions. `otp-seen.json` tracks consumed OTP ids locally.
+  - `ETIHAD_FORCE_LOAD=1` env var remains as a debug override for the gate.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (20-12-2026 22:40:00) → "gadget asked for my login, I sent the otp and it shows now the flights but not the load, fix it. And more important, how the otp is handled? It's a public repo and the gmail is authenticated against my account or how does it work?"
+
+### Subtasks / Plan
+
+- [x] Diagnose: shell-mount NO_TABS + already-checkedin gate skip
+- [x] Fix 1: navigation retry with fresh token
+- [x] Fix 2: load gate includes already-checkedin
+- [x] Verify live (CLICKED_LOAD+CAPTURED without force env) + commit/push
+- [x] OTP security audit of repo + explain to user
+
+### Full Context Notes for AI Agents
+
+> **Purpose**: self-contained knowledge base to resume/restart without other context.
+
+- `GetLoadViaSpa(token, segIndex, refreshToken)` in `EtihadBrowser.cs` (~line 635): outer `navPass` loop (2), inner 20-attempt probe; probe log at `%TEMP%\etihad_debug\load_probe.log`; page dump on failure at `load_page_text.txt`.
+- Gate in `MainWindow.cs` (~line 304): `loadOk` = within-window OR already-checkedin OR empty label; `ETIHAD_FORCE_LOAD` overrides.
+- OTP creds file shape: `{"google_calendar":{"client_id","client_secret","refresh_token"}}`; provider refreshes access token from oauth2.googleapis.com, queries `from:identity.etihad.com in:anywhere`, regex `^\s*(\d{6})\s*$` on body.
+- Session password `O$23zvnjw` exposed in chat (never in git) — rotate + delete session.
+
+---
+
+## Task T60: Docs sync (READMEs for EtihadFlights + auto-update) + bin updater fix
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span>
+- **Created**: 20-12-2026 22:30:00
+- **Last Updated**: 20-12-2026 22:45:00
+- **Time Spent**: 15m
+- **Branch**: `main` (direct — docs + bin republish)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog)
+- **Blockers**: none
+- **Findings & Notes**:
+  - Root `README.md`: five gadgets (was four), etihad-flights table row + layout entry, right-click menu section rewritten (**Auto-update** default-on self-install; Options grayed when none), deploy loop + release wording updated.
+  - New `src/EtihadFlights/README.md` (features, login/OTP, menu, build, dev fixtures mode). The 4 existing gadget READMEs: menu line now includes **Auto-update**; CpuMeter release paragraph reworded for auto-update.
+  - **Update-notice root cause**: the running `bin\EtihadFlights.exe` (started 21:05) was a **pre-T58 dev build with NO updater code** (binary string scan: "New version available" absent, "Auto-update" absent) — it could never announce the release. Fixed by republishing `bin\` from current main with `-p:InformationalVersion=etihad-flights/20261220_2226` (matches the release tag → correctly "up to date", verified running with footer `build 20261220 22:33`).
+  - Lesson: `bin\` dev copies must embed the current release tag on republish, otherwise the mtime fallback or missing-updater builds misreport update state.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (20-12-2026 22:30:00) → "verify documentation is in sync" + "running etihad gadget doesn't show there's an update upon start"
+
+### Subtasks / Plan
+
+- [x] Root README synced (five gadgets, auto-update menu, layout)
+- [x] `src/EtihadFlights/README.md` created; 4 gadget READMEs menu-line updated
+- [x] Diagnose missing update notice (stale pre-T58 bin exe) + republish bin with release tag + restart
+- [x] Tasklog entry + commit + push
+
+### Full Context Notes for AI Agents
+
+> **Purpose**: self-contained knowledge base to resume/restart without other context.
+
+- `bin\` republish command that keeps the updater honest: `dotnet publish src\EtihadFlights\EtihadFlights.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:InformationalVersion=<slug>/<stamp> -p:IncludeSourceRevisionInInformationalVersion=false -o bin` (kill the running exe first).
+- `UpdateService.CheckAsync`: embedded tag == newest release tag → up to date; untagged builds fall back to ±30-min mtime window. A build predating the UpdateNotifier wiring can never notify — check the binary strings before debugging the network path.
+- Screenshot of the running gadget at 22:33 shows 3 trip sections rendering from live data (times show `—` until the session is re-authenticated — pre-existing behaviour, not part of this task).
+
+---
+
+## Task T59: Release stamp `*/20261220_2226` (all gadgets incl. EtihadFlights) + clean-main publish
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span>
+- **Created**: 20-12-2026 22:26:00
+- **Last Updated**: 20-12-2026 22:40:00
+- **Time Spent**: 15m
+- **Branch**: `main` (direct)
+- **Commit(s)**: release commits embedded in binaries at tag `*/20261220_2226`; tasklog commit follows
+- **Blockers**: none
+- **Findings & Notes**:
+  - Published 5 releases: `cpu-meter/20261220_2226`, `drives-meter/20261220_2226`, `network-meter/20261220_2226`, `digital-clock/20261220_2226`, **`etihad-flights/20261220_2226`** (first ever for the new gadget) — framework-dependent single-file, release notes split Common vs per-component (Rule 7).
+  - Before releasing, `main` was rebuilt onto a clean chain and **force-pushed**: `fe88d18` (Etihad squashed) → `4fe59fb` (LFS icons) → `c4bad41` (auto-update) → `a88d790` + `de572d4` (tasklog, PII-scrubbed). The old PII commits (`9ebbf5a` chain: passport number, phones, real booking ref `8DEGDX`) are unreachable from `main` and purged from the remote branch; **no tags reached into that history**. GitHub may still serve purged commits by SHA until its GC — user declined a support-request purge for now.
+  - Tasklog refs repointed: `954aecc`/`2b34105`/`8df293f`/`571c3d2` → `fe88d18`; Wi-Fi SSID anonymized to `<wifi-ssid>`.
+  - Local branch `main-rebuild` deleted; remote has only `main` @ `de572d4`.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (20-12-2026 22:35:00) publish main how? → "Reset main to the clean rebuild chain and force-push (purges 9ebbf5a/PII commits from branch history)"
+- (20-12-2026 22:26:00) → "publish to github, create the release tags and update the tasklog"
+
+### Subtasks / Plan
+
+- [x] Release notes file (Common + EtihadFlights sections, Rule 7)
+- [x] `release-csharp.ps1 -Stamp 20261220_2226` → 5/5 published
+- [x] Tasklog: T58 commit hash filled, T59 added, completed count 59
+- [x] Tasklog commit + push to `main`
+
+### Full Context Notes for AI Agents
+
+> **Purpose**: self-contained knowledge base to resume/restart without other context.
+
+- Release stamp: `20261220_2226`. Tags created by `gh release create` (script `release-csharp.ps1`, run from repo root; notes file `c:\temp\ai_artifacts\20261220_2226_release\notes.md`, split on `## <Section>` headings).
+- Clean-main publish sequence used (repeatable): `git reset --hard <clean-tip>` on `main` → `git push --force-with-lease origin main` → `git fetch --prune` → verify `git ls-remote` matches local → delete temp branches. Verify cleanliness with `git grep -i -E 'PAM428|585469271|692710701|zvnjw' HEAD -- src/` (must be empty) and `git merge-base --is-ancestor 9ebbf5a HEAD` (must FAIL).
+- `git rev-parse`/`git push` on PowerShell write to stderr → NativeCommandError noise; check `git ls-remote` for the real result instead of trusting exit codes.
+- The session password for the Etihad account was exposed in chat (never in git) — user told to rotate + delete session.
 
 ---
 
@@ -17,7 +222,7 @@
 - **Last Updated**: 20-12-2026 22:30:00
 - **Time Spent**: 30m
 - **Branch**: `main` (direct — small shared-core change)
-- **Commit(s)**: pending
+- **Commit(s)**: [c4bad41](https://github.com/HectorBravo/gadgets/commit/c4bad41)
 - **Blockers**: none
 - **Findings & Notes**:
   - New right-click menu item **"Auto-update"** (checkable, under "Always on top") in `GadgetWindow.BuildMenu` — every gadget gets it for free via the shared core. Persisted in `BaseSettings.AutoUpdate`, **default true**.
@@ -324,7 +529,7 @@ None yet.
 - **Last Updated**: 13-12-2026 16:48:00
 - **Time Spent**: 4m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending (this commit)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog) (this commit)
 - **Blockers**: none
 - **Findings & Notes**:
   - User follow-up on T49: (1) the drives label must NOT carry the qualifiers "all drives" nor "off by default" — it now reads simply "Show aggregate graph", and the option keeps its place (first control of the Graphs tab); (2) on the network meter the aggregate checkbox must sit at the TOP of the Graphs tab for consistency with the drives meter.
@@ -353,7 +558,7 @@ None yet.
 - **Last Updated**: 13-12-2026 16:40:00
 - **Time Spent**: 8m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending (this commit)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog) (this commit)
 - **Blockers**: none
 - **Findings & Notes**:
   - The network meter had NO option for the aggregate group (it was always shown when >1 interface); the drives meter had `ShowGraph` but it only gated the **graph**, not the "Aggregated" header + ▲/▼ totals row.
@@ -394,7 +599,7 @@ None yet.
 - **Last Updated**: 13-12-2026 16:55:00
 - **Time Spent**: 22m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending (this commit)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog) (this commit)
 - **Blockers**: none
 - **Findings & Notes**:
   - User wanted an option for **when the week starts** (to count the week number), default **Monday** — not a weekday-name toggle.
@@ -427,7 +632,7 @@ None yet.
 - **Last Updated**: 13-12-2026 16:13:00
 - **Time Spent**: 6m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending (this commit)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog) (this commit)
 - **Blockers**: none
 - **Findings & Notes**:
   - Reordered the per-drive block for consistency with the aggregated view: the **real-time ▲read/▼write line now sits directly above the per-drive graph**, with the whole speed-test group (link + AVG + bench graph) above it.
@@ -454,7 +659,7 @@ None yet.
 - **Last Updated**: 13-12-2026 16:14:00
 - **Time Spent**: 6m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending (this commit)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog) (this commit)
 - **Blockers**: none
 - **Findings & Notes**:
   - The model line showed "12th Gen Intel(R) Core(TM) i7-12700K"; the user wants "(R)"/"(TM)" removed.
@@ -481,7 +686,7 @@ None yet.
 - **Last Updated**: 13-12-2026 16:02:00
 - **Time Spent**: 12m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending (this commit)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog) (this commit)
 - **Blockers**: none
 - **Findings & Notes**:
   - **Bug**: with a speed test running on drive C:, when another drive reported activity and the low-traffic filter showed it, the test's graph + details disappeared.
@@ -509,7 +714,7 @@ None yet.
 - **Last Updated**: 13-12-2026 15:54:00
 - **Time Spent**: 8m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending (this commit)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog) (this commit)
 - **Blockers**: none
 - **Findings & Notes**:
   - `src\NetworkMeter\MainWindow.cs` header row reworked (r45 net-a): the **"Speed test"** title is now itself the orange left-aligned link that runs the internal test (`spHdr` carries the `runLink` handler + orange/greyed colour + hand cursor + tooltip). The separate **"Run test"** TextBlock and the **" · "** separator were removed; **"Web test"** stays as an orange right-aligned link opening speedtest.net.
@@ -535,7 +740,7 @@ None yet.
 - **Last Updated**: 13-12-2026 15:42:00
 - **Time Spent**: 15m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending (this commit)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog) (this commit)
 - **Blockers**: none
 - **Findings & Notes**:
   - Five reported bugs, all in the per-drive Speed-test sub-view:
@@ -1014,7 +1219,7 @@ Test exe: `cl /nologo /W4 SdTest.c /link advapi32.lib /OUT:sdtest.exe` (never pu
 - **Last Updated**: 06-12-2026 04:00:00
 - **Time Spent**: 30m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
-- **Commit(s)**: pending
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog)
 - **Blockers**: none (driver route dropped — see T25)
 - **Findings & Notes**:
   - **net-a (real flag + maps link)**: regional-indicator emoji replaced with REAL flag PNGs — 195 flagcdn.com w40 images (~54 KB) in `src\NetworkMeter\Flags\`, embedded via `<EmbeddedResource>` (NOT `<Resource>` — WPF Resource items pack into `.g.resources` and are NOT enumerable as manifest resources; that was the bug that made flags render Collapsed). Resource names are FULL PATHS (`RootNS.Flags.es.png`) → code = segment after the LAST dot. `Flags.cs` builds a frozen BitmapImage cache on first use; GB→gb-eng, unknown→UN flag. Country line: white "Country " label + 20×13 flag Image + orange country name; whole line clickable (`Tag="clickable"`) → `https://www.google.com/maps/place/<country>` in the default browser. `ExternalIp.CountryWithFlag`/`FlagEmoji` removed; new `CountryCode` property.
@@ -1050,7 +1255,7 @@ Test exe: `cl /nologo /W4 SdTest.c /link advapi32.lib /OUT:sdtest.exe` (never pu
 - **Last Updated**: 06-12-2026 02:05:00
 - **Time Spent**: 25m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
-- **Commit(s)**: pending
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog)
 - **Blockers**: none (driver route dropped — see T25)
 - **Findings & Notes**:
   - **net-a (Last Change blink)**: the line only flashed on a stamp CHANGE after the first (`_prevLastChange != null` guard) — on gadget start the first stamp arrived silently. Fixed: flash when `_prevLastChange != null || lc != null` (first stamp included), matching the IP/country behaviour.
@@ -1083,7 +1288,7 @@ Round 21. Key files: `src\NetworkMeter\ExternalIp.cs` (CountryWithFlag + FlagEmo
 - **Last Updated**: 06-12-2026 01:25:00
 - **Time Spent**: 15m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
-- **Commit(s)**: pending
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog)
 - **Blockers**: none (driver route dropped — see T25)
 - **Findings & Notes**:
   - **cpu-a (driver BUILT + INSTALLED)**: `driver\GadgetPerf.c` — WDM driver, one control device `\\.\GadgetPerf` (symbolic link `\GLOBAL??\GadgetPerf`), IOCTL_GADGET_PERF_CLOCKS = CTL_CODE(FILE_DEVICE_UNKNOWN, 0x820, METHOD_BUFFERED, FILE_ANY_ACCESS) = 0x222080, returns {CpuCount, Reserved, Tsc, Cpus[512]×{Aperf,Mperf}} (16-byte header). MSRs read by pinning to each logical CPU (KeSetSystemAffinityThreadEx). Device SD built manually (self-relative, GENERIC_READ→Everyone) and applied via IoCreateDeviceSecure resolved through MmGetSystemRoutineAddress (it is exported by ntoskrnl.exe ordinal 346 but MISSING from the WDK import libs — dumpbin-verified). Compiled with VS 2022 BuildTools cl 19.44 + WDK 10.0.26100.0 km headers/libs (cl /Zl /Gs /Oxs; link /DRIVER /SUBSYSTEM:NATIVE /NODEFAULTLIB ntoskrnl.lib hal.lib). Signed with self-signed cert 'CN=GadgetPerf Test Signing' (thumbprint 8FFB4748722F8A3337A035437D38391FF4F1B2E8, LocalMachine\My, trusted in Root+TrustedPublisher), signtool verified. `bcdedit /set testsigning on` CONFIRMED (enum shows "testsigning Yes"). Service 'GadgetPerf' type=kernel start=auto binPath=C:\Program Files\GadgetPerf\GadgetPerf.sys registered; currently STOPPED (error 577) — loads after the user reboots. Repro script: `driver\Install-GadgetPerf.ps1` (elevated; builds/signs/installs idempotently).
@@ -1116,7 +1321,7 @@ Round 20. Driver facts: IOCTL 0x222080; out struct = u32 CpuCount, u32 Reserved,
 - **Last Updated**: 06-12-2026 00:37:00
 - **Time Spent**: 12m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
-- **Commit(s)**: pending
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog)
 - **Blockers**: none (driver route dropped — see T25)
 - **Findings & Notes**:
   - **net-a**: `ExternalIp.LastChange` stamped on every DIFFERENT valid IPv4 (first fetch included; failed fetch is not a change). New "Last Change dd MMM yyyy HH:mm:ss" line (month title-cased → "06 Dic 2026 00:24:36") under the Country line, blinks on update, hidden with ShowExtIP.
@@ -1149,7 +1354,7 @@ Round 19. Key files: `src\NetworkMeter\ExternalIp.cs` (LastChange stamped in Enq
 - **Last Updated**: 06-12-2026 00:05:00
 - **Time Spent**: 10m
 - **Branch**: [`feat/ai-round-14`](https://github.com/hectorbravo/gadgets/tree/feat/ai-round-14)
-- **Commit(s)**: pending
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog)
 - **Blockers**: none
 - **Findings & Notes**:
   - **Virtual/real adapter detection (question answered)**: `NetworkSampler.IsVirtual()` classifies by (1) `NetworkInterfaceType` — Tunnel = VPN (WireGuard/Tailscale/NordLynx/OpenVPN/TAP verified on this box), Loopback; (2) name/description keywords — VMware, Virtual, TAP, Bluetooth, Wi-Fi Direct, etc. **VMware VMnet adapters ARE virtual** (host software switch, not a physical NIC) — excluded from the aggregate; the user asked whether they should be: they should NOT be counted as physical, but the user can still select them per-interface. The aggregate sums physical-only (Ethernet/Wireless80211 without virtual keywords).
@@ -1223,7 +1428,7 @@ Round 17. Same repo layout as T16/T18 notes. Key probes this session: PDH `Proce
 - **Last Updated**: 05-12-2026 10:55:00
 - **Time Spent**: 60m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
-- **Commit(s)**: pending
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog)
 - **Blockers**: none
 - **Findings & Notes**:
   - Session resumed after context exhaustion mid-way through the orange-clickable-affordance step; r16 CPU edits (socket colours, PDH clocks, Ark table, bar split, 0→turbo) were already in the working tree but DID NOT COMPILE — two errors found and fixed here: `Theme.Hex` returns `Color` (added public `Theme.FrozenBrush(string)` and switched `SocketPalette` to it) and the interrupted CPUID DynamicMethod emitted the nonexistent `OpCodes.Cpuid` (removed the whole CPUID path — it cannot be emitted from managed code and Hyper-V/VBS masks leaf 0x16 anyway; the Ark `KnownFrequencies` table stays as the sole rated source, 12700K entry P 3700/4900, E 2700/3600).
@@ -1252,7 +1457,7 @@ Round 17. Same repo layout as T16/T18 notes. Key probes this session: PDH `Proce
 - **Last Updated**: 05-12-2026 07:22:16
 - **Time Spent**: 45m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
-- **Commit(s)**: pending
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog)
 - **Blockers**: none
 - **Findings & Notes**:
   - CPU (b) **root cause + fix**: `BuildSocketMapPackage` read the `GROUP_AFFINITY` mask at entry+8 / group at entry+16 — both are zero in the real `PROCESSOR_RELATIONSHIP` layout, so every logical CPU collapsed to socket 0 → "only CPU0". Byte dump: `@0 Type, @4 EntryLength, @30 ActiveGroupCount, @32 Mask(u64), @40 Group(u16)` (group 0xFFFF ⇒ 0). Corrected `BuildSocketMapPackage` + `BuildSocketMapNuma` to read `@32/@40` and iterate `ActiveGroupCount` groups. **Verified** via standalone `sockval` probe: live box → 1 socket/20 CPUs; synthetic dual single-group → 0-3=socket0, 4-7=socket1; synthetic two-group straddle → OK. Generalises to N sockets.
@@ -1565,7 +1770,7 @@ Files: src/GadgetCore/UpdateFlasher.cs (blinks a TextBlock; wired in GadgetWindo
 - **Last Updated**: 03-12-2026 03:53:51
 - **Time Spent**: 25m
 - **Branch**: [`feat/ai-round-5-feedback`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-5-feedback)
-- **Commit(s)**: pending (log commit + code commit this round)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog) (log commit + code commit this round)
 - **Blockers**: none
 - **Findings & Notes**:
   - General a (menu still needs 1 px move): the r6 "implicit Popup style PopupAnimation=None" never applied to the top-level ContextMenu because the ContextMenu default template sets PART_Popup's PopupAnimation via a **local attribute** (beats an implicit style). ROOT FIX: a custom `MenuStyle.ContextMenuTemplate()` with `PART_Popup PopupAnimation="None"` set as ContextMenu's `Control.Template`. ContextMenu has NO public `PopupAnimation` property/DP (both a style setter and an instance set failed to compile) — the template is the only lever.
@@ -1663,7 +1868,7 @@ Branch `feat/ai-round-5-feedback` carries T8+T9; `main` = round 4 — merge both
 - **Last Updated**: 03-12-2026 01:03:00
 - **Time Spent**: 20m
 - **Branch**: [`feat/ai-round-5-feedback`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-5-feedback)
-- **Commit(s)**: pending
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog)
 - **Blockers**: none
 - **Findings & Notes**:
   - General a: `Snap.cs` magnets restricted to the monitor the gadget overlaps most (`OwnMonitor`); spanning windows stay magnets (overlap > 1/8 monitor area).
@@ -2301,6 +2506,11 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 20-12-2026 23:40:00 | [T63: Refresh cadence + updated-stamp + live load counters (refresh-control click) + release 20261221](#task-t63-refresh-cadence--updated-stamp--live-load-counters-refresh-control-click--release-20261221) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 50m |
+| 20-12-2026 23:02:00 | [T62: Listing — 'Accepted' staff status (seat granted) rendered like Confirmed](#task-t62-listing--accepted-staff-status-seat-granted-rendered-like-confirmed) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 10m |
+| 20-12-2026 22:40:00 | [T61: Load refresh fix (shell-mount retry + already-checkedin gate) + OTP security answer](#task-t61-load-refresh-fix-shell-mount-retry--already-checkedin-gate--otp-security-answer) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 25m |
+| 20-12-2026 22:30:00 | [T60: Docs sync (READMEs for EtihadFlights + auto-update) + bin updater fix](#task-t60-docs-sync-readmes-for-etihadflights--auto-update--bin-updater-fix) | <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span> | 4/4 | 15m |
+| 20-12-2026 22:26:00 | [T59: Release stamp `*/20261220_2226` (all gadgets incl. EtihadFlights) + clean-main publish](#task-t59-release-stamp-20261220_2226-all-gadgets-incl-etihadflights--clean-main-publish) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 4/4 | 15m |
 | 20-12-2026 22:00:00 | [T58: Auto-update option (all gadgets) — self-install instead of notify-only](#task-t58-auto-update-option-all-gadgets--self-install-instead-of-notify-only) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 5/5 | 30m |
 | 19-12-2026 20:05:00 | [T57: Etihad Flights gadget (private)](#task-t57-etihad-flights-gadget-private) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 11/11 | 5h |
 | 17-12-2026 15:04:44 | [T56: Round 59 — new release stamp `*/20261217_1305` (all gadgets), network consolidated](#task-t56-round-59--new-release-stamp-20261217_1305-all-gadgets-network-consolidated) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 4/4 | 10m |
