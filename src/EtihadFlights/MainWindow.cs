@@ -659,15 +659,16 @@ public class MainWindow : GadgetWindow<EtihadSettings>
                 .GroupBy(e => e.LastName + "|" + e.FirstName).ToDictionary(g => g.Key, g => g.First());
             var ecoCab = load.Load?.CabinCounters?.FirstOrDefault(c => c.CabinName == "economy");
             var bizCab = load.Load?.CabinCounters?.FirstOrDefault(c => c.CabinName == "business");
-            // the site numbers priorities from 1 INCLUDING confirmed staff (granted seats, no
-            // priority shown) — the verdict needs the rank AMONG LISTED staff only, so count the
-            // confirmed entries ahead and subtract them (first listed staff after 5 confirmed = 1)
+            // the site numbers priorities from 1 INCLUDING granted staff (Confirmed/Accepted —
+            // seat assigned, no priority shown) — the verdict needs the rank AMONG LISTED staff
+            // only, so count the granted entries ahead and subtract them (first listed staff
+            // after 5 confirmed = 1)
             var ecoList = load.Boarding.EconomyOnloadList ?? [];
-            int confirmedAhead = ecoList.Count(e => e.Status == "Confirmed");
+            int confirmedAhead = ecoList.Count(e => e.Status is "Confirmed" or "Accepted");
             int row = 1;
             foreach (var e in ecoList)
             {
-                int? effPri = e.Status == "Confirmed" ? null
+                int? effPri = e.Status is "Confirmed" or "Accepted" ? null
                     : e.Priority.HasValue ? e.Priority - confirmedAhead : null;
                 ListingRow(lg, k, row, e, bizMap.GetValueOrDefault(e.LastName + "|" + e.FirstName),
                     ecoCab, bizCab, effPri);
@@ -716,8 +717,9 @@ public class MainWindow : GadgetWindow<EtihadSettings>
         var ecoV = StaffVerdict(ecoEffPri, ecoCab, Theme.Green);
         var bizV = biz == null ? Theme.Green : StaffVerdict(biz.Priority, bizCab, Theme.Green);
         string nm = $"{e.FirstName[..Math.Min(1, e.FirstName.Length)]} {e.LastName[..Math.Min(3, e.LastName.Length)]}";
-        string stE = e.Status == "Confirmed" ? "Con" : e.Status == "Listed" ? "Lis" : "Not";
-        string stB = biz == null ? "---" : biz.Status == "Confirmed" ? "Con" : biz.Status == "Listed" ? "Lis" : "Not";
+        // "Accepted" = seat granted (same fly-ability as Confirmed, no priority); "Not" = rejected
+        string stE = e.Status switch { "Confirmed" => "Con", "Accepted" => "Acc", "Listed" => "Lis", _ => "Not" };
+        string stB = biz == null ? "---" : biz.Status switch { "Confirmed" => "Con", "Accepted" => "Acc", "Listed" => "Lis", _ => "Not" };
         string ci = e.CheckedIn == "green-tick" ? "\u2713" : e.CheckedIn == "red-cross" ? "\u2717" : "-";
         string seat = string.IsNullOrEmpty(e.Seat) || e.Seat == "-" ? "-" : e.Seat;
         // key includes the row index: two staff can share a name (e.g. two "P GAR"), and a
