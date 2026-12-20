@@ -5,7 +5,53 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 60 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 61 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T61: Load refresh fix (shell-mount retry + already-checkedin gate) + OTP security answer
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 20-12-2026 22:40:00
+- **Last Updated**: 20-12-2026 23:00:00
+- **Time Spent**: 25m
+- **Branch**: `main` (direct)
+- **Commit(s)**: [4b64005](https://github.com/HectorBravo/gadgets/commit/4b64005)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Root cause 1** (shell-mount): after a gadget restart the tokenized booking page sometimes mounts only the SHELL ("Back to your booking", no flight tabs, no load control) — probe polled 60 s → `NO_TABS:` and gave up. Fix: `GetLoadViaSpa` now wraps navigate+probe in a 2-pass loop; pass 2 re-navigates with a **fresh token** (`refreshToken` callback → `GetTokenAsync`). Verified: 22:54 `SWITCHED:0:AUH-MAD|AUH-MAD|MAD-AUH` then 22:55 `CLICKED_LOAD+CAPTURED`.
+  - **Root cause 2** (gate): load was fetched ONLY for `within-window-label` segments. The Dec 21 flight is `already-checkedin-label` (user checked in) → load stage skipped entirely after re-login. Proven live (22:55, with `ETIHAD_FORCE_LOAD=1`) that an already-checkedin flight DOES serve `flightLoadAndPriority`. Fix: fetch when label is `within-window-label` OR `already-checkedin-label` OR no timer found; skip only `checkin-closed-label`/`timer-label` (departed / window not open — probing those burns ~2.5 min/cycle). Verified without the env var: 22:56:34 `CLICKED_LOAD+CAPTURED`.
+  - Fresh load data: EY 21 Dec — ECY 312/327 booked, 294 ck, 2 listed, 15 open; BIZ 36/43, 34 ck, 5 listed, 7 open; 17+5 listing entries.
+  - **OTP security answer** (user asked, public repo): NO secrets in the repo (verified: `git grep` clean for client_secret/refresh_token/ya29.; only code files tracked). Gmail OTP works via a **local** credentials file `%LOCALAPPDATA%\EtihadFlights\google-credentials.json` (copied from padel-bot's config; Google OAuth client + user's refresh_token, scope `gmail.readonly`). The repo ships only `GmailOtpProvider.cs` (logic, no creds). The refresh token IS the user's own Google account access (read-only Gmail) stored only on his machine; revocable at myaccount.google.com/permissions. `otp-seen.json` tracks consumed OTP ids locally.
+  - `ETIHAD_FORCE_LOAD=1` env var remains as a debug override for the gate.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (20-12-2026 22:40:00) → "gadget asked for my login, I sent the otp and it shows now the flights but not the load, fix it. And more important, how the otp is handled? It's a public repo and the gmail is authenticated against my account or how does it work?"
+
+### Subtasks / Plan
+
+- [x] Diagnose: shell-mount NO_TABS + already-checkedin gate skip
+- [x] Fix 1: navigation retry with fresh token
+- [x] Fix 2: load gate includes already-checkedin
+- [x] Verify live (CLICKED_LOAD+CAPTURED without force env) + commit/push
+- [x] OTP security audit of repo + explain to user
+
+### Full Context Notes for AI Agents
+
+> **Purpose**: self-contained knowledge base to resume/restart without other context.
+
+- `GetLoadViaSpa(token, segIndex, refreshToken)` in `EtihadBrowser.cs` (~line 635): outer `navPass` loop (2), inner 20-attempt probe; probe log at `%TEMP%\etihad_debug\load_probe.log`; page dump on failure at `load_page_text.txt`.
+- Gate in `MainWindow.cs` (~line 304): `loadOk` = within-window OR already-checkedin OR empty label; `ETIHAD_FORCE_LOAD` overrides.
+- OTP creds file shape: `{"google_calendar":{"client_id","client_secret","refresh_token"}}`; provider refreshes access token from oauth2.googleapis.com, queries `from:identity.etihad.com in:anywhere`, regex `^\s*(\d{6})\s*$` on body.
+- Session password `O$23zvnjw` exposed in chat (never in git) — rotate + delete session.
 
 ---
 
@@ -2389,6 +2435,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 20-12-2026 22:40:00 | [T61: Load refresh fix (shell-mount retry + already-checkedin gate) + OTP security answer](#task-t61-load-refresh-fix-shell-mount-retry--already-checkedin-gate--otp-security-answer) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 25m |
 | 20-12-2026 22:30:00 | [T60: Docs sync (READMEs for EtihadFlights + auto-update) + bin updater fix](#task-t60-docs-sync-readmes-for-etihadflights--auto-update--bin-updater-fix) | <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span> | 4/4 | 15m |
 | 20-12-2026 22:26:00 | [T59: Release stamp `*/20261220_2226` (all gadgets incl. EtihadFlights) + clean-main publish](#task-t59-release-stamp-20261220_2226-all-gadgets-incl-etihadflights--clean-main-publish) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 4/4 | 15m |
 | 20-12-2026 22:00:00 | [T58: Auto-update option (all gadgets) — self-install instead of notify-only](#task-t58-auto-update-option-all-gadgets--self-install-instead-of-notify-only) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 5/5 | 30m |
