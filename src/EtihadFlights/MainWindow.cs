@@ -125,6 +125,9 @@ public class MainWindow : GadgetWindow<EtihadSettings>
                 : TimeSpan.FromMinutes(Cfg.Data.SlowRefreshMinutes)
         };
         _timer.Tick += async (_, _) => await LoadDataAsync();
+
+        // update checker (T58): 30-min periodic check + startup check, auto-update when enabled
+        _ = new UpdateNotifier<EtihadSettings>(this, new UpdateService("etihad-flights", "EtihadFlights.exe"));
         Loaded += async (_, _) =>
         {
             if (!_browserInited && !Cfg.Data.UseFixtures)

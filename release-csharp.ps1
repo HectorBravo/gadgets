@@ -47,10 +47,11 @@ $Sections = if ($NotesRaw) { Split-Notes $NotesRaw } else { $null }
 
 # gadget slug -> assembly name
 $Gadgets = [ordered]@{
-    'cpu-meter'     = 'CpuMeter'
-    'drives-meter'  = 'DrivesMeter'
-    'network-meter' = 'NetworkMeter'
-    'digital-clock' = 'DigitalClock'
+    'cpu-meter'      = 'CpuMeter'
+    'drives-meter'   = 'DrivesMeter'
+    'network-meter'  = 'NetworkMeter'
+    'digital-clock'  = 'DigitalClock'
+    'etihad-flights' = 'EtihadFlights'
 }
 
 foreach ($slug in $Gadgets.Keys) {

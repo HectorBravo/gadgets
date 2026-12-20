@@ -23,6 +23,8 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
     public const double GadgetWidth = 135;   // r32: one desktop icon column (was 128 in r31, 236 before)
 
     protected readonly ConfigStore<T> Cfg;
+    /// <summary>The shared config store (read by UpdateNotifier for the AutoUpdate flag).</summary>
+    public ConfigStore<T> Config => Cfg;
     private readonly string _snapName;
     private readonly ScaleTransform _scale = new(1, 1);
     private readonly Border _panel;
@@ -476,6 +478,14 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
             Cfg.Save();                               // saved immediately
         };
         menu.Items.Add(top);
+
+        var autoUpd = CheckItem("Auto-update", s.AutoUpdate);
+        autoUpd.Click += (_, _) =>
+        {
+            s.AutoUpdate = !s.AutoUpdate;
+            Cfg.Save();
+        };
+        menu.Items.Add(autoUpd);
 
         var scale = SubMenu("Scale");
         foreach (var sc in new[] { 1.0, 1.25, 1.5, 2.0 })

@@ -47,6 +47,12 @@ public sealed class UpdateNotifier<T> where T : BaseSettings, new()
             if (info != null)
             {
                 _info = info;
+                if (_host.Config.Data.AutoUpdate)
+                {
+                    // T58: manual check with auto-update ON applies immediately too.
+                    try { await _svc.DownloadAndApplyAsync(info); return; }
+                    catch { /* fall through to the flashing notice */ }
+                }
                 _host.InvalidateUpdateLine();
             }
             else if (_svc.LastCheckFailed)
@@ -78,6 +84,17 @@ public sealed class UpdateNotifier<T> where T : BaseSettings, new()
             if (info != null && !Equals(info, _info))
             {
                 _info = info;
+                if (_host.Config.Data.AutoUpdate)
+                {
+                    // T58: auto-update ON → download + self-install right away instead of
+                    // only flashing the notice. On failure fall back to the flashing line.
+                    try
+                    {
+                        await _svc.DownloadAndApplyAsync(info);   // shuts the app down on success
+                        return;
+                    }
+                    catch { /* keep the notice as the fallback */ }
+                }
                 _host.InvalidateUpdateLine();
             }
         }

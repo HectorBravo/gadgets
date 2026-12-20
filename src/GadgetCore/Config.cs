@@ -14,6 +14,9 @@ public class BaseSettings
     public double Opacity { get; set; } = 1.0;
     /// Gadgets are always on top by default (user request r13b — reverses the earlier default).
     public bool AlwaysOnTop { get; set; } = true;
+    /// Auto-update (T58): when a newer GitHub release is detected, download + self-install
+    /// immediately instead of only flashing the "New version available" line. Default on.
+    public bool AutoUpdate { get; set; } = true;
     /// Graph height in DIP (all gadgets that draw graphs). Default 40; selectable 20…80 (r41).
     public double GraphHeight { get; set; } = 40;
 }
