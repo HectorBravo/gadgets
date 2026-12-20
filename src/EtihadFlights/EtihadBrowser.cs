@@ -145,9 +145,9 @@ public class EtihadBrowser
 
     /// <summary>Per-booking cache of the selfservice token (stable for the PNR's lifetime).</summary>
     private readonly Dictionary<string, string> _tokens = new();
-    public async Task<string?> GetTokenAsync(string bookingId)
+    public async Task<string?> GetTokenAsync(string bookingId, bool forceFresh = false)
     {
-        if (_tokens.TryGetValue(bookingId, out var cached)) return cached;
+        if (!forceFresh && _tokens.TryGetValue(bookingId, out var cached)) return cached;
         var token = await CaptureTokenAsync(_www, bookingId);
         if (token != null) _tokens[bookingId] = token;
         return token;
@@ -632,11 +632,29 @@ public class EtihadBrowser
     /// selector tabs show ONLY route codes ("AUH-MAD AUH-MAD MAD-AUH"), no dates, so switch to the
     /// target segment by its INDEX among the tabs, then click "Flight load and priority" and capture
     /// the trusted response (self-fetch is Akamai-403'd).</summary>
-    public async Task<FetchResult> GetLoadViaSpa(string token, int segIndex)
+    public async Task<FetchResult> GetLoadViaSpa(string token, int segIndex, Func<Task<string?>>? refreshToken = null)
     {
         long before = _cap.TryGetValue("flightload", out var v) ? v.seq : 0;
-        await NavigateAsync(_ss, Landing + "#encryptedParameters=" + token);
-        await Task.Delay(5000);   // mount the booking view + let the beacon validate for staff-travel
+        string clicked = "";
+        // Outer retry: a cold start can mount only the booking SHELL on the tokenized page
+        // (no flight tabs, no load control — seen 2026-12-20 22:35 after a gadget restart).
+        // Re-navigate once with a FRESH token before giving up.
+        for (int navPass = 0; navPass < 2; navPass++)
+        {
+            if (navPass > 0 && refreshToken != null)
+            {
+                try { var fresh = await refreshToken(); if (!string.IsNullOrEmpty(fresh)) token = fresh; } catch { }
+            }
+            // Force a REAL remount: navigating to the SAME tokenized URL (same token) is a no-op
+            // for the SPA — it keeps the previous view (or the bare "Back to your booking" shell),
+            // so the flight tabs never appear and the probe fails with NO_TABS. about:blank first.
+            if (navPass > 0)
+            {
+                try { await NavigateAsync(_ss, "about:blank", 5000); } catch { }
+                await Task.Delay(1500);
+            }
+            await NavigateAsync(_ss, Landing + "#encryptedParameters=" + token);
+            await Task.Delay(5000);   // mount the booking view + let the beacon validate for staff-travel
         // 1) probe the page state WITHOUT clicking; 2) switch the flight-selector tab when the
         //    target segment isn't shown; 3) click "Flight load and priority" — retrying a few
         //    times, because the first click right after a segment switch can come back
@@ -669,7 +687,6 @@ public class EtihadBrowser
             "['mousedown','mouseup','click'].forEach(function(n){" +
             "el.dispatchEvent(new MouseEvent(n,{bubbles:true,cancelable:true,clientX:cx,clientY:cy}));});" +
             "return 'CLICKED_LOAD';})()";
-        string clicked = "";
         int loadClicks = 0;
         var lastLoadClick = DateTime.MinValue;
         // poll up to ~60 s; re-click the load control (max 4x, ≥6 s apart) until a REAL capture lands
@@ -691,14 +708,44 @@ public class EtihadBrowser
             // SWITCHED / NO_TABS / ERR — wait for the view to settle, then probe again
             await Task.Delay(3000);
         }
-        if (_cap.TryGetValue("flightload", out var cf) && cf.seq > before) clicked = "CLICKED_LOAD+CAPTURED";
+        if (_cap.TryGetValue("flightload", out var cf) && cf.seq > before) { clicked = "CLICKED_LOAD+CAPTURED"; break; }
+        } // navPass
+        // The load view opens with CACHED counters (proven 2026-12-21 00:12: accepted stuck at
+        // 305 for 20+ min while the site showed more). The site only fetches live numbers when
+        // the refresh control inside the load panel is clicked — so after the first capture,
+        // click it and wait for a SECOND flightload XHR; that response is the fresh one.
+        string refreshNote = "";
+        if (_cap.TryGetValue("flightload", out var fc1) && fc1.seq > before)
+        {
+            string jsRefresh = "(function(){" +
+                "var cand=[].slice.call(document.querySelectorAll('button,[role=button],a,span,div,i,svg')).filter(function(e){" +
+                "if(e.offsetParent===null)return false;" +
+                "var s=((e.getAttribute&&(e.getAttribute('aria-label')||'')+' '+(e.getAttribute('title')||'')+' '+(e.className&&e.className.baseVal!==undefined?e.className.baseVal:e.className)||'')+' '+(e.textContent||'')).toLowerCase();" +
+                "return /refresh|update|actualizar|aktualisier/.test(s)&&s.length<80;});" +
+                "if(!cand.length)return 'NO_REFRESH_CONTROL';" +
+                "var el=cand[cand.length-1];" +
+                "var r=el.getBoundingClientRect();var cx=r.left+r.width/2,cy=r.top+r.height/2;" +
+                "['mousedown','mouseup','click'].forEach(function(n){el.dispatchEvent(new MouseEvent(n,{bubbles:true,cancelable:true,clientX:cx,clientY:cy}));});" +
+                "return 'CLICKED_REFRESH:'+cand.length;})()";
+            try { refreshNote = await _ss.CoreWebView2.ExecuteScriptAsync(jsRefresh); } catch (Exception ex) { refreshNote = "ERR:" + ex.Message; }
+            if (refreshNote.Contains("CLICKED_REFRESH"))
+            {
+                long firstSeq = fc1.seq;
+                // wait up to ~15 s for the refresh XHR to land
+                for (int i = 0; i < 15; i++)
+                {
+                    await Task.Delay(1000);
+                    if (_cap.TryGetValue("flightload", out var fc2) && fc2.seq > firstSeq) { refreshNote += "+NEW"; break; }
+                }
+            }
+        }
         // always record the probe outcome (not only under ETIHAD_DEBUG) so live runs are diagnosable
         try
         {
             var dir = Path.Combine(Path.GetTempPath(), "etihad_debug");
             Directory.CreateDirectory(dir);
             File.AppendAllText(Path.Combine(dir, "load_probe.log"),
-                $"===== {DateTime.Now:HH:mm:ss} seg={segIndex} => {clicked}\n");
+                $"===== {DateTime.Now:HH:mm:ss} seg={segIndex} => {clicked} refresh={refreshNote}\n");
         }
         catch { }
         DebugDump("PROBE:load-click", new FetchResult(true, 200, clicked));
