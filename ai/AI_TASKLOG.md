@@ -5,7 +5,52 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 58 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 59 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T59: Release stamp `*/20261220_2226` (all gadgets incl. EtihadFlights) + clean-main publish
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span>
+- **Created**: 20-12-2026 22:26:00
+- **Last Updated**: 20-12-2026 22:40:00
+- **Time Spent**: 15m
+- **Branch**: `main` (direct)
+- **Commit(s)**: release commits embedded in binaries at tag `*/20261220_2226`; tasklog commit follows
+- **Blockers**: none
+- **Findings & Notes**:
+  - Published 5 releases: `cpu-meter/20261220_2226`, `drives-meter/20261220_2226`, `network-meter/20261220_2226`, `digital-clock/20261220_2226`, **`etihad-flights/20261220_2226`** (first ever for the new gadget) — framework-dependent single-file, release notes split Common vs per-component (Rule 7).
+  - Before releasing, `main` was rebuilt onto a clean chain and **force-pushed**: `fe88d18` (Etihad squashed) → `4fe59fb` (LFS icons) → `c4bad41` (auto-update) → `a88d790` + `de572d4` (tasklog, PII-scrubbed). The old PII commits (`9ebbf5a` chain: passport number, phones, real booking ref `8DEGDX`) are unreachable from `main` and purged from the remote branch; **no tags reached into that history**. GitHub may still serve purged commits by SHA until its GC — user declined a support-request purge for now.
+  - Tasklog refs repointed: `954aecc`/`2b34105`/`8df293f`/`571c3d2` → `fe88d18`; Wi-Fi SSID anonymized to `<wifi-ssid>`.
+  - Local branch `main-rebuild` deleted; remote has only `main` @ `de572d4`.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (20-12-2026 22:35:00) publish main how? → "Reset main to the clean rebuild chain and force-push (purges 9ebbf5a/PII commits from branch history)"
+- (20-12-2026 22:26:00) → "publish to github, create the release tags and update the tasklog"
+
+### Subtasks / Plan
+
+- [x] Release notes file (Common + EtihadFlights sections, Rule 7)
+- [x] `release-csharp.ps1 -Stamp 20261220_2226` → 5/5 published
+- [x] Tasklog: T58 commit hash filled, T59 added, completed count 59
+- [x] Tasklog commit + push to `main`
+
+### Full Context Notes for AI Agents
+
+> **Purpose**: self-contained knowledge base to resume/restart without other context.
+
+- Release stamp: `20261220_2226`. Tags created by `gh release create` (script `release-csharp.ps1`, run from repo root; notes file `c:\temp\ai_artifacts\20261220_2226_release\notes.md`, split on `## <Section>` headings).
+- Clean-main publish sequence used (repeatable): `git reset --hard <clean-tip>` on `main` → `git push --force-with-lease origin main` → `git fetch --prune` → verify `git ls-remote` matches local → delete temp branches. Verify cleanliness with `git grep -i -E 'PAM428|585469271|692710701|zvnjw' HEAD -- src/` (must be empty) and `git merge-base --is-ancestor 9ebbf5a HEAD` (must FAIL).
+- `git rev-parse`/`git push` on PowerShell write to stderr → NativeCommandError noise; check `git ls-remote` for the real result instead of trusting exit codes.
+- The session password for the Etihad account was exposed in chat (never in git) — user told to rotate + delete session.
 
 ---
 
@@ -17,7 +62,7 @@
 - **Last Updated**: 20-12-2026 22:30:00
 - **Time Spent**: 30m
 - **Branch**: `main` (direct — small shared-core change)
-- **Commit(s)**: pending
+- **Commit(s)**: [c4bad41](https://github.com/HectorBravo/gadgets/commit/c4bad41)
 - **Blockers**: none
 - **Findings & Notes**:
   - New right-click menu item **"Auto-update"** (checkable, under "Always on top") in `GadgetWindow.BuildMenu` — every gadget gets it for free via the shared core. Persisted in `BaseSettings.AutoUpdate`, **default true**.
@@ -2301,6 +2346,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 20-12-2026 22:26:00 | [T59: Release stamp `*/20261220_2226` (all gadgets incl. EtihadFlights) + clean-main publish](#task-t59-release-stamp-20261220_2226-all-gadgets-incl-etihadflights--clean-main-publish) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 4/4 | 15m |
 | 20-12-2026 22:00:00 | [T58: Auto-update option (all gadgets) — self-install instead of notify-only](#task-t58-auto-update-option-all-gadgets--self-install-instead-of-notify-only) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 5/5 | 30m |
 | 19-12-2026 20:05:00 | [T57: Etihad Flights gadget (private)](#task-t57-etihad-flights-gadget-private) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 11/11 | 5h |
 | 17-12-2026 15:04:44 | [T56: Round 59 — new release stamp `*/20261217_1305` (all gadgets), network consolidated](#task-t56-round-59--new-release-stamp-20261217_1305-all-gadgets-network-consolidated) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 4/4 | 10m |
