@@ -1458,7 +1458,7 @@ Drives: src/DrivesMeter/MainWindow.cs `MakeRateCell(icon,value)` now: DockPanel 
 - **Findings & Notes**:
   - Update footer line now BLINKS while an update is pending (UpdateFlasher wired to _updateLine, pauses while hovered).
   - Network interface reorder: options saves ids+names in display order; Sampler honors the saved order (regression was a rebuild that resorted by link state); verified by rendering with a hand-reordered config (Wi-Fi first).
-  - Wi-Fi line: redundant speed replaced by channel (opcode 8): "Wi-Fi: destr0_5G - ch 36" + 5GHz right-aligned; blink-on-change rule applied to these values.
+  - Wi-Fi line: redundant speed replaced by channel (opcode 8): "Wi-Fi: <wifi-ssid> - ch 36" + 5GHz right-aligned; blink-on-change rule applied to these values.
   - Transient interfaces (WireGuard): absent-but-selected are kept (grayed with "(absent)" in options, hidden in gadget) and re-appear automatically when back; adapter description also cached from registry so the name survives disappear/reappear.
 
 ### User Confirmations
@@ -1500,7 +1500,7 @@ Files: src/GadgetCore/UpdateFlasher.cs (blinks a TextBlock; wired in GadgetWindo
 - **Findings & Notes**:
   - **Drives rates (mandatory) — FIXED + PROVEN**: `Sampler.Counters` now uses the **LogicalDisk** perf counters ("Disk Read/Write Bytes/sec" — Task Manager's own source) FIRST, IOCTL volume/physical only as fallbacks. Verified by driving the real production `Sampler.Sample(["C:"])` while copying 10 GB of the user's gguf file to C:\ via the same code path: sampler read 1,530–2,285 MB/s / write 1,513–1,628 MB/s vs real 1,545 MB/s. Old IOCTL-first only saw cache misses (~14 MB/s) — NTFS writes land in RAM and flush lazily; only LogicalDisk reflects a cached copy.
   - **TickList drag oscillation**: swaps only with the IMMEDIATE neighbour and only after crossing its centre → cannot flip per MouseMove; save fires on mouse-up. Network order applied (block key = ids in resolved saved order).
-  - **Wi-Fi SSID/band** (raw wlanapi dump root cause): channel opcode **8** (not 9); profile name is a **null-terminated WCHAR at offset 8** of the opcode-7 payload (Length prefix absent; dump: size 604, uni@8="destr0_5G"); per-interface GUID map; virtual disconnected adapters no longer inherit the SSID (render confirmed).
+  - **Wi-Fi SSID/band** (raw wlanapi dump root cause): channel opcode **8** (not 9); profile name is a **null-terminated WCHAR at offset 8** of the opcode-7 payload (Length prefix absent; dump: size 604, uni@8="<wifi-ssid>"); per-interface GUID map; virtual disconnected adapters no longer inherit the SSID (render confirmed).
   - **Interface name font**: Viewbox DownOnly keeps Theme.Body, shrinks only if it doesn't fit; centering was the inner TextBlock → explicit Left alignment fixed.
   - **IP dash when down**, neutral `—` scope with no address, **aggregated right-aligned**, 5-s **blink** on link up/down, speed change, internal/external IP change (`Core/Blinker.cs`).
   - **Ext IP click**: line rebuilt every second → Hyperlink mid-recreate swallowed clicks; now rebuilt only on value change.
