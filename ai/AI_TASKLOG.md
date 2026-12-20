@@ -16,8 +16,8 @@
 - **Created**: 20-12-2026 23:40:00
 - **Last Updated**: 21-12-2026 00:25:00
 - **Time Spent**: 50m
-- **Branch**: `fix/ai-etihad-refresh-cadence` → merged to `main`
-- **Commit(s)**: pending (squashed consolidation commit on the ai branch)
+- **Branch**: [`fix/ai-etihad-refresh-cadence`](https://github.com/HectorBravo/gadgets/tree/fix/ai-etihad-refresh-cadence) → merged to `main`
+- **Commit(s)**: [`857de89`](https://github.com/HectorBravo/gadgets/commit/857de89) (code+docs), [`265cb5b`](https://github.com/HectorBravo/gadgets/commit/265cb5b) (tasklog), merge [`19860c7`](https://github.com/HectorBravo/gadgets/commit/19860c7)
 - **Blockers**: none
 - **Findings & Notes**:
   - **Cadence bug**: `FlightCheckinOpen` returned false once checked in → checked-in flights fell to the 60-min slow cycle. Fix: new `FlightNeedsFastRefresh` (check-in open OR checked-in AND not landed — staff seat allocations keep landing until check-in closes) drives `Schedule(...)`.
@@ -26,7 +26,7 @@
   - **Load-probe retry hardening**: retry pass now routes through `about:blank` first (navigating to the SAME tokenized URL is a SPA no-op → bare shell → `NO_TABS:`) and mints a FRESH token (`GetTokenAsync(forceFresh: true)`).
   - **Stale-exe trap**: an earlier "no load" report was actually an old binary — publish silently failed to overwrite `bin\EtihadFlights.exe` while an instance held the lock, and TWO instances had run simultaneously fighting over the WebView2 profile (silent deaths, no crash dumps/event-log entries). Operational lesson: kill all instances BEFORE publish; verify `(Get-Item bin\EtihadFlights.exe).LastWriteTime` after publish.
   - **Diagnostics left in place** (harmless, temp-only): `%TEMP%\etihad_debug\gate.log` (per-cycle load-gate decision) and the `refresh=` field appended to `load_probe.log`.
-  - Docs: `src/EtihadFlights/README.md` updated (live-load counters, Accepted status, per-stage stamp, checked-in fast cadence). Release: etihad-flights stamped 20261221 via `release-csharp.ps1 -NotesFile`.
+  - Docs: `src/EtihadFlights/README.md` updated (live-load counters, Accepted status, per-stage stamp, checked-in fast cadence). Release: **etihad-flights/20261221_0025** published on GitHub (framework-dependent single-file, tag on merge commit 19860c7); `bin\EtihadFlights.exe` synced to that build and relaunched.
 
 ### User Confirmations
 
