@@ -17,7 +17,7 @@
 - **Last Updated**: 20-12-2026 22:45:00
 - **Time Spent**: 15m
 - **Branch**: `main` (direct — docs + bin republish)
-- **Commit(s)**: pending
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog)
 - **Blockers**: none
 - **Findings & Notes**:
   - Root `README.md`: five gadgets (was four), etihad-flights table row + layout entry, right-click menu section rewritten (**Auto-update** default-on self-install; Options grayed when none), deploy loop + release wording updated.
@@ -412,7 +412,7 @@ None yet.
 - **Last Updated**: 13-12-2026 16:48:00
 - **Time Spent**: 4m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending (this commit)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog) (this commit)
 - **Blockers**: none
 - **Findings & Notes**:
   - User follow-up on T49: (1) the drives label must NOT carry the qualifiers "all drives" nor "off by default" — it now reads simply "Show aggregate graph", and the option keeps its place (first control of the Graphs tab); (2) on the network meter the aggregate checkbox must sit at the TOP of the Graphs tab for consistency with the drives meter.
@@ -441,7 +441,7 @@ None yet.
 - **Last Updated**: 13-12-2026 16:40:00
 - **Time Spent**: 8m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending (this commit)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog) (this commit)
 - **Blockers**: none
 - **Findings & Notes**:
   - The network meter had NO option for the aggregate group (it was always shown when >1 interface); the drives meter had `ShowGraph` but it only gated the **graph**, not the "Aggregated" header + ▲/▼ totals row.
@@ -482,7 +482,7 @@ None yet.
 - **Last Updated**: 13-12-2026 16:55:00
 - **Time Spent**: 22m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending (this commit)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog) (this commit)
 - **Blockers**: none
 - **Findings & Notes**:
   - User wanted an option for **when the week starts** (to count the week number), default **Monday** — not a weekday-name toggle.
@@ -515,7 +515,7 @@ None yet.
 - **Last Updated**: 13-12-2026 16:13:00
 - **Time Spent**: 6m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending (this commit)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog) (this commit)
 - **Blockers**: none
 - **Findings & Notes**:
   - Reordered the per-drive block for consistency with the aggregated view: the **real-time ▲read/▼write line now sits directly above the per-drive graph**, with the whole speed-test group (link + AVG + bench graph) above it.
@@ -542,7 +542,7 @@ None yet.
 - **Last Updated**: 13-12-2026 16:14:00
 - **Time Spent**: 6m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending (this commit)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog) (this commit)
 - **Blockers**: none
 - **Findings & Notes**:
   - The model line showed "12th Gen Intel(R) Core(TM) i7-12700K"; the user wants "(R)"/"(TM)" removed.
@@ -569,7 +569,7 @@ None yet.
 - **Last Updated**: 13-12-2026 16:02:00
 - **Time Spent**: 12m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending (this commit)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog) (this commit)
 - **Blockers**: none
 - **Findings & Notes**:
   - **Bug**: with a speed test running on drive C:, when another drive reported activity and the low-traffic filter showed it, the test's graph + details disappeared.
@@ -597,7 +597,7 @@ None yet.
 - **Last Updated**: 13-12-2026 15:54:00
 - **Time Spent**: 8m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending (this commit)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog) (this commit)
 - **Blockers**: none
 - **Findings & Notes**:
   - `src\NetworkMeter\MainWindow.cs` header row reworked (r45 net-a): the **"Speed test"** title is now itself the orange left-aligned link that runs the internal test (`spHdr` carries the `runLink` handler + orange/greyed colour + hand cursor + tooltip). The separate **"Run test"** TextBlock and the **" · "** separator were removed; **"Web test"** stays as an orange right-aligned link opening speedtest.net.
@@ -623,7 +623,7 @@ None yet.
 - **Last Updated**: 13-12-2026 15:42:00
 - **Time Spent**: 15m
 - **Branch**: [`chore/ai-narrow-gadgets-135`](https://github.com/HectorBravo/gadgets/tree/chore/ai-narrow-gadgets-135)
-- **Commit(s)**: pending (this commit)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog) (this commit)
 - **Blockers**: none
 - **Findings & Notes**:
   - Five reported bugs, all in the per-drive Speed-test sub-view:
@@ -1102,7 +1102,7 @@ Test exe: `cl /nologo /W4 SdTest.c /link advapi32.lib /OUT:sdtest.exe` (never pu
 - **Last Updated**: 06-12-2026 04:00:00
 - **Time Spent**: 30m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
-- **Commit(s)**: pending
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog)
 - **Blockers**: none (driver route dropped — see T25)
 - **Findings & Notes**:
   - **net-a (real flag + maps link)**: regional-indicator emoji replaced with REAL flag PNGs — 195 flagcdn.com w40 images (~54 KB) in `src\NetworkMeter\Flags\`, embedded via `<EmbeddedResource>` (NOT `<Resource>` — WPF Resource items pack into `.g.resources` and are NOT enumerable as manifest resources; that was the bug that made flags render Collapsed). Resource names are FULL PATHS (`RootNS.Flags.es.png`) → code = segment after the LAST dot. `Flags.cs` builds a frozen BitmapImage cache on first use; GB→gb-eng, unknown→UN flag. Country line: white "Country " label + 20×13 flag Image + orange country name; whole line clickable (`Tag="clickable"`) → `https://www.google.com/maps/place/<country>` in the default browser. `ExternalIp.CountryWithFlag`/`FlagEmoji` removed; new `CountryCode` property.
@@ -1138,7 +1138,7 @@ Test exe: `cl /nologo /W4 SdTest.c /link advapi32.lib /OUT:sdtest.exe` (never pu
 - **Last Updated**: 06-12-2026 02:05:00
 - **Time Spent**: 25m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
-- **Commit(s)**: pending
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog)
 - **Blockers**: none (driver route dropped — see T25)
 - **Findings & Notes**:
   - **net-a (Last Change blink)**: the line only flashed on a stamp CHANGE after the first (`_prevLastChange != null` guard) — on gadget start the first stamp arrived silently. Fixed: flash when `_prevLastChange != null || lc != null` (first stamp included), matching the IP/country behaviour.
@@ -1171,7 +1171,7 @@ Round 21. Key files: `src\NetworkMeter\ExternalIp.cs` (CountryWithFlag + FlagEmo
 - **Last Updated**: 06-12-2026 01:25:00
 - **Time Spent**: 15m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
-- **Commit(s)**: pending
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog)
 - **Blockers**: none (driver route dropped — see T25)
 - **Findings & Notes**:
   - **cpu-a (driver BUILT + INSTALLED)**: `driver\GadgetPerf.c` — WDM driver, one control device `\\.\GadgetPerf` (symbolic link `\GLOBAL??\GadgetPerf`), IOCTL_GADGET_PERF_CLOCKS = CTL_CODE(FILE_DEVICE_UNKNOWN, 0x820, METHOD_BUFFERED, FILE_ANY_ACCESS) = 0x222080, returns {CpuCount, Reserved, Tsc, Cpus[512]×{Aperf,Mperf}} (16-byte header). MSRs read by pinning to each logical CPU (KeSetSystemAffinityThreadEx). Device SD built manually (self-relative, GENERIC_READ→Everyone) and applied via IoCreateDeviceSecure resolved through MmGetSystemRoutineAddress (it is exported by ntoskrnl.exe ordinal 346 but MISSING from the WDK import libs — dumpbin-verified). Compiled with VS 2022 BuildTools cl 19.44 + WDK 10.0.26100.0 km headers/libs (cl /Zl /Gs /Oxs; link /DRIVER /SUBSYSTEM:NATIVE /NODEFAULTLIB ntoskrnl.lib hal.lib). Signed with self-signed cert 'CN=GadgetPerf Test Signing' (thumbprint 8FFB4748722F8A3337A035437D38391FF4F1B2E8, LocalMachine\My, trusted in Root+TrustedPublisher), signtool verified. `bcdedit /set testsigning on` CONFIRMED (enum shows "testsigning Yes"). Service 'GadgetPerf' type=kernel start=auto binPath=C:\Program Files\GadgetPerf\GadgetPerf.sys registered; currently STOPPED (error 577) — loads after the user reboots. Repro script: `driver\Install-GadgetPerf.ps1` (elevated; builds/signs/installs idempotently).
@@ -1204,7 +1204,7 @@ Round 20. Driver facts: IOCTL 0x222080; out struct = u32 CpuCount, u32 Reserved,
 - **Last Updated**: 06-12-2026 00:37:00
 - **Time Spent**: 12m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
-- **Commit(s)**: pending
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog)
 - **Blockers**: none (driver route dropped — see T25)
 - **Findings & Notes**:
   - **net-a**: `ExternalIp.LastChange` stamped on every DIFFERENT valid IPv4 (first fetch included; failed fetch is not a change). New "Last Change dd MMM yyyy HH:mm:ss" line (month title-cased → "06 Dic 2026 00:24:36") under the Country line, blinks on update, hidden with ShowExtIP.
@@ -1237,7 +1237,7 @@ Round 19. Key files: `src\NetworkMeter\ExternalIp.cs` (LastChange stamped in Enq
 - **Last Updated**: 06-12-2026 00:05:00
 - **Time Spent**: 10m
 - **Branch**: [`feat/ai-round-14`](https://github.com/hectorbravo/gadgets/tree/feat/ai-round-14)
-- **Commit(s)**: pending
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog)
 - **Blockers**: none
 - **Findings & Notes**:
   - **Virtual/real adapter detection (question answered)**: `NetworkSampler.IsVirtual()` classifies by (1) `NetworkInterfaceType` — Tunnel = VPN (WireGuard/Tailscale/NordLynx/OpenVPN/TAP verified on this box), Loopback; (2) name/description keywords — VMware, Virtual, TAP, Bluetooth, Wi-Fi Direct, etc. **VMware VMnet adapters ARE virtual** (host software switch, not a physical NIC) — excluded from the aggregate; the user asked whether they should be: they should NOT be counted as physical, but the user can still select them per-interface. The aggregate sums physical-only (Ethernet/Wireless80211 without virtual keywords).
@@ -1311,7 +1311,7 @@ Round 17. Same repo layout as T16/T18 notes. Key probes this session: PDH `Proce
 - **Last Updated**: 05-12-2026 10:55:00
 - **Time Spent**: 60m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
-- **Commit(s)**: pending
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog)
 - **Blockers**: none
 - **Findings & Notes**:
   - Session resumed after context exhaustion mid-way through the orange-clickable-affordance step; r16 CPU edits (socket colours, PDH clocks, Ark table, bar split, 0→turbo) were already in the working tree but DID NOT COMPILE — two errors found and fixed here: `Theme.Hex` returns `Color` (added public `Theme.FrozenBrush(string)` and switched `SocketPalette` to it) and the interrupted CPUID DynamicMethod emitted the nonexistent `OpCodes.Cpuid` (removed the whole CPUID path — it cannot be emitted from managed code and Hyper-V/VBS masks leaf 0x16 anyway; the Ark `KnownFrequencies` table stays as the sole rated source, 12700K entry P 3700/4900, E 2700/3600).
@@ -1340,7 +1340,7 @@ Round 17. Same repo layout as T16/T18 notes. Key probes this session: PDH `Proce
 - **Last Updated**: 05-12-2026 07:22:16
 - **Time Spent**: 45m
 - **Branch**: [`feat/ai-round-14`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-14)
-- **Commit(s)**: pending
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog)
 - **Blockers**: none
 - **Findings & Notes**:
   - CPU (b) **root cause + fix**: `BuildSocketMapPackage` read the `GROUP_AFFINITY` mask at entry+8 / group at entry+16 — both are zero in the real `PROCESSOR_RELATIONSHIP` layout, so every logical CPU collapsed to socket 0 → "only CPU0". Byte dump: `@0 Type, @4 EntryLength, @30 ActiveGroupCount, @32 Mask(u64), @40 Group(u16)` (group 0xFFFF ⇒ 0). Corrected `BuildSocketMapPackage` + `BuildSocketMapNuma` to read `@32/@40` and iterate `ActiveGroupCount` groups. **Verified** via standalone `sockval` probe: live box → 1 socket/20 CPUs; synthetic dual single-group → 0-3=socket0, 4-7=socket1; synthetic two-group straddle → OK. Generalises to N sockets.
@@ -1653,7 +1653,7 @@ Files: src/GadgetCore/UpdateFlasher.cs (blinks a TextBlock; wired in GadgetWindo
 - **Last Updated**: 03-12-2026 03:53:51
 - **Time Spent**: 25m
 - **Branch**: [`feat/ai-round-5-feedback`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-5-feedback)
-- **Commit(s)**: pending (log commit + code commit this round)
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog) (log commit + code commit this round)
 - **Blockers**: none
 - **Findings & Notes**:
   - General a (menu still needs 1 px move): the r6 "implicit Popup style PopupAnimation=None" never applied to the top-level ContextMenu because the ContextMenu default template sets PART_Popup's PopupAnimation via a **local attribute** (beats an implicit style). ROOT FIX: a custom `MenuStyle.ContextMenuTemplate()` with `PART_Popup PopupAnimation="None"` set as ContextMenu's `Control.Template`. ContextMenu has NO public `PopupAnimation` property/DP (both a style setter and an instance set failed to compile) — the template is the only lever.
@@ -1751,7 +1751,7 @@ Branch `feat/ai-round-5-feedback` carries T8+T9; `main` = round 4 — merge both
 - **Last Updated**: 03-12-2026 01:03:00
 - **Time Spent**: 20m
 - **Branch**: [`feat/ai-round-5-feedback`](https://github.com/HectorBravo/gadgets/tree/feat/ai-round-5-feedback)
-- **Commit(s)**: pending
+- **Commit(s)**: [58b0dff](https://github.com/HectorBravo/gadgets/commit/58b0dff) (docs), [91e1c3e](https://github.com/HectorBravo/gadgets/commit/91e1c3e) (tasklog)
 - **Blockers**: none
 - **Findings & Notes**:
   - General a: `Snap.cs` magnets restricted to the monitor the gadget overlaps most (`OwnMonitor`); spanning windows stay magnets (overlap > 1/8 monitor area).
