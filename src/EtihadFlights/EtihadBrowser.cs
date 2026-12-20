@@ -145,9 +145,9 @@ public class EtihadBrowser
 
     /// <summary>Per-booking cache of the selfservice token (stable for the PNR's lifetime).</summary>
     private readonly Dictionary<string, string> _tokens = new();
-    public async Task<string?> GetTokenAsync(string bookingId)
+    public async Task<string?> GetTokenAsync(string bookingId, bool forceFresh = false)
     {
-        if (_tokens.TryGetValue(bookingId, out var cached)) return cached;
+        if (!forceFresh && _tokens.TryGetValue(bookingId, out var cached)) return cached;
         var token = await CaptureTokenAsync(_www, bookingId);
         if (token != null) _tokens[bookingId] = token;
         return token;
@@ -644,6 +644,14 @@ public class EtihadBrowser
             if (navPass > 0 && refreshToken != null)
             {
                 try { var fresh = await refreshToken(); if (!string.IsNullOrEmpty(fresh)) token = fresh; } catch { }
+            }
+            // Force a REAL remount: navigating to the SAME tokenized URL (same token) is a no-op
+            // for the SPA — it keeps the previous view (or the bare "Back to your booking" shell),
+            // so the flight tabs never appear and the probe fails with NO_TABS. about:blank first.
+            if (navPass > 0)
+            {
+                try { await NavigateAsync(_ss, "about:blank", 5000); } catch { }
+                await Task.Delay(1500);
             }
             await NavigateAsync(_ss, Landing + "#encryptedParameters=" + token);
             await Task.Delay(5000);   // mount the booking view + let the beacon validate for staff-travel

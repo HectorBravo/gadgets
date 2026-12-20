@@ -274,7 +274,7 @@ public class MainWindow : GadgetWindow<EtihadSettings>
                             }
                         views = views.OrderBy(v => v.Segment.DepartureDate).ThenBy(v => v.Segment.Origin).ToList();
                         _nextKey = DefaultExpandKey(views);
-                        _lastUpdate = DateTime.Now;
+                        TouchStamp();
                         _suppressFlash = true;   // enrichment stages: no flashing until the whole cycle is done
                         RenderTrips(views);
 
@@ -312,6 +312,8 @@ public class MainWindow : GadgetWindow<EtihadSettings>
                                 var loadOk = lbl.Equals("within-window-label", StringComparison.OrdinalIgnoreCase)
                                     || lbl.Equals("already-checkedin-label", StringComparison.OrdinalIgnoreCase)
                                     || lbl.Length == 0;   // no timer found — try anyway
+                                try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "etihad_debug", "gate.log"),
+                                    $"{DateTime.Now:HH:mm:ss} key={v.Key} leg={leg?.Id} lbl='{lbl}' loadOk={loadOk} token={(token != null)} staff={(trip.IsId90 || trip.StaffFlag)}\n"); } catch { }
                                 if (token != null && (trip.IsId90 || trip.StaffFlag)
                                     && (loadOk || Environment.GetEnvironmentVariable("ETIHAD_FORCE_LOAD") != null))
                                 {
@@ -325,7 +327,7 @@ public class MainWindow : GadgetWindow<EtihadSettings>
                                         && s.DepartureDate == v.Segment.DepartureDate);
                                     if (segIdx < 0) segIdx = 0;
                                     var l = await _browser.GetLoadViaSpa(token, segIdx,
-                                        () => _browser.GetTokenAsync(trip.BookingId));
+                                        () => _browser.GetTokenAsync(trip.BookingId, forceFresh: true));
                                     if (l.Ok)
                                     {
                                         v.Load = JsonSerializer.Deserialize(
@@ -356,11 +358,11 @@ public class MainWindow : GadgetWindow<EtihadSettings>
             // soonest departure first; the actionable flight (check-in open, else next not-landed) is expanded
             views = views.OrderBy(v => v.Segment.DepartureDate).ThenBy(v => v.Segment.Origin).ToList();
             _nextKey = DefaultExpandKey(views);
-            _lastUpdate = DateTime.Now;
+            TouchStamp();
             _suppressFlash = false;   // cycle complete — this render compares against the previous COMPLETE cycle
             RenderTrips(views);
             // adaptive cadence: fast when any flight has check-in open, else slow (incl. no flights / departed)
-            Schedule(views.Any(FlightCheckinOpen));
+            Schedule(views.Any(FlightNeedsFastRefresh));
         }
         catch (Exception ex)
         {
@@ -374,7 +376,7 @@ public class MainWindow : GadgetWindow<EtihadSettings>
             _loading = false;
             _suppressFlash = false;
             _refreshBtn.Text = "\u27F3";
-            _timestamp.Text = $"updated {_lastUpdate:HH:mm:ss}";
+            TouchStamp();
         }
     }
 
@@ -909,8 +911,30 @@ public class MainWindow : GadgetWindow<EtihadSettings>
         _tripsPanel.Children.Add(new TextBlock { Text = m, Foreground = Theme.Muted, FontSize = Theme.Body, TextWrapping = TextWrapping.Wrap });
     }
 
+    /// <summary>Refresh the "updated HH:mm:ss" stamp NOW. Called at every stage that puts
+    /// fresh data on screen (trips render, order lands, load lands, cycle end) — previously the
+    /// stamp only moved in LoadDataAsync's finally block, so a slow 5-8 min cycle looked frozen.</summary>
+    private void TouchStamp()
+    {
+        _lastUpdate = DateTime.Now;
+        _timestamp.Text = $"updated {_lastUpdate:HH:mm:ss}";
+    }
+
     /// <summary>True when this flight's check-in is open for the user — driven by the order's
     /// per-segment mybCheckInTimer ("within-window-label") and the checked-in state.</summary>
+    /// <summary>Fast cadence while a flight is actionable: check-in open, OR already checked in
+    /// and not landed (staff seat allocations keep landing until check-in closes 1 h before departure).</summary>
+    private static bool FlightNeedsFastRefresh(TripView v)
+    {
+        if (FlightCheckinOpen(v)) return true;
+        if (FltLanded(v)) return false;
+        var orderSeg = v.Order?.Segments?.FirstOrDefault(s => FindLegIn(s, v.Segment) != null);
+        var leg = FindLegIn(orderSeg, v.Segment);
+        return leg?.CheckedInFlag == true
+            || (v.Load?.Boarding?.EconomyOnloadList ?? []).Any(e => e.IsCurrentStaffTraveler && e.CheckedIn == "green-tick")
+            || (v.Load?.Boarding?.BusinessOnloadList ?? []).Any(e => e.IsCurrentStaffTraveler && e.CheckedIn == "green-tick");
+    }
+
     private static bool FlightCheckinOpen(TripView v)
     {
         var orderSeg = v.Order?.Segments?.FirstOrDefault(s => FindLegIn(s, v.Segment) != null);
