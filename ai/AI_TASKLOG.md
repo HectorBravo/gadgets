@@ -5,7 +5,50 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 59 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 60 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T60: Docs sync (READMEs for EtihadFlights + auto-update) + bin updater fix
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span>
+- **Created**: 20-12-2026 22:30:00
+- **Last Updated**: 20-12-2026 22:45:00
+- **Time Spent**: 15m
+- **Branch**: `main` (direct — docs + bin republish)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - Root `README.md`: five gadgets (was four), etihad-flights table row + layout entry, right-click menu section rewritten (**Auto-update** default-on self-install; Options grayed when none), deploy loop + release wording updated.
+  - New `src/EtihadFlights/README.md` (features, login/OTP, menu, build, dev fixtures mode). The 4 existing gadget READMEs: menu line now includes **Auto-update**; CpuMeter release paragraph reworded for auto-update.
+  - **Update-notice root cause**: the running `bin\EtihadFlights.exe` (started 21:05) was a **pre-T58 dev build with NO updater code** (binary string scan: "New version available" absent, "Auto-update" absent) — it could never announce the release. Fixed by republishing `bin\` from current main with `-p:InformationalVersion=etihad-flights/20261220_2226` (matches the release tag → correctly "up to date", verified running with footer `build 20261220 22:33`).
+  - Lesson: `bin\` dev copies must embed the current release tag on republish, otherwise the mtime fallback or missing-updater builds misreport update state.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (20-12-2026 22:30:00) → "verify documentation is in sync" + "running etihad gadget doesn't show there's an update upon start"
+
+### Subtasks / Plan
+
+- [x] Root README synced (five gadgets, auto-update menu, layout)
+- [x] `src/EtihadFlights/README.md` created; 4 gadget READMEs menu-line updated
+- [x] Diagnose missing update notice (stale pre-T58 bin exe) + republish bin with release tag + restart
+- [x] Tasklog entry + commit + push
+
+### Full Context Notes for AI Agents
+
+> **Purpose**: self-contained knowledge base to resume/restart without other context.
+
+- `bin\` republish command that keeps the updater honest: `dotnet publish src\EtihadFlights\EtihadFlights.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:InformationalVersion=<slug>/<stamp> -p:IncludeSourceRevisionInInformationalVersion=false -o bin` (kill the running exe first).
+- `UpdateService.CheckAsync`: embedded tag == newest release tag → up to date; untagged builds fall back to ±30-min mtime window. A build predating the UpdateNotifier wiring can never notify — check the binary strings before debugging the network path.
+- Screenshot of the running gadget at 22:33 shows 3 trip sections rendering from live data (times show `—` until the session is re-authenticated — pre-existing behaviour, not part of this task).
 
 ---
 
@@ -2346,6 +2389,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 20-12-2026 22:30:00 | [T60: Docs sync (READMEs for EtihadFlights + auto-update) + bin updater fix](#task-t60-docs-sync-readmes-for-etihadflights--auto-update--bin-updater-fix) | <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span> | 4/4 | 15m |
 | 20-12-2026 22:26:00 | [T59: Release stamp `*/20261220_2226` (all gadgets incl. EtihadFlights) + clean-main publish](#task-t59-release-stamp-20261220_2226-all-gadgets-incl-etihadflights--clean-main-publish) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 4/4 | 15m |
 | 20-12-2026 22:00:00 | [T58: Auto-update option (all gadgets) — self-install instead of notify-only](#task-t58-auto-update-option-all-gadgets--self-install-instead-of-notify-only) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 5/5 | 30m |
 | 19-12-2026 20:05:00 | [T57: Etihad Flights gadget (private)](#task-t57-etihad-flights-gadget-private) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 11/11 | 5h |
