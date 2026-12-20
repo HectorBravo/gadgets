@@ -538,6 +538,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         menu.Items.Add(new Separator());
 
         var opts = Item("Options…");
+        opts.IsEnabled = OpenOptions != null;   // grayed out when the gadget has no options window (e.g. Etihad)
         opts.Click += (_, _) => { OpenOptions?.Invoke(); };
         menu.Items.Add(opts);
 

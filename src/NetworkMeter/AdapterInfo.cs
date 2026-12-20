@@ -233,7 +233,7 @@ public static class AdapterInfo
     /// <summary>Reads profileName from WLAN_CONNECTION_ATTRIBUTES. Empirically (Win11) the
     /// name is a plain null-terminated WCHAR string at offset 8 — the documented Length
     /// prefix is NOT present in the WlanQueryInterface payload (r9 raw dump: opcode 7 size
-    /// 604, uni@8 = "destr0_5G").</summary>
+    /// 604, uni@8 = "wifi-ssid").</summary>
     private static bool TryProfile(IntPtr h, ref Guid guid, out string? ssid)
     {
         ssid = null;

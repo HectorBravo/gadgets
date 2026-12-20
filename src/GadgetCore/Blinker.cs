@@ -21,4 +21,28 @@ public static class Blinker
         el.Opacity = 1.0;
         el.BeginAnimation(UIElement.OpacityProperty, da);
     }
+
+    /// <summary>Fade the element between dim and full forever, until Stop() is called.
+    /// Used for persistent change notifications that must keep flashing until acknowledged.</summary>
+    public static void FlashForever(UIElement? el)
+    {
+        if (el == null) return;
+        const double half = 0.36;                       // one dim↔bright half-cycle
+        var da = new DoubleAnimation(0.22, 1.0, TimeSpan.FromSeconds(half))
+        {
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,    // flash non-stop until Stop
+            FillBehavior = FillBehavior.Stop,
+        };
+        el.Opacity = 1.0;
+        el.BeginAnimation(UIElement.OpacityProperty, da);
+    }
+
+    /// <summary>Stop any flash on the element and settle it at full opacity.</summary>
+    public static void Stop(UIElement? el)
+    {
+        if (el == null) return;
+        el.BeginAnimation(UIElement.OpacityProperty, null);
+        el.Opacity = 1.0;
+    }
 }

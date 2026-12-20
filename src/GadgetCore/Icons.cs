@@ -82,6 +82,11 @@ public static class Icons
         new GeometryDrawing(B("#1f6feb"), null,
             new EllipseGeometry(new Point(64, 64), 5, 5)));
 
+    // ── Plane: golden airplane silhouette (Etihad-inspired) ──────────────────
+    public static readonly ImageSource Plane = Make(
+        new GeometryDrawing(B("#c8a951"), null,
+            G("M64,12 L68,12 L70,40 L100,56 L100,64 L70,58 L70,82 L84,92 L84,98 L64,92 L44,98 L44,92 L58,82 L58,58 L28,64 L28,56 L58,40 Z")));
+
     /// <summary>
     /// Rasterize a vector icon to a BitmapSource. Window.Icon must survive the
     /// shell's HICON conversion — DrawingImage does not convert reliably, which is

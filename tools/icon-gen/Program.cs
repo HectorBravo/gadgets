@@ -17,9 +17,22 @@ internal static class IconGen
         Emit(Path.Combine(repo, "src", "DrivesMeter", "app.ico"), Icons.Drive);
         Emit(Path.Combine(repo, "src", "NetworkMeter", "app.ico"), Icons.Network);
         Emit(Path.Combine(repo, "src", "DigitalClock", "app.ico"), Icons.Clock);
+        Emit(Path.Combine(repo, "src", "EtihadFlights", "app.ico"), LoadPng(Path.Combine(repo, "src", "EtihadFlights", "app.png")));
         Console.WriteLine("icons written");
         return 0;
     }
+
+    static ImageSource LoadPng(string path)
+    {
+        var bmp = new BitmapImage();
+        bmp.BeginInit();
+        bmp.UriSource = new Uri(path);
+        bmp.CacheOption = BitmapCacheOption.OnLoad;
+        bmp.EndInit();
+        bmp.Freeze();
+        return bmp;
+    }
+
 
     static void Emit(string path, System.Windows.Media.ImageSource vector)
     {
