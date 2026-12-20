@@ -1,7 +1,7 @@
 # Desktop Gadgets (C#/WPF)
 
 Native Windows desktop gadgets in the spirit of the Windows 7 Sidebar gadgets,
-written in **C# / WPF** (`net8.0-windows`). Four independent apps share a common
+written in **C# / WPF** (`net8.0-windows`). Five independent apps share a common
 base library (`src/GadgetCore`): borderless translucent window, drag-to-move with
 snapping to screen edges and other gadgets, and a common right-click menu.
 
@@ -14,6 +14,7 @@ snapping to screen edges and other gadgets, and a common right-click menu.
 | **drives-meter** | `DrivesMeter.exe` | Per-drive used/free/total + read/write rates, aggregated activity graph | [src/DrivesMeter/README.md](src/DrivesMeter/README.md) |
 | **network-meter** | `NetworkMeter.exe` | Per-NIC internal IP, TX/RX rates with auto-scaled dual-line graph, machine-wide external IP | [src/NetworkMeter/README.md](src/NetworkMeter/README.md) |
 | **digital-clock** | `DigitalClock.exe` | Big clock with seconds, date, day-of-year/week/quarter lines, system uptime | [src/DigitalClock/README.md](src/DigitalClock/README.md) |
+| **etihad-flights** | `EtihadFlights.exe` | Etihad trip monitor — flight details + ID90 staff standby load/priority listing | [src/EtihadFlights/README.md](src/EtihadFlights/README.md) |
 
 ## Screenshots
 
@@ -31,12 +32,14 @@ snapping to screen edges and other gadgets, and a common right-click menu.
 ## Common right-click menu (every gadget)
 
 - **Always on top** — toggle window topmost
+- **Auto-update** — on by default: a newer GitHub Release is downloaded and
+  self-installed automatically (relaunch included); with it off, a flashing
+  **"New version available"** line appears instead and clicking it applies the update
 - **Scale** — 100% / 125% / 150% / 200%
 - **Opacity** — 20% / 40% / 60% / 80% / 100%
-- **Options…** — opens the gadget options as a separate window
+- **Options…** — opens the gadget options as a separate window (grayed out for
+  gadgets that have none, e.g. Etihad Flights)
 - **Exit**
-- A flashing **"New version available"** line appears when a newer GitHub Release
-  exists for that gadget; clicking it downloads, swaps and relaunches.
 
 ## Layout
 
@@ -47,6 +50,7 @@ src/
   DrivesMeter/    -> DrivesMeter.exe
   NetworkMeter/   -> NetworkMeter.exe
   DigitalClock/   -> DigitalClock.exe
+  EtihadFlights/  -> EtihadFlights.exe
 ```
 
 Each gadget keeps its settings in `%APPDATA%\<Gadget>\config.json` (settings only —
@@ -74,7 +78,7 @@ the self-contained mode of the release script (see below).
 > SHA-verify each copy. Do not consider a round complete until `bin\` reflects it.
 
 ```powershell
-foreach ($g in 'CpuMeter','NetworkMeter','DrivesMeter','DigitalClock') {
+foreach ($g in 'CpuMeter','NetworkMeter','DrivesMeter','DigitalClock','EtihadFlights') {
   dotnet publish "src\$g\$g.csproj" -c Release -r win-x64 --self-contained false `
     -p:PublishSingleFile=true -o "$env:TEMP\pub_$g"
   Copy-Item "$env:TEMP\pub_$g\$g.exe" "bin\$g.exe" -Force
@@ -98,7 +102,7 @@ no reboot. The incident and its root cause are documented in [ai/AI_TASKLOG.md](
 
 ## Releasing
 
-`release-csharp.ps1` at the repo root builds, packages and publishes all four
+`release-csharp.ps1` at the repo root builds, packages and publishes all five
 gadgets to GitHub Releases with tags `<gadget>/<yyyyMMdd_HHmm>` (which the running
 apps' update checker looks for):
 
@@ -107,6 +111,8 @@ apps' update checker looks for):
 .\release-csharp.ps1 -SelfContained  # one big self-contained single-file exe per gadget (no install needed)
 ```
 
-Each release's zip is picked up automatically by all running copies of that gadget,
-which then offer a one-click update.
+Each release's zip is picked up automatically by all running copies of that
+gadget: with **Auto-update** on (the default) they download and self-install it
+and relaunch; with it off they flash a "New version available" line that applies
+the update on click.
 
