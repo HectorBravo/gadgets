@@ -5,9 +5,39 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 61 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 62 completed task(s) — [View completed tasks](#completed-tasks)
 
 ---
+
+## Task T62: Listing — 'Accepted' staff status (seat granted) rendered like Confirmed
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 20-12-2026 23:02:00
+- **Last Updated**: 20-12-2026 23:10:00
+- **Time Spent**: 10m
+- **Branch**: `main` (direct)
+- **Commit(s)**: [28d56d8](https://github.com/HectorBravo/gadgets/commit/28d56d8)
+- **Blockers**: none
+- **Findings & Notes**:
+  - User was granted economy seat 42H: the site's listing shows status **"Accepted"** and the priority number **disappears** (priority=null) — a third status the gadget didn't contemplate (only Confirmed/Listed/other).
+  - Fix in `MainWindow.cs`: status label switch now maps `Accepted → "Acc"` (economy + business); `confirmedAhead` and `effPri=null` treat Accepted exactly like Confirmed (granted seat, green verdict, no priority shown). Verified live: 23:00:43 capture → screenshot shows `H BRA Acc/Lis ✓ 42H` in the user's yellow.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (20-12-2026 23:02:00) → "got an economy assigned seat, on the web it's indicated as 'Accepted', priority number disappeared — 100% flying, same case as Confirmed"
+
+### Subtasks / Plan
+
+- [x] Inspect live capture (status="Accepted", priority=null, seat=42H)
+- [x] Render Accepted like Confirmed (Acc label, green, no priority, confirmedAhead)
+- [x] Rebuild + live verify (screenshot) + commit/push + tasklog
 
 ## Task T61: Load refresh fix (shell-mount retry + already-checkedin gate) + OTP security answer
 
@@ -2435,6 +2465,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 20-12-2026 23:02:00 | [T62: Listing — 'Accepted' staff status (seat granted) rendered like Confirmed](#task-t62-listing--accepted-staff-status-seat-granted-rendered-like-confirmed) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 10m |
 | 20-12-2026 22:40:00 | [T61: Load refresh fix (shell-mount retry + already-checkedin gate) + OTP security answer](#task-t61-load-refresh-fix-shell-mount-retry--already-checkedin-gate--otp-security-answer) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 25m |
 | 20-12-2026 22:30:00 | [T60: Docs sync (READMEs for EtihadFlights + auto-update) + bin updater fix](#task-t60-docs-sync-readmes-for-etihadflights--auto-update--bin-updater-fix) | <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span> | 4/4 | 15m |
 | 20-12-2026 22:26:00 | [T59: Release stamp `*/20261220_2226` (all gadgets incl. EtihadFlights) + clean-main publish](#task-t59-release-stamp-20261220_2226-all-gadgets-incl-etihadflights--clean-main-publish) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 4/4 | 15m |
