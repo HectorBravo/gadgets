@@ -5,7 +5,48 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks — every task is completed.** 62 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks — every task is completed.** 63 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T63: Refresh cadence + updated-stamp + live load counters (refresh-control click) + release 20261221
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 20-12-2026 23:40:00
+- **Last Updated**: 21-12-2026 00:25:00
+- **Time Spent**: 50m
+- **Branch**: `fix/ai-etihad-refresh-cadence` → merged to `main`
+- **Commit(s)**: pending (squashed consolidation commit on the ai branch)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Cadence bug**: `FlightCheckinOpen` returned false once checked in → checked-in flights fell to the 60-min slow cycle. Fix: new `FlightNeedsFastRefresh` (check-in open OR checked-in AND not landed — staff seat allocations keep landing until check-in closes) drives `Schedule(...)`.
+  - **"updated" stamp frozen**: stamp only moved in `LoadDataAsync`'s `finally` (cycle END); cycles take 5-8 min so the header looked frozen for minutes. Fix: `TouchStamp()` at every stage that lands data (trips render, cycle end, finally).
+  - **Stale LOAD counters** (user: "checked in increased on the website but not on the gadget"): the load panel opens with CACHED counters; the site only fetches live numbers when its in-panel **refresh control** is clicked. Fix: after the first `flightLoadAndPriority` capture, `GetLoadViaSpa` clicks the refresh control (matches refresh/update/actualizar in aria-label/title/text) and waits ≤15 s for a SECOND XHR — that live response is what gets rendered. Verified: probe log `CLICKED_LOAD+CAPTURED refresh="CLICKED_REFRESH:2"+NEW`; economy accepted 305→310, business 34→36 matching the website.
+  - **Load-probe retry hardening**: retry pass now routes through `about:blank` first (navigating to the SAME tokenized URL is a SPA no-op → bare shell → `NO_TABS:`) and mints a FRESH token (`GetTokenAsync(forceFresh: true)`).
+  - **Stale-exe trap**: an earlier "no load" report was actually an old binary — publish silently failed to overwrite `bin\EtihadFlights.exe` while an instance held the lock, and TWO instances had run simultaneously fighting over the WebView2 profile (silent deaths, no crash dumps/event-log entries). Operational lesson: kill all instances BEFORE publish; verify `(Get-Item bin\EtihadFlights.exe).LastWriteTime` after publish.
+  - **Diagnostics left in place** (harmless, temp-only): `%TEMP%\etihad_debug\gate.log` (per-cycle load-gate decision) and the `refresh=` field appended to `load_probe.log`.
+  - Docs: `src/EtihadFlights/README.md` updated (live-load counters, Accepted status, per-stage stamp, checked-in fast cadence). Release: etihad-flights stamped 20261221 via `release-csharp.ps1 -NotesFile`.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (20-12-2026 23:40:00) → "last updated 23:40:28, it's 23:47:20 and didn't refresh — investigate deeply"
+- (21-12-2026 00:12:00) → "new load updates on the web not reflected on the gadget"
+
+### Subtasks / Plan
+
+- [x] Fix cadence for checked-in flights (`FlightNeedsFastRefresh`)
+- [x] Per-stage "updated" stamp (`TouchStamp`)
+- [x] Live load counters via in-panel refresh-control click (second XHR)
+- [x] Probe retry: about:blank remount + fresh token
+- [x] Docs sync (EtihadFlights README)
+- [x] Consolidate on ai branch (code commit + tasklog commit), merge to main, release 20261221
 
 ---
 
@@ -2465,6 +2506,7 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
+| 20-12-2026 23:40:00 | [T63: Refresh cadence + updated-stamp + live load counters (refresh-control click) + release 20261221](#task-t63-refresh-cadence--updated-stamp--live-load-counters-refresh-control-click--release-20261221) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 50m |
 | 20-12-2026 23:02:00 | [T62: Listing — 'Accepted' staff status (seat granted) rendered like Confirmed](#task-t62-listing--accepted-staff-status-seat-granted-rendered-like-confirmed) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 10m |
 | 20-12-2026 22:40:00 | [T61: Load refresh fix (shell-mount retry + already-checkedin gate) + OTP security answer](#task-t61-load-refresh-fix-shell-mount-retry--already-checkedin-gate--otp-security-answer) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 25m |
 | 20-12-2026 22:30:00 | [T60: Docs sync (READMEs for EtihadFlights + auto-update) + bin updater fix](#task-t60-docs-sync-readmes-for-etihadflights--auto-update--bin-updater-fix) | <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">docs</span> | 4/4 | 15m |
