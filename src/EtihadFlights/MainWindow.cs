@@ -1148,7 +1148,8 @@ public class MainWindow : GadgetWindow<EtihadSettings>
         if (items.Count == 0) return null;
 
         var ob = new StackPanel { Margin = new Thickness(0, 3, 0, 1) };
-        ob.Children.Add(Hdr("Baggage & meal"));
+        // r57: NO internal Hdr here — the CollapsibleSub wrapper already renders the
+        // "Baggage & meal" title; this header used to duplicate it when expanded.
         foreach (var (glyph, label) in items)
         {
             var ln = new TextBlock { FontSize = 8, Foreground = Theme.Blue, Margin = new Thickness(0, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
