@@ -93,6 +93,124 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
     /// <summary>Invoked when the user clicks the flashing update line.</summary>
     public Action? OnUpdateClick { get; set; }
 
+    // ── r57: system tray (replaces the taskbar button for every gadget) ──
+    // Raw Shell_NotifyIconW instead of WinForms NotifyIcon: the WinForms one silently
+    // failed to register inside this app (it ignores the Shell return value), while Shell
+    // returns BOOL here and the callback lands on the gadget window's own WndProc, so no
+    // hidden helper window is needed. Double-click toggles show/hide; right-click shows a
+    // small menu (Show/Hide, Close). Icon = the gadget's own Window.Icon; tooltip = Title.
+    // P/Invoke lives in TrayShell (this class is generic; DllImport can't be generic).
+    private bool _trayAdded;
+    private TrayShell.NID _nid;             // kept for NIM_DELETE
+    private IntPtr _trayHicon;
+
+    /// <summary>Register the tray icon once the HWND exists (Loaded). Falls back to the
+    /// app icon when Window.Icon cannot be rasterized. On failure appends one line to
+    /// %TEMP%\gadget_tray_debug.log (silent otherwise).</summary>
+    private void InitTray()
+    {
+        if (_trayAdded) return;
+        try
+        {
+            IntPtr hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd == IntPtr.Zero) return;
+            HwndSource.FromHwnd(hwnd)?.AddHook(TrayWndProc);
+            _trayHicon = ToTrayHicon(Icon);
+            // Windows 11's tray manager keys every icon by GUID (WinForms' working NotifyIcon
+            // always fills guidItem). Deterministic from the gadget name so the user's
+            // show/hide preference in Settings persists across launches.
+            _nid = new TrayShell.NID
+            {
+                cbSize = (uint)Marshal.SizeOf<TrayShell.NID>(),
+                hWnd = hwnd,
+                uID = 1,
+                uFlags = TrayShell.NIF_MESSAGE | TrayShell.NIF_ICON | TrayShell.NIF_TIP,
+                uCallbackMessage = TrayShell.WM_TRAYICON,
+                hIcon = _trayHicon,
+                szTip = string.IsNullOrEmpty(Title) ? GetType().Name : Title,
+                uVersion = 4,
+                guidItem = GadgetGuid(),
+                hIconV2 = _trayHicon,
+            };
+            _trayAdded = TrayShell.Shell_NotifyIconW(TrayShell.NIM_ADD, ref _nid);
+            if (!_trayAdded)
+                System.IO.File.AppendAllText(
+                    System.IO.Path.Combine(System.IO.Path.GetTempPath(), "gadget_tray_debug.log"),
+                    $"TRAY-ADD-FAIL {GetType().Name} gle={System.Runtime.InteropServices.Marshal.GetLastWin32Error()} cb={_nid.cbSize} icon={_trayHicon} {DateTime.Now:HH:mm:ss}\n");
+        }
+        catch { /* tray is an affordance; never take the gadget down */ }
+    }
+
+    /// <summary>Stable tray-icon GUID derived from the gadget's snap name (MD5 → Guid), so
+    /// Windows' per-icon "show in tray" setting follows the same gadget across launches.</summary>
+    private Guid GadgetGuid()
+    {
+        var hash = System.Security.Cryptography.MD5.HashData(
+            System.Text.Encoding.UTF8.GetBytes("hector-gadgets:" + _snapName));
+        return new Guid(hash);
+    }
+    private IntPtr TrayWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == TrayShell.WM_TRAYICON && wParam.ToInt32() == 1)
+        {
+            int ev = lParam.ToInt32() & 0xFFFF;   // low word = mouse event; high word carries shell flags
+            if (ev == TrayShell.WM_LBUTTONDBLCLK) ToggleVisible();
+            else if (ev == TrayShell.WM_RBUTTONUP) ShowTrayMenu();
+            handled = true;
+        }
+        return IntPtr.Zero;
+    }
+
+    private void ToggleVisible()
+    {
+        if (IsVisible) Hide();
+        else { Show(); Activate(); }
+    }
+
+    private void ShowTrayMenu()
+    {
+        var cm = new ContextMenu();
+        var miShow = new MenuItem { Header = "Show / Hide" };
+        miShow.Click += (_, _) => ToggleVisible();
+        var miClose = new MenuItem { Header = "Close" };
+        miClose.Click += (_, _) => Close();
+        cm.Items.Add(miShow);
+        cm.Items.Add(miClose);
+        TrayShell.GetCursorPos(out TrayShell.POINT p);
+        cm.PlacementTarget = this;
+        cm.Placement = System.Windows.Controls.Primitives.PlacementMode.AbsolutePoint;
+        cm.PlacementRectangle = new Rect(p.X, p.Y, 0, 0);
+        cm.IsOpen = true;
+    }
+
+    /// <summary>Window.Icon (BitmapSource) → PNG → GDI HICON (kept until OnClosed; the
+    /// SystemIcons.Application fallback handle is shell-owned and must not be destroyed).</summary>
+    private static IntPtr ToTrayHicon(ImageSource? src)
+    {
+        if (src is System.Windows.Media.Imaging.BitmapSource bs)
+        {
+            try
+            {
+                var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bs));
+                using var ms = new System.IO.MemoryStream();
+                enc.Save(ms);
+                ms.Position = 0;
+                using var bmp = new System.Drawing.Bitmap(ms);
+                return bmp.GetHicon();
+            }
+            catch { /* fall through */ }
+        }
+        return System.Drawing.SystemIcons.Application.Handle;
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        if (_trayAdded) { try { TrayShell.Shell_NotifyIconW(TrayShell.NIM_DELETE, ref _nid); } catch { } _trayAdded = false; }
+        base.OnClosed(e);
+    }
+
+
     protected GadgetWindow(string snapName, ConfigStore<T> cfg)
     {
         Cfg = cfg;
@@ -105,11 +223,12 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         // SOFTWARE rendering (every tick re-rasterizes the whole window on the CPU).
         // Windows 11 DWM rounds top-level window corners on its own, and Window.Opacity
         // still fades the window via layered alpha (GPU-composited).
-        ShowInTaskbar = true;                             // taskbar button: switch / close (system menu)
+        ShowInTaskbar = false;                            // r57: systray icon instead of a taskbar button (InitTray)
         Background = Theme.PanelBg;                      // opaque panel color (was Transparent for per-pixel alpha)
         SizeToContent = SizeToContent.WidthAndHeight;     // exactly the space content needs
         Topmost = s.AlwaysOnTop;
         Opacity = Math.Clamp(s.Opacity, 0.2, 1.0);
+        Loaded += (_, _) => InitTray();                   // r57: tray icon once Title/Icon are set by the gadget
 
         _panel = new Border
         {
@@ -619,5 +738,46 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         base.OnContentRendered(e);
         Snap.Publish(_snapName, new WindowInteropHelper(this).Handle);
     }
+}
+
+/// <summary>Win32 tray plumbing for GadgetWindow (kept out of the generic class because
+/// DllImport members cannot live in a generic type).</summary>
+internal static class TrayShell
+{
+    public const uint WM_TRAYICON = 0x0450;                 // WM_APP + 80
+    public const uint NIM_ADD = 0x00, NIM_DELETE = 0x02;
+    public const uint NIF_MESSAGE = 0x01, NIF_ICON = 0x02, NIF_TIP = 0x04;
+    public const uint WM_LBUTTONDBLCLK = 0x0203, WM_RBUTTONUP = 0x0204;
+
+    // Default packing (NOT Pack=1): on x64 Windows 11 REJECTS NIM_ADD for the pack(1)
+    // layout (probe-verified: pack8 => icon appears, pack1 => silent FALSE, gle=0).
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct NID
+    {
+        public uint cbSize;
+        public IntPtr hWnd;
+        public uint uID;
+        public uint uFlags;
+        public uint uCallbackMessage;
+        public IntPtr hIcon;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string szTip;
+        public uint dwState;
+        public uint dwStateMask;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string szInfo;
+        public uint uVersion;                 // 4 → Vista+ (struct incl. guidItem + hIcon)
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string szInfoTitle;
+        public uint dwInfoFlags;
+        public Guid guidItem;
+        public IntPtr hIconV2;                // Vista+ replacement of hIcon
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT { public int X, Y; }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern bool Shell_NotifyIconW(uint msg, ref NID nid);
+
+    [DllImport("user32.dll")]
+    public static extern bool GetCursorPos(out POINT pt);
 }
 

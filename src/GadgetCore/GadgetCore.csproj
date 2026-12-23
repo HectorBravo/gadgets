@@ -3,6 +3,7 @@
   <PropertyGroup>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>   <!-- r57: NotifyIcon for systray -->
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>HectorBravo.Gadgets.Core</RootNamespace>
@@ -11,6 +12,14 @@
 
   <ItemGroup>
     <PackageReference Include="System.Text.Json" Version="8.0.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- r57: UseWindowsForms injects a global 'using System.Windows.Forms;' that makes
+         WPF names ambiguous (Application/Pen/CheckBox/Panel…); my tray code is fully
+         qualified, so drop the implicit using. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
   </ItemGroup>
 
 </Project>
