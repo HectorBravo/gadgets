@@ -4,8 +4,66 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 23-12-2026 21:00:00 | [T64: System tray for every gadget (no taskbar button) + Etihad "Baggage & meal" duplicate header](#task-t64-system-tray-for-every-gadget-no-taskbar-button--etihad-baggage--meal-duplicate-header) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 5/6 | 30m | release approval (user) |
 
-> ✅ **No open tasks — every task is completed.** 63 completed task(s) — [View completed tasks](#completed-tasks)
+> ⏳ **1 open task** · ✅ 63 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T64: System tray for every gadget (no taskbar button) + Etihad "Baggage & meal" duplicate header
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 23-12-2026 21:00:00
+- **Last Updated**: 23-12-2026 21:20:00
+- **Time Spent**: 30m
+- **Branch**: [`feat/ai-systray-etihad-dupfix`](https://github.com/HectorBravo/gadgets/tree/feat/ai-systray-etihad-dupfix)
+- **Commit(s)**: pending (this commit)
+- **Blockers**: GitHub release held — user asked for approval first
+- **Findings & Notes**:
+  - **Etihad duplicate text**: `PaxPanel` emitted its own `Hdr("Baggage & meal")` inside the body while the `CollapsibleSub` wrapper already renders that title → the text appeared twice when expanded. Removed the inner header (`src/EtihadFlights/MainWindow.cs:1150`).
+  - **"Available onboard" was NOT duplicated** — verified by reading its builder (`MainWindow.cs:621-632`): the body has no header, only glyph+label lines. No change needed there.
+  - **Tray for all gadgets** implemented once in shared `src/GadgetCore/GadgetWindow.cs` (+ `TrayShell` P/Invoke holder at end of file) → all 5 gadgets inherit it. `ShowInTaskbar = false` replaces the taskbar button.
+  - **Raw `Shell_NotifyIconW` instead of WinForms `NotifyIcon`**: the WinForms one silently failed in this app (it ignores the Shell return value). Shell returns BOOL here so failure is detectable, and the callback lands on the gadget's own WndProc — no hidden helper window.
+  - **Probe-verified packing**: x64 Win11 **rejects** `NIM_ADD` for a `Pack=1` `NOTIFYICONDATA` (FALSE, gle=0); default pack=8 works.
+  - **Icon** = the gadget's own vector glyph (`Icons.Raster(Icons.Cpu|Clock|Drive|Network)`; Etihad uses `LoadAppIcon()`), not a generic icon.
+  - **Icon GUID** deterministic (MD5 of `hector-gadgets:<snapName>`) so the user's per-icon tray visibility choice persists across launches.
+  - **Win11 limitation**: new icons are *registered* but not *promoted* (`IsPromoted` absent) → they sit behind the "Show hidden icons" chevron until promoted (Settings → Personalization → Taskbar → Other system tray icons). No app can force this on Win11.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- [ ] (23-12-2026 21:20:00) Release approval — cut new releases for all 5 gadgets once the tray builds are verified on the desktop?
+
+**Confirmed (user provided):**
+
+- (23-12-2026 21:00:00) "Baggage & meal" shown twice when expanded → fixed; asked whether "Available onboard" is the same → checked, it is not.
+- (23-12-2026 21:00:00) all gadgets must live in the system tray instead of the taskbar → done in shared `GadgetWindow`.
+- (23-12-2026 21:00:00) "wait for my approval before making a new github release of all of them" → **no release cut**; builds staged in `bin\` only.
+
+### Subtasks / Plan
+
+- [x] Etihad: drop the duplicated `Baggage & meal` header; confirm `Available onboard` unaffected
+- [x] Tray icon in shared `GadgetWindow` (all 5 gadgets) + `ShowInTaskbar=false`
+- [x] Tray interactions: double-click = show/hide, right-click = Show/Hide + Close menu
+- [x] Build all 5 (0 errors) + verify registration/taskbar behaviour with live probes
+- [x] Deploy 5 exes to `bin\` (SHA-matched)
+- [ ] GitHub releases for all 5 — **awaiting user approval**
+
+### Full Context Notes for AI Agents
+
+> **Purpose**: self-contained recovery notes.
+
+- **Tray code**: `src/GadgetCore/GadgetWindow.cs` — fields `_trayAdded/_nid/_trayHicon`; `InitTray()` invoked from `Loaded` (after the gadget sets `Title`/`Icon`); `TrayWndProc` hook handles `WM_TRAYICON` (WM_APP+80 = 0x0450) when `wParam==1` (uID); event read as `lParam.ToInt32() & 0xFFFF`; `WM_LBUTTONDBLCLK` → `ToggleVisible()`, `WM_RBUTTONUP` → `ShowTrayMenu()` (WPF `ContextMenu` at `GetCursorPos`); `OnClosed` issues `NIM_DELETE`. Failure only appends one line to `%TEMP%\gadget_tray_debug.log`.
+- **Packing gotcha**: `TrayShell.NID` must stay default-packed. `Pack=1` → `NIM_ADD` FALSE on x64 Win11 with gle 0 (verified with a 4-variant WPF probe: pack8+wpf → icon appears).
+- **csproj**: `GadgetCore.csproj` sets `UseWindowsForms=true` **only** to bring in `System.Drawing` for `Bitmap.GetHicon()`; it injects an ambiguous global `using System.Windows.Forms;`, so the csproj removes that implicit using (also `System.Drawing`). Tray code fully qualifies every type.
+- **Live verification evidence (23-12-2026)**: `HKCU:\Control Panel\NotifyIconSettings` gained one entry per gadget with `ExecutablePath` = the run exe and `InitialTooltip` = Title (`CPU Usage`, `Network`, `Drives`, `Digital Clock`) → Shell accepted `NIM_ADD`. Value names are `IconGuid`/`UID`, `ExecutablePath`, `InitialTooltip`, `IconSnapshot`, `IsPromoted` (**not** `Guid`/`ToolTip`).
+- **Taskbar proof**: UIA `Taskbar.TaskListButtonAutomationPeer` listed exactly 4 running-window buttons ("1 window running" each) = the 4 old bin builds; the 4 tray builds added none → `ShowInTaskbar=false` effective.
+- **Single-file gotcha**: a `PublishSingleFile` launch produces a stub PID **and** a window-owning child PID sharing the image path (stubs 5196/22704/38540/23076 → children 42696/24768/31084/19664). Attribute by `Get-Process .Path`; kill by explicit PID list, never by name.
+- **Deployed** to `bin\` (SHA8): CpuMeter `AC8E2C1D`, NetworkMeter `FB6BA8E3`, DrivesMeter `B8678B29`, DigitalClock `1F993F0B`, EtihadFlights `C2DF4780`; previous builds kept as `*.20261223_211129.old` (removable once the running gadgets close). `bin` may list stale size/mtime for a renamed-but-still-running image — hash comparison is authoritative.
+- **Not verified (blocked)**: clicking the tray icon (double-click toggle / context menu). Win11 parks unpromoted icons in the overflow flyout, which UIA would not enumerate, and `CopyFromScreen` failed while the flyout was open ("Controlador no válido"). Handler path reviewed only; needs the user to promote the icons and try both clicks.
+- **Cleanup done**: my 8 processes killed by PID; 6 orphan tray-registry entries (4 scratch builds + 2 `nminit` probe leftovers) deleted from `HKCU:\Control Panel\NotifyIconSettings`; scratch folder removed.
 
 ---
 
