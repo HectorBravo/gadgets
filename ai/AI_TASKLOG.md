@@ -17,7 +17,7 @@
 - **Last Updated**: 24-12-2026 23:05:00
 - **Time Spent**: 20m
 - **Branch**: [`fix/ai-tray-menu-dpi`](https://github.com/HectorBravo/gadgets/tree/fix/ai-tray-menu-dpi) → merged to `main`
-- **Commit(s)**: pending (this commit)
+- **Commit(s)**: [`0b040ee`](https://github.com/HectorBravo/gadgets/commit/0b040ee) (code), [`57068ab`](https://github.com/HectorBravo/gadgets/commit/57068ab) (tasklog), merge [`2c49ded`](https://github.com/HectorBravo/gadgets/commit/2c49ded) → `main`; releases `*/20261224_2300`
 - **Blockers**: none
 - **Findings & Notes**:
   - **Tray menu never closed on outside click while hidden**: WPF `ContextMenu` with `StaysOpen=false` relies on `Mouse.Capture(popupRoot)` to notice outside clicks, and capture requires an *activated* popup HWND — impossible while the window is hidden (tray mode). Fix: if hidden, move off-screen (`-32000`), `Show()` + `Activate()` so the popup can capture, then `Hide()` and restore the position on `cm.Closed`.
@@ -27,6 +27,7 @@
   - **Why a new stamp**: release `*/20261224_2129` (all 5 gadgets, 21:31) predates these two changes; the working tree held them uncommitted, so `20261224_2300` is the consolidated build.
   - **`bin\` staleness explained**: the 4 running gadgets kept the delete-pending image alive, so new copies could not land under the visible `*.exe` names (only EtihadFlights, not running, swapped cleanly). Resolved by closing them with the user's approval, then deploying the *published* exes so `bin\` is byte-identical to the release.
   - **Provenance probe gotcha**: .NET stores string literals in the UTF-16 `#US` heap — an ASCII byte search for `Auto update disabled` / `Show / Hide` returns false negatives. Use `[Text.Encoding]::Unicode` (and both alignments) when proving what a binary contains; P/Invoke names live in the UTF-8 `#Strings` heap and *are* ASCII-visible.
+  - **Deployed & relaunched**: `bin\` now holds the **published** exes (byte-identical; each embeds tag `20261224_2300` as `InformationalVersion`), so the updater treats its own tag as latest and shows no banner. All four gadgets relaunched **without** `--no-auto-update` (verified through `Win32_Process.CommandLine`); the AI branch is deleted local + remote.
 
 ### User Confirmations
 
