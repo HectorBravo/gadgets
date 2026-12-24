@@ -190,14 +190,18 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         // AbsolutePoint-placed ContextMenu is interpreted in the PlacementTarget's
         // coordinate space = screen DIPs. Feeding raw device px on a >100% display
         // put the menu far off-screen (clamped to the monitor's top-left corner).
-        // Convert device → DIP first, exactly like OpenMenu() does for the right-click menu.
+        // Convert device → DIP first.
+        // r65b: PresentationSource.FromVisual(this) returns NULL when the window is
+        // hidden (tray mode), so we cannot rely on it. Use GetDpiForWindow instead —
+        // it works regardless of visibility and gives the same scale factor.
         TrayShell.GetCursorPos(out TrayShell.POINT p);
-        var src = PresentationSource.FromVisual(this) as HwndSource;
         double dx = p.X, dy = p.Y;
-        if (src?.CompositionTarget != null)
+        double dpiScale = 1.0;
+        try { dpiScale = TrayShell.GetDpiForWindow(new WindowInteropHelper(this).Handle) / 96.0; }
+        catch { /* fallback: assume 100% */ }
+        if (dpiScale > 0 && Math.Abs(dpiScale - 1.0) > 0.01)
         {
-            var m = src.CompositionTarget.TransformFromDevice;
-            dx *= m.M11; dy *= m.M22;
+            dx /= dpiScale; dy /= dpiScale;
         }
         cm.PlacementTarget = this;
         cm.Placement = System.Windows.Controls.Primitives.PlacementMode.AbsolutePoint;
@@ -801,5 +805,8 @@ internal static class TrayShell
 
     [DllImport("user32.dll")]
     public static extern bool GetCursorPos(out POINT pt);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetDpiForWindow(IntPtr hwnd);
 }
 
