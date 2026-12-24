@@ -90,6 +90,28 @@ If a gadget is running, close it first (or use the rename-swap trick) — a lock
 exe will not copy. `bin\` also holds `speedtest.exe` / `speedtest.md` used by the
 Network Meter's speed test.
 
+### Testing a local build (MANDATORY for agents/tests)
+
+> **A locally-built exe whose embedded release tag differs from the newest GitHub
+> release will, on launch, immediately download that release and self-install it —
+> silently reverting the local build in `bin\`.** This is the auto-update feature
+> working as designed; it destroyed several test deployments before the escape
+> hatch below existed (2026-12-24).
+
+Every gadget therefore accepts a **temporary auto-update disable**, honoured for
+that process only (nothing is persisted):
+
+- command-line flag: `CpuMeter.exe --no-auto-update`
+- environment variable: `GADGET_NO_AUTO_UPDATE=1` (or `true`)
+
+With it set, the gadget never checks GitHub, never shows "New version available",
+and never self-installs — the manual ⟳ reports "Auto-update disabled for this run".
+
+**Rule:** when launching a freshly-built exe for testing or smoke checks, ALWAYS
+pass `--no-auto-update` (or set the env var for the launch). Only launch plain
+(no flag) when you deliberately want the gadget to update itself to the latest
+release.
+
 ### CpuMeter clock readings
 
 Per-core effective clocks come from **PDH** (`Processor Information\Processor Frequency`)
