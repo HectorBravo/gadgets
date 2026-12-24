@@ -30,6 +30,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
     private readonly Border _panel;
     private readonly Grid _layout;
     private readonly TextBlock _updateLine;
+    private readonly TextBlock _noAutoUpdateLine;   // r65d: "Auto update disabled" below build stamp
     private TextBlock _checkBtn = null!;
     private readonly UpdateFlasher _flasher;
 
@@ -179,29 +180,38 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
     private void ShowTrayMenu()
     {
         var cm = new ContextMenu();
-        var miShow = new MenuItem { Header = "Show / Hide" };
-        miShow.Click += (_, _) => ToggleVisible();
         var miClose = new MenuItem { Header = "Close" };
         miClose.Click += (_, _) => Close();
-        cm.Items.Add(miShow);
         cm.Items.Add(miClose);
 
-        // r65: cursor is in DEVICE px (GetCursorPos) but PlacementRectangle of an
-        // AbsolutePoint-placed ContextMenu is interpreted in the PlacementTarget's
-        // coordinate space = screen DIPs. Feeding raw device px on a >100% display
-        // put the menu far off-screen (clamped to the monitor's top-left corner).
-        // Convert device → DIP first, exactly like OpenMenu() does for the right-click menu.
-        TrayShell.GetCursorPos(out TrayShell.POINT p);
-        var src = PresentationSource.FromVisual(this) as HwndSource;
-        double dx = p.X, dy = p.Y;
-        if (src?.CompositionTarget != null)
+        // r65e: WPF's StaysOpen=false relies on Mouse.Capture(popupRoot, SubTree) to detect
+        // outside clicks, but capture only works when the popup's HWND is activated. Our
+        // gadget window is hidden (tray mode), so the popup never activates and outside
+        // clicks are invisible. Fix: temporarily show the window off-screen so it has a
+        // valid, activatable HWND, then hide it when the menu closes.
+        bool wasVisible = IsVisible;
+        if (!wasVisible)
         {
-            var m = src.CompositionTarget.TransformFromDevice;
-            dx *= m.M11; dy *= m.M22;
+            // Move off-screen, show without taskbar presence, then bring to foreground
+            // so the popup can capture mouse events.
+            var savedLeft = Left; var savedTop = Top;
+            Left = -32000; Top = -32000;
+            Show();
+            Activate();   // ensures the HWND is activated → popup capture works
+            Closed += (_, _) => { };  // no-op guard
+
+            cm.Closed += (_, _) =>
+            {
+                Hide();
+                Left = savedLeft; Top = savedTop;
+            };
         }
-        cm.PlacementTarget = this;
-        cm.Placement = System.Windows.Controls.Primitives.PlacementMode.AbsolutePoint;
-        cm.PlacementRectangle = new Rect(dx, dy, 0, 0);
+        else
+        {
+            Activate();
+        }
+
+        cm.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
         cm.IsOpen = true;
     }
 
@@ -265,34 +275,46 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         _panel.Child = _layout;
         Content = _panel;
 
-        // ── footer line (r6d): ALWAYS visible. Normally shows the build stamp; hosts the
-        //    flashing update notice when one exists; ⟳ re-checks manually on demand.
-        //    r41: the space it occupies is deliberately minimal (tight margins + 9px text). ──
-        var footer = new Grid { Margin = new Thickness(3, 0, 3, 0) };   // r42: bottom margin 1→0 (shorter gadget)
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });   // ⟳ on the LEFT (r7d)
-        footer.ColumnDefinitions.Add(new ColumnDefinition());                              // build/update text
+        // ── footer (r6d + r65d): build stamp line + optional "Auto update disabled" line below.
+        //    ⟳ re-checks manually on demand. ──
+        var footer = new Grid { Margin = new Thickness(3, 0, 3, 0) };
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });   // ⟳ on the LEFT
+        footer.ColumnDefinitions.Add(new ColumnDefinition());                              // text column
+        footer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });         // build/update line
+        footer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });         // no-auto-update line (r65d)
 
         _updateLine = new TextBlock
         {
             Foreground = Theme.Muted,
             FontSize = 9,
             VerticalAlignment = VerticalAlignment.Center,
-            TextWrapping = TextWrapping.Wrap,        // r31: long "New version available…" must never
-                                                       // force the SizeToContent panel wider than GadgetWidth
-            Tag = "clickable",                       // presses here never start a drag
+            TextWrapping = TextWrapping.Wrap,
+            Tag = "clickable",
         };
         _updateLine.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
             if (_mode == UpdateMode.Update) OnUpdateClick?.Invoke();
         };
-        Grid.SetColumn(_updateLine, 1); footer.Children.Add(_updateLine);
+        Grid.SetColumn(_updateLine, 1); Grid.SetRow(_updateLine, 0); footer.Children.Add(_updateLine);
+
+        // r65d: "Auto update disabled" — separate line BELOW the build stamp, blue + flashing.
+        _noAutoUpdateLine = new TextBlock
+        {
+            Foreground = Theme.Blue,
+            FontSize = 9,
+            FontWeight = FontWeights.Bold,
+            VerticalAlignment = VerticalAlignment.Center,
+            Text = "Auto update disabled",
+            Visibility = Visibility.Collapsed,   // shown only when --no-auto-update is active
+        };
+        Grid.SetColumn(_noAutoUpdateLine, 1); Grid.SetRow(_noAutoUpdateLine, 1); footer.Children.Add(_noAutoUpdateLine);
 
         _checkBtn = new TextBlock
         {
             Text = "\u27F3",
-            Foreground = Theme.Orange,             // clickable affordances are orange (r16 global-c)
-            FontSize = 10,                         // r42: 11→10 so the ⟳ no longer inflates the footer row height
+            Foreground = Theme.Orange,
+            FontSize = 10,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 6, 0),
             Cursor = Cursors.Hand,
@@ -307,7 +329,7 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
             try { await OnManualCheck(); } catch { /* offline etc. */ }
             finally { _checking = false; _checkBtn.Text = "\u27F3"; RefreshUpdateLineVisibility(); }
         };
-        Grid.SetColumn(_checkBtn, 0); footer.Children.Add(_checkBtn);
+        Grid.SetColumn(_checkBtn, 0); Grid.SetRow(_checkBtn, 0); footer.Children.Add(_checkBtn);
 
         _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });                 // gadget content
         _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });                 // footer
@@ -406,6 +428,9 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
 
     private void RefreshUpdateLineVisibility()
     {
+        // r65d: show/hide the separate "Auto update disabled" line below the build stamp.
+        _noAutoUpdateLine.Visibility = UpdateService.NoAutoUpdate ? Visibility.Visible : Visibility.Collapsed;
+
         string? txt = null;
         try { txt = UpdateLineProvider(); } catch { /* provider not ready */ }
 
@@ -801,5 +826,8 @@ internal static class TrayShell
 
     [DllImport("user32.dll")]
     public static extern bool GetCursorPos(out POINT pt);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetDpiForWindow(IntPtr hwnd);
 }
 
