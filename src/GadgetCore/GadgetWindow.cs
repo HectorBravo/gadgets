@@ -109,6 +109,9 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
     /// %TEMP%\gadget_tray_debug.log (silent otherwise).</summary>
     private void InitTray()
     {
+        System.IO.File.AppendAllText(
+            System.IO.Path.Combine(System.IO.Path.GetTempPath(), "gadget_tray_debug.log"),
+            $"TRAY-ENTER {GetType().Name} {DateTime.Now:HH:mm:ss}\n");
         if (_trayAdded) return;
         try
         {
@@ -128,17 +131,23 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
                 uCallbackMessage = TrayShell.WM_TRAYICON,
                 hIcon = _trayHicon,
                 szTip = string.IsNullOrEmpty(Title) ? GetType().Name : Title,
-                uVersion = 4,
-                guidItem = GadgetGuid(),
-                hIconV2 = _trayHicon,
+                // r58: classic v0 form — probe-proved that uVersion=4 + guidItem + hIconV2
+                // is SILENTLY DROPPED on this Win11 build (Shell_NotifyIconW returns TRUE,
+                // no NotifyIconSettings entry, no icon). v0 registers reliably; the only
+                // loss is the per-GUID persistence key (the tray keys by exe path instead).
             };
             _trayAdded = TrayShell.Shell_NotifyIconW(TrayShell.NIM_ADD, ref _nid);
+            System.IO.File.AppendAllText(
+                System.IO.Path.Combine(System.IO.Path.GetTempPath(), "gadget_tray_debug.log"),
+                $"TRAY-RESULT {GetType().Name} added={_trayAdded} hwnd={hwnd} icon={_trayHicon} gle={System.Runtime.InteropServices.Marshal.GetLastWin32Error()} {DateTime.Now:HH:mm:ss}\n");
             if (!_trayAdded)
                 System.IO.File.AppendAllText(
                     System.IO.Path.Combine(System.IO.Path.GetTempPath(), "gadget_tray_debug.log"),
                     $"TRAY-ADD-FAIL {GetType().Name} gle={System.Runtime.InteropServices.Marshal.GetLastWin32Error()} cb={_nid.cbSize} icon={_trayHicon} {DateTime.Now:HH:mm:ss}\n");
         }
-        catch { /* tray is an affordance; never take the gadget down */ }
+        catch (Exception ex) { System.IO.File.AppendAllText(
+                System.IO.Path.Combine(System.IO.Path.GetTempPath(), "gadget_tray_debug.log"),
+                $"TRAY-EX {GetType().Name} {ex.GetType().Name}: {ex.Message} {DateTime.Now:HH:mm:ss}\n"); /* tray is an affordance; never take the gadget down */ }
     }
 
     /// <summary>Stable tray-icon GUID derived from the gadget's snap name (MD5 → Guid), so
