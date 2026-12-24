@@ -153,6 +153,16 @@ public sealed class UpdateService
     /// <summary>Newest release for THIS gadget newer than our embedded build tag, else null.
     /// Sets LastCheckFailed=true and returns null on any network/HTTP failure, so callers must
     /// NOT treat a null-after-failure as "up to date".</summary>
+    /// <summary>True when the auto-update machinery must stay OFF for this process — set via
+    /// the `--no-auto-update` command-line flag or the GADGET_NO_AUTO_UPDATE env var. Used by
+    /// agents/tests: without it, launching a locally-built exe whose embedded tag differs from
+    /// the newest GitHub release makes it immediately download + self-install that release,
+    /// silently reverting the local build in bin\. See README "Testing a local build".</summary>
+    public static bool NoAutoUpdate =>
+        Environment.GetEnvironmentVariable("GADGET_NO_AUTO_UPDATE") is "1" or "true"
+        || Array.Exists(Environment.GetCommandLineArgs(),
+                        a => string.Equals(a, "--no-auto-update", StringComparison.OrdinalIgnoreCase));
+
     public async Task<UpdateInfo?> CheckAsync(CancellationToken ct = default)
     {
         LastCheckFailed = false;

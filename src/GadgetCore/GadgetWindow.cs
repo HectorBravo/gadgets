@@ -185,10 +185,23 @@ public class GadgetWindow<T> : Window where T : BaseSettings, new()
         miClose.Click += (_, _) => Close();
         cm.Items.Add(miShow);
         cm.Items.Add(miClose);
+
+        // r65: cursor is in DEVICE px (GetCursorPos) but PlacementRectangle of an
+        // AbsolutePoint-placed ContextMenu is interpreted in the PlacementTarget's
+        // coordinate space = screen DIPs. Feeding raw device px on a >100% display
+        // put the menu far off-screen (clamped to the monitor's top-left corner).
+        // Convert device → DIP first, exactly like OpenMenu() does for the right-click menu.
         TrayShell.GetCursorPos(out TrayShell.POINT p);
+        var src = PresentationSource.FromVisual(this) as HwndSource;
+        double dx = p.X, dy = p.Y;
+        if (src?.CompositionTarget != null)
+        {
+            var m = src.CompositionTarget.TransformFromDevice;
+            dx *= m.M11; dy *= m.M22;
+        }
         cm.PlacementTarget = this;
         cm.Placement = System.Windows.Controls.Primitives.PlacementMode.AbsolutePoint;
-        cm.PlacementRectangle = new Rect(p.X, p.Y, 0, 0);
+        cm.PlacementRectangle = new Rect(dx, dy, 0, 0);
         cm.IsOpen = true;
     }
 

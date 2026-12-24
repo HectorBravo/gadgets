@@ -25,6 +25,7 @@ public sealed class UpdateNotifier<T> where T : BaseSettings, new()
             : "New version available";   // r37: short notice only — "Click to update" is now a hover tooltip (GadgetWindow)
         host.OnUpdateClick = async () =>
         {
+            if (UpdateService.NoAutoUpdate) return;   // --no-auto-update / GADGET_NO_AUTO_UPDATE: never self-install
             // r35: always download the LATEST release available at click time. If a newer
             // release was published after detection, the cached _info would be stale, so
             // re-check first and prefer the fresh result (still fall back if offline).
@@ -43,6 +44,11 @@ public sealed class UpdateNotifier<T> where T : BaseSettings, new()
         // report "up to date" on the footer for a few seconds (r6d)
         host.OnManualCheck = async () =>
         {
+            if (UpdateService.NoAutoUpdate)
+            {
+                _host.SetUpdateStatus($"Auto-update disabled for this run ({DateTime.Now:HH:mm})");
+                return;
+            }
             var info = await _svc.CheckAsync();
             if (info != null)
             {
@@ -78,6 +84,7 @@ public sealed class UpdateNotifier<T> where T : BaseSettings, new()
 
     public async Task CheckNow()
     {
+        if (UpdateService.NoAutoUpdate) return;   // --no-auto-update / GADGET_NO_AUTO_UPDATE: stay on the local build
         try
         {
             var info = await _svc.CheckAsync();
