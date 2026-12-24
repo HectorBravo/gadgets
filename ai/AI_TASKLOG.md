@@ -5,7 +5,47 @@
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
 
-> ✅ **No open tasks** · 64 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks** · 65 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T65: Consolidated release 20261224_2300 — tray menu outside-click fix + "Auto update disabled" line, merge to main
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span>
+- **Created**: 24-12-2026 22:50:00
+- **Last Updated**: 24-12-2026 23:05:00
+- **Time Spent**: 20m
+- **Branch**: [`fix/ai-tray-menu-dpi`](https://github.com/HectorBravo/gadgets/tree/fix/ai-tray-menu-dpi) → merged to `main`
+- **Commit(s)**: pending (this commit)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Tray menu never closed on outside click while hidden**: WPF `ContextMenu` with `StaysOpen=false` relies on `Mouse.Capture(popupRoot)` to notice outside clicks, and capture requires an *activated* popup HWND — impossible while the window is hidden (tray mode). Fix: if hidden, move off-screen (`-32000`), `Show()` + `Activate()` so the popup can capture, then `Hide()` and restore the position on `cm.Closed`.
+  - **Placement simplified** to `PlacementMode.MousePoint` once the window is temporarily shown — this removed the device-pixel→DIP conversion that `AbsolutePoint` needed on >100% displays (r65b/r65c code deleted, `GetDpiForWindow` no longer required).
+  - **`Show / Hide` menu item removed** — the tray icon's own double-click already toggles, and the item duplicated it.
+  - **New footer line** "Auto update disabled" (blue, bold, 9px) below the build stamp, shown only while `--no-auto-update` / `GADGET_NO_AUTO_UPDATE` is active — so a local test build is never mistaken for the released one.
+  - **Why a new stamp**: release `*/20261224_2129` (all 5 gadgets, 21:31) predates these two changes; the working tree held them uncommitted, so `20261224_2300` is the consolidated build.
+  - **`bin\` staleness explained**: the 4 running gadgets kept the delete-pending image alive, so new copies could not land under the visible `*.exe` names (only EtihadFlights, not running, swapped cleanly). Resolved by closing them with the user's approval, then deploying the *published* exes so `bin\` is byte-identical to the release.
+  - **Provenance probe gotcha**: .NET stores string literals in the UTF-16 `#US` heap — an ASCII byte search for `Auto update disabled` / `Show / Hide` returns false negatives. Use `[Text.Encoding]::Unicode` (and both alignments) when proving what a binary contains; P/Invoke names live in the UTF-8 `#Strings` heap and *are* ASCII-visible.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (24-12-2026 22:50:00) "It's finally working so merge to main, publish the consolidated version to github, remove the ai branches and relaunch the correct gadgets here without the --no-auto-update flag"
+
+### Subtasks / Plan
+
+- [x] Commit the working-tree tray-menu + auto-update-line fix (`0b040ee`)
+- [x] Verify all 5 projects build with 0 errors
+- [x] Merge the branch into `main` and push
+- [x] Publish the consolidated releases (stamp `20261224_2300`, exe-only assets) with Rule-6 notes
+- [x] Deploy the published exes to `bin\` (hash-matched) and relaunch all gadgets **without** `--no-auto-update`
+- [x] Delete the merged AI branches (local + remote) and log the outcome
 
 ---
 
@@ -2565,7 +2605,8 @@ Binaries: `CpuMeter.exe`, `DrivesMeter.exe`, `NetworkMeter.exe`, `DigitalClock.e
 
 | Created | Task | Type | Subtasks | Time Spent |
 |---------|------|------|----------|------------|
-| | 23-12-2026 21:00:00 | [T64: System tray for every gadget (no taskbar button) + Etihad "Baggage & meal" duplicate header](#task-t64-system-tray-for-every-gadget-no-taskbar-button--etihad-baggage--meal-duplicate-header) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 6/6 | 45m |
+| 24-12-2026 22:50:00 | [T65: Consolidated release 20261224_2300 — tray menu outside-click fix + "Auto update disabled" line, merge to main](#task-t65-consolidated-release-20261224_2300--tray-menu-outside-click-fix--auto-update-disabled-line-merge-to-main) | <span style="background-color:#bb8009;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">release</span> | 6/6 | 20m |
+| 23-12-2026 21:00:00 | [T64: System tray for every gadget (no taskbar button) + Etihad "Baggage & meal" duplicate header](#task-t64-system-tray-for-every-gadget-no-taskbar-button--etihad-baggage--meal-duplicate-header) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 6/6 | 45m |
 | 20-12-2026 23:40:00 | [T63: Refresh cadence + updated-stamp + live load counters (refresh-control click) + release 20261221](#task-t63-refresh-cadence--updated-stamp--live-load-counters-refresh-control-click--release-20261221) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 50m |
 | 20-12-2026 23:02:00 | [T62: Listing â€” 'Accepted' staff status (seat granted) rendered like Confirmed](#task-t62-listing--accepted-staff-status-seat-granted-rendered-like-confirmed) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 10m |
 | 20-12-2026 22:40:00 | [T61: Load refresh fix (shell-mount retry + already-checkedin gate) + OTP security answer](#task-t61-load-refresh-fix-shell-mount-retry--already-checkedin-gate--otp-security-answer) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/5 | 25m |
