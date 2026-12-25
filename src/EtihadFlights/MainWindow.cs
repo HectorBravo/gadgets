@@ -297,7 +297,17 @@ public class MainWindow : GadgetWindow<EtihadSettings>
                                     if (fsr is { Ok: true }) fstatus = JsonSerializer.Deserialize(
                                         JsonSerializer.Deserialize<JsonElement>(fsr.Text), ApiJsonContext.Default.FlightStatusResponse);
                                 }
-                                if (order != null) v.Order = order;
+                                if (order != null)
+                                {
+                                    v.Order = order;
+                                    // anchor the countdown to an absolute time ONCE, at fetch time:
+                                    // fetchTime + site countdown = the moment it points to. Later
+                                    // cycles shift both sides equally → the displayed time is stable.
+                                    var legC = FindLegIn(order.Segments?.FirstOrDefault(s => FindLegIn(s, v.Segment) != null), v.Segment);
+                                    var tmrC = FindTimer(order, legC);
+                                    if (tmrC != null)
+                                        v.CheckinAt = DateTime.Now.Add(new TimeSpan(tmrC.Days, tmrC.Hours, tmrC.Mins, 0));
+                                }
                                 if (fstatus != null) v.Fs = fstatus;
                                 RenderTrips(views);   // status badge as soon as the order lands
 
@@ -389,6 +399,12 @@ public class MainWindow : GadgetWindow<EtihadSettings>
         public OrderResponse? Order { get; set; }
         public FlightLoadResponse? Load { get; set; }
         public FlightStatusResponse? Fs { get; set; }
+        /// <summary>The absolute moment the check-in countdown points to (opens — or closes when
+        /// the window is open). Anchored ONCE at order-fetch time: fetchTime + site countdown.
+        /// Stable across refreshes (a later fetch advances the fetch time and the site countdown
+        /// shrinks by the same amount). Rendering must NOT recompute now+countdown per render —
+        /// that is what made the "opens" time drift on every refresh (fixed 2026-12-25).</summary>
+        public DateTime? CheckinAt { get; set; }
     }
 
     /// <summary>Upcoming-segment source: prefer segmentDetails; the site sometimes returns only
@@ -462,7 +478,7 @@ public class MainWindow : GadgetWindow<EtihadSettings>
             if (i > 0)
                 _tripsPanel.Children.Add(new Separator { Background = Theme.Muted, Opacity = 0.4, Margin = new Thickness(0, 2, 0, 4) });
             var v = views[i];
-            _tripsPanel.Children.Add(BuildTripSection(v.Trip, v.Segment, v.Load, v.Order, v.Fs));
+            _tripsPanel.Children.Add(BuildTripSection(v.Trip, v.Segment, v.Load, v.Order, v.Fs, v.CheckinAt));
         }
     }
 
@@ -496,7 +512,7 @@ public class MainWindow : GadgetWindow<EtihadSettings>
         };
     }
 
-    private UIElement BuildTripSection(Trip trip, Segment seg, FlightLoadResponse? load, OrderResponse? order, FlightStatusResponse? fs)
+    private UIElement BuildTripSection(Trip trip, Segment seg, FlightLoadResponse? load, OrderResponse? order, FlightStatusResponse? fs, DateTime? checkinAt)
     {
         var sec = new StackPanel();
         var p = new StackPanel { Margin = new Thickness(0, 1, 0, 6), Visibility = Visibility.Visible };   // collapsible body (onboard onwards)
@@ -612,7 +628,7 @@ public class MainWindow : GadgetWindow<EtihadSettings>
             || (load?.Boarding?.EconomyOnloadList ?? []).Any(e => e.IsCurrentStaffTraveler && e.CheckedIn == "green-tick")
             || (load?.Boarding?.BusinessOnloadList ?? []).Any(e => e.IsCurrentStaffTraveler && e.CheckedIn == "green-tick");
 
-        sec.Children.Add(RouteBlock(k, seg, leg, model, opCode, Math.Max(0, legs.Count - 1), checkedIn, timer, load?.Load, fsFlt));
+        sec.Children.Add(RouteBlock(k, seg, leg, model, opCode, Math.Max(0, legs.Count - 1), checkedIn, timer, checkinAt, load?.Load, fsFlt));
         p.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
 
         if (svc.Length > 0)
@@ -800,6 +816,17 @@ public class MainWindow : GadgetWindow<EtihadSettings>
 
     private static string FmtPri(int? e, int? b) => $"{e,2}/{b,-2}";
     private static string P2(int? v) => (v.HasValue ? v.Value.ToString() : "").PadLeft(2);
+
+    /// <summary>The order's mybCheckInTimer countdown (days/hours/mins) as compact stable text,
+    /// e.g. "5d 23h 11m" / "3h 40m" / "25m". Shown as-is: the payload is relative by design.</summary>
+    private static string Countdown(CheckInTimer t)
+    {
+        var parts = new List<string>();
+        if (t.Days > 0) parts.Add($"{t.Days}d");
+        if (t.Days > 0 || t.Hours > 0) parts.Add($"{t.Hours}h");
+        if (t.Mins > 0 || parts.Count == 0) parts.Add($"{t.Mins}m");
+        return string.Join(" ", parts);
+    }
 
     /// <summary>A load/priority entry is GRANTED when the site shows it without a priority
     /// number — status Confirmed/Accepted AND a seat already assigned in the load data.
@@ -1023,7 +1050,7 @@ public class MainWindow : GadgetWindow<EtihadSettings>
 
     /// <summary>3-column trip card (Departure | flight · Non-stop | Arrival) mimicking manage-trip,
     /// with city names, terminals, duration, airline badge and aircraft link.</summary>
-    private UIElement RouteBlock(string key, Segment? seg, OrderLeg? leg, string model, string op, int stops, bool checkedIn, CheckInTimer? timer, LoadData? load, FsFlight? fsFlt)
+    private UIElement RouteBlock(string key, Segment? seg, OrderLeg? leg, string model, string op, int stops, bool checkedIn, CheckInTimer? timer, DateTime? checkinAt, LoadData? load, FsFlight? fsFlt)
     {
         var fn = leg != null ? $"{leg.MarketingAirlineCode ?? op}{leg.MarketingFlightNumber}"
             : load?.FlightDesignator is { } fd ? $"{fd.CarrierCode}{fd.FlightNumber}"
@@ -1114,19 +1141,24 @@ public class MainWindow : GadgetWindow<EtihadSettings>
         // check-in status — right under the aircraft link, always visible; hidden once checked in.
         // Driven by the order's per-segment mybCheckInTimer (same source as the site's manage-trip line):
         //   checkin-closed-label → "Online check-in is now closed" (muted)
-        //   within-window-label  → "Check-in is open · closes HH:MM" (orange link, flashes until acknowledged)
-        //   timer-label          → "Check-in opens d MMM HH:mm" (blue)
-        // The exact wall-clock edge is derived from the countdown (now + days/hours/mins) each render,
-        // so it is never the stale static text.
+        //   within-window-label  → "Check-in is open · closes HH:mm" (orange link, flashes until acknowledged)
+        //   timer-label          → "Check-in opens 27 Dec 07:00" (blue)
+        // The absolute time is the fetch-time anchor (view.CheckinAt = fetchTime + countdown) — stable
+        // across refreshes. Recomputing now+countdown at EVERY render was the drift bug (fixed 2026-12-25).
+        // Countdown text is the fallback when no anchor exists (e.g. fixtures).
         if (!checkedIn && timer != null)
         {
-            var at = DateTime.Now.Add(new TimeSpan(timer.Days, timer.Hours, timer.Mins, 0));
             bool open = string.Equals(timer.LabelKey, "within-window-label", StringComparison.OrdinalIgnoreCase);
+            var ci = System.Globalization.CultureInfo.GetCultureInfo("en-US");
             string? label = timer.LabelKey switch
             {
                 "checkin-closed-label" => "Online check-in is now closed",
-                "within-window-label" => $"Check-in is open \u00B7 closes {at:HH:mm}",
-                "timer-label" => $"Check-in opens {at.ToString("d MMM HH:mm", System.Globalization.CultureInfo.GetCultureInfo("en-US"))}",
+                "within-window-label" => checkinAt.HasValue
+                    ? $"Check-in is open \u00B7 closes {checkinAt.Value:HH:mm}"
+                    : $"Check-in is open \u00B7 closes in {Countdown(timer)}",
+                "timer-label" => checkinAt.HasValue
+                    ? $"Check-in opens {checkinAt.Value.ToString("d MMM HH:mm", ci)}"
+                    : $"Check-in opens in {Countdown(timer)}",
                 _ => null,
             };
             if (label != null)
