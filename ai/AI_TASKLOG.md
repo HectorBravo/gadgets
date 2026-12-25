@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 25-12-2026 23:40:00 | [T72: Check-in opens/closes time drifted every refresh (wall-clock recomputed per render)](#task-t72-check-in-opens-closes-time-drifted-every-refresh-wall-clock-recomputed-per-render) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 8m | none |
 | 25-12-2026 23:25:00 | [T71: Prio column must show the site's raw numbers; business-only passengers on top](#task-t71-prio-column-must-show-the-sites-raw-numbers-business-only-passengers-on-top) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 4/4 | 10m | none |
 | 25-12-2026 22:55:00 | [T70: Business listing misses firstOnloadList passengers (rank off by granted count)](#task-t70-business-listing-misses-firstonloadlist-passengers-rank-off-by-granted-count) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 20m | none |
 | 25-12-2026 22:40:00 | [T69: `--no-update-check` flag alias honored (auto-update stayed on)](#task-t69-no-update-check-flag-alias-honored-auto-update-stayed-on) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 8m | none |
@@ -12,6 +13,47 @@
 | 25-12-2026 21:55:00 | [T66: Load/priority gate blocks timer-label staff flights](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 10m | none |
 
 > ✅ **1 completed task(s)** — [View completed tasks](#completed-tasks) · [T66](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights)
+
+---
+
+## Task T72: Check-in opens/closes time drifted every refresh (wall-clock recomputed per render)
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 25-12-2026 23:40:00
+- **Last Updated**: 25-12-2026 23:45:00
+- **Time Spent**: 8m
+- **Branch**: [`fix/ai-checkin-abs-anchor`](https://github.com/HectorBravo/gadgets/tree/fix/ai-checkin-abs-anchor) → merged to `main`
+- **Commit(s)**: [`9e6b830`](https://github.com/HectorBravo/gadgets/commit/9e6b830)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **User**: "the 'check in opens xxxxx' shows a different time every time, probably the calculation for date + time is wrong" — then clarified they WANT the absolute date+time (not a countdown).
+  - **Root cause**: `RouteBlock` rendered `DateTime.Now + (Days,Hours,Mins)` at EVERY render — the order payload's countdown is relative to FETCH time, so every re-render/refresh recomputed `now+countdown` → the displayed wall-clock drifted by the minutes elapsed since the order XHR.
+  - **Fix**: anchor once at fetch — `TripView.CheckinAt = fetchTime + countdown` (set where `v.Order = order` lands, MainWindow.cs ~line 300); `BuildTripSection(..., checkinAt)` → `RouteBlock(..., checkinAt, ...)` renders `Check-in opens d MMM HH:mm` / `Check-in is open · closes HH:mm` from the anchor. Stable across cycles (later fetch advances fetchTime, countdown shrinks equally). Countdown text (`Countdown(timer)` → "1d 15h") is the fallback when the anchor is null (fixtures path).
+  - **Verified live** (2340, PID 26476): footer `updated 23:42:57` → line reads **"Check-in opens 27 Dec 14:42"** = fetch 23:42 + 1d 15h (the payload's countdown) — exact and stable.
+  - **Release**: `etihad-flights/20261225_2340` (id 497795689; 2335 deleted) — consolidated single release for today.
+  - **JSON caveat**: GitHub release notes POSTed via Invoke-RestMethod must be UTF-8 BYTES (`[Text.Encoding]::UTF8.GetBytes($json)` + `charset=utf-8`) — a string body with non-ASCII (·) gets ISO-8859-1-encoded → "Problems parsing JSON" 400.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (25-12-2026 23:40:00) "the 'check in opens xxxxx' shows a different time every time, probably the calculation for date + time is wrong"
+- (25-12-2026 23:41:00) "I want to see the absolute time and date when the checkin opens. I meant that the calculation that you were doing seemed to be wrong as every time was different"
+
+### Subtasks / Plan
+
+- [x] Subtask 1 — locate: per-render now+countdown (drift)
+- [x] Subtask 2 — fetch-time anchor (`TripView.CheckinAt`) wired through BuildTripSection → RouteBlock; absolute labels; countdown fallback
+- [x] Subtask 3 — build 20261225_2340, deploy, publish (id 497795689); live label "Check-in opens 27 Dec 14:42"
+
+### Full Context Notes for AI Agents
+
+> `MainWindow.cs`: TripView.CheckinAt (DateTime?, ~line 397); set in LoadDataAsync after `v.Order = order` (~line 300: FindLegIn+FindTimer, `DateTime.Now.Add(new TimeSpan(Days,Hours,Mins,0))`); passed RenderTrips→BuildTripSection(~line 481)→RouteBlock(~line 631+1053); label switch ~line 1153 uses `checkinAt.Value` (absolute) else `Countdown(timer)` ("1d 15h 11m", minutes omitted at zero). Countdown helper ~line 804.
 
 ---
 
