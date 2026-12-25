@@ -4,19 +4,19 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
-| 25-12-2026 21:55:00 | [T66: Load/priority gate blocks timer-label staff flights](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 2/3 | 5m | none |
+| 25-12-2026 21:55:00 | [T66: Load/priority gate blocks timer-label staff flights](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 10m | none |
 
-> ✅ **No other open tasks** · 65 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No open tasks** · 66 completed task(s) — [View completed tasks](#completed-tasks)
 
 ---
 
 ## Task T66: Load/priority gate blocks timer-label staff flights
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
 - **Created**: 25-12-2026 21:55:00
-- **Last Updated**: 25-12-2026 21:55:00
-- **Time Spent**: 5m
+- **Last Updated**: 25-12-2026 22:01:29
+- **Time Spent**: 10m
 - **Branch**: [`fix/ai-load-gate-timer-label`](https://github.com/HectorBravo/gadgets/tree/fix/ai-load-gate-timer-label)
 - **Commit(s)**: [`77b7644`](https://github.com/HectorBravo/gadgets/commit/77b7644)
 - **Blockers**: none
