@@ -4,9 +4,64 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 25-12-2026 22:23:21 | [T67: Update-notice regression fix + Etihad screenshot in README + consolidated release](#task-t67-update-notice-regression-fix--etihad-screenshot-in-readme--consolidated-release) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/8 | 4m | none |
 | 25-12-2026 21:55:00 | [T66: Load/priority gate blocks timer-label staff flights](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 10m | none |
 
-> ✅ **No open tasks** · 66 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **1 completed task(s)** — [View completed tasks](#completed-tasks) · [T66](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights)
+
+---
+
+## Task T67: Update-notice regression fix + Etihad screenshot in README + consolidated release
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 25-12-2026 22:23:21
+- **Last Updated**: 25-12-2026 22:27:20
+- **Time Spent**: 4m
+- **Branch**: [`main`](https://github.com/HectorBravo/gadgets/tree/main) (task log pushed directly per git rules; code on main after merge)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Update-notice regression (user)**: the running Etihad gadget shows a flashing "New version available" line instead of auto-updating. Root cause: `UpdateNotifier.CheckNow()` sets `_info` on detection and NEVER clears it on a later up-to-date check (`info == null` → the `if` block is skipped → `_info` stays non-null → `UpdateLineProvider` keeps returning the notice forever). Trigger: GitHub's `/releases` list is CDN-cached (~60 s) — the gadget's 6 s startup check saw the PREVIOUS release (`20261224_2300`) as newer than the just-published `20261225_2216` tag → `DownloadAndApplyAsync` attempted → failed (binary swap race) → `catch` → flashing notice, never cleared.
+  - **Fix**: in `UpdateNotifier.CheckNow()` and the manual `OnManualCheck` "up to date" branch, when `CheckAsync` returns null and `!LastCheckFailed`, clear `_info = null` + `InvalidateUpdateLine()`.
+  - **Consolidated release**: user wants ONE release for the etihad gadget today (not several). `etihad-flights/20261225_2216` → delete, publish a single `etihad-flights/<new stamp>` containing load-gate fix (77b7644) + update-notice fix. Other gadgets get NO new release (their `20261224_2300` stays latest).
+  - **Screenshot**: README `docs/screenshots/` table lacks the Etihad entry. Capture the live gadget window (EnumWindows → PrintWindow PW_RENDERFULLCONTENT=2 — CopyFromScreen yields black for the layered WPF window) → `docs/screenshots/EtihadFlights.png` + README row.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (25-12-2026 22:23:21) "I wanted a consolidated release of only the changes on the etihad gadget as I didn't want to have two or more releases of it today. The other gadgets have no changes so I didn't want them to have a new release."
+- (25-12-2026 22:23:21) "the etihad gadget still didn't have a screenshot there, you need to add it too"
+- (25-12-2026 22:23:21) "on the etihad gadget which is executing now I see the new version available text flashing instead of it automatically updating itself, fix that as it's a regression"
+
+### Subtasks / Plan
+
+- [x] Fix `UpdateNotifier` — clear stale `_info` on up-to-date checks (CheckNow + manual check)
+- [x] Build EtihadFlights (stamps both fixes), deploy to `D:\Archivos de programa\gadgets\`, relaunch
+- [x] Verify the notice is gone (screenshot)
+- [x] Capture clean screenshot → `docs/screenshots/EtihadFlights.png`
+- [x] Add Etihad row to README screenshots table
+- [ ] Commit code + task log, push main
+- [x] Delete `etihad-flights/20261225_2216`, publish consolidated release (etihad only) — `20261225_2224` live (id 497739106), Etihad-only notes
+- [ ] Final task log
+
+### Full Context Notes for AI Agents
+
+> **Files**: `src/GadgetCore/UpdateNotifier.cs` (CheckNow ~line 85, OnManualCheck ~line 45); `README.md` (screenshots table lines 21-30); `docs/screenshots/`.
+> **UpdateNotifier flow**: `_svc.CheckAsync()` (UpdateService.cs line 166) compares `BuildTag` (embedded InformationalVersion, e.g. `etihad-flights/20261225_2216`) against the newest GitHub release tag for the gadget slug; equal → null. `UpdateLineProvider` (line 23) returns "New version available" iff `_info != null`. `InvalidateUpdateLine()` re-renders the footer line.
+> **Deploy target**: `D:\Archivos de programa\gadgets\EtihadFlights.exe` (user runs all gadgets from there — NEVER kill the other 4, only EtihadFlights by recorded PID).
+> **Build**: `& 'C:\Program Files\dotnet\dotnet.exe' publish src\EtihadFlights\EtihadFlights.csproj -c Release -o src\EtihadFlights\bin\publish -r win-x64 --self-contained false -p:PublishSingleFile=true -p:InformationalVersion=etihad-flights/<STAMP> -p:IncludeSourceRevisionInInformationalVersion=false --nologo`
+> **GitHub API**: token from `C:\Users\destr0\.git-credentials` (https://user:TOKEN@github.com); `Authorization: Bearer $tok`; create release POST `/repos/HectorBravo/gadgets/releases` (tag_name/target_commitish=main/body), upload asset POST `/repos/HectorBravo/gadgets/releases/<id>/assets?name=<file>.zip` ContentType application/zip. NO `gh` CLI on this machine. Remote is `git@github.com:...` (SSH key NOT registered); push via temporary HTTPS remote `https://github.com/HectorBravo/gadgets.git` then set back to SSH.
+> **LFS**: repo tracks *.png/*.ico via git-lfs (`git lfs pull` restores binaries; plain git checkout leaves pointers).
+> **Screenshot recipe**: PowerShell Add-Type user32 EnumWindows → find PID windows → visible one (137×417 at 1634,398) → `PrintWindow(hwnd, hdc, PW_RENDERFULLCONTENT=2)` on a 32bppArgb bitmap → save PNG. CopyFromScreen yields black (per-pixel-alpha layered window).
+> **Release notes (Rule 7)**: `## EtihadFlights changes` + `### 🐛 Fixes` bullets + intro "C#/WPF build of the EtihadFlights gadget (stamp ...). Framework-dependent single-file...".
+> **Auto-update design**: tag-string equality; `--no-auto-update` flag disables. GadgetCore fix benefits all 5 gadgets' NEXT build — only etihad rebuilt/released now per user.
+> **State at start**: main @ bde490e pushed; running PID 3696 (stamp 2216, flashing notice visible in PrintWindow capture); release `etihad-flights/20261225_2216` published; other gadgets on `20261224_2300`.
 
 ---
 
