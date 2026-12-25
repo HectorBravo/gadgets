@@ -68,6 +68,8 @@ public sealed class UpdateNotifier<T> where T : BaseSettings, new()
             }
             else
             {
+                // r67: up to date — clear any stale flashing notice too.
+                if (_info != null) { _info = null; _host.InvalidateUpdateLine(); }
                 _host.SetUpdateStatus($"Up to date — GitHub has nothing newer ({DateTime.Now:HH:mm})");
             }
         };
@@ -88,6 +90,17 @@ public sealed class UpdateNotifier<T> where T : BaseSettings, new()
         try
         {
             var info = await _svc.CheckAsync();
+            if (info == null && !_svc.LastCheckFailed)
+            {
+                // r67: genuinely up to date — clear a stale notice. A detection can be a
+                // transient false positive (the GitHub releases list is CDN-cached ~60 s:
+                // right after publishing, a check can still see the PREVIOUS release as
+                // "newer" than our just-published tag → auto-update attempted → fails →
+                // notice flashed). Once the cache expires, the check returns null (equal
+                // tags) — that must clear the notice, not leave it flashing forever.
+                if (_info != null) { _info = null; _host.InvalidateUpdateLine(); }
+                return;
+            }
             if (info != null && !Equals(info, _info))
             {
                 _info = info;

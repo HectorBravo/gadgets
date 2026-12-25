@@ -1,5 +1,7 @@
 # Etihad Flights gadget (EtihadFlights)
 
+![Etihad Flights](../../docs/screenshots/EtihadFlights.png)
+
 Monitors upcoming Etihad trips — for **ID90/staff tickets** it shows the staff
 travel **flight load and priority** data (the standby waitlist), and for regular
 tickets the regular flight information.
@@ -20,9 +22,12 @@ Shows, per upcoming trip:
   second (live) XHR — the first response is cached by the site and can be
   minutes stale.
 - **LISTING** — staff priority listing merged across cabins: priority
-  (economy/business), name, status (`Con`firmed / `Acc`epted (seat granted —
-  treated like Confirmed: green, no priority number) / `Lis`ted / `Not`
-  accepted), checked-in tick, seat. Your own row is highlighted in green.
+  (economy/business), name, status (`Con`firmed / `Acc`epted / `Lis`ted /
+  `Not` accepted), checked-in tick, seat. A granted entry (Confirmed/Accepted
+  **with** a seat assigned) shows no priority number; a Confirmed entry whose
+  seat is not assigned yet ranks like a listed one. The seat column shows
+  whatever the load & priority data provides (business can already have a
+  confirmed seat for the first passenger). Your own row is highlighted in green.
 
 Changed values **flash until you click the gadget** (a later update re-flashes
 with the new value). The "updated HH:mm:ss" stamp moves at every stage that
