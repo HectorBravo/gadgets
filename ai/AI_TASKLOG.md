@@ -4,8 +4,54 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 25-12-2026 21:55:00 | [T66: Load/priority gate blocks timer-label staff flights](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 2/3 | 5m | none |
 
-> ✅ **No open tasks** · 65 completed task(s) — [View completed tasks](#completed-tasks)
+> ✅ **No other open tasks** · 65 completed task(s) — [View completed tasks](#completed-tasks)
+
+---
+
+## Task T66: Load/priority gate blocks timer-label staff flights
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 25-12-2026 21:55:00
+- **Last Updated**: 25-12-2026 21:55:00
+- **Time Spent**: 5m
+- **Branch**: [`fix/ai-load-gate-timer-label`](https://github.com/HectorBravo/gadgets/tree/fix/ai-load-gate-timer-label)
+- **Commit(s)**: [`77b7644`](https://github.com/HectorBravo/gadgets/commit/77b7644)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **Root cause**: the `loadOk` gate (line 312 in `MainWindow.cs`) used an allowlist of accepted timer labels: `within-window-label`, `already-checkedin-label`, and empty (no timer found). Staff/ID90 flights whose check-in window has NOT opened yet show label `timer-label` — the gate rejected them, so the `flightLoadAndPriority` fetch was skipped entirely.
+  - **Evidence**: the user can see the "Flight load and priority" link enabled on the web for the upcoming Dec 28 segment (MAD→AUH) — its timer label is `timer-label` (opens in ~6 days). The web shows the load for staff flights regardless of check-in window status.
+  - **Fix**: change from allowlist to denylist — only reject `checkin-closed-label` (the flight departed, no data). All other labels (including `timer-label`) are allowed through. The staff/ID90 gate `trip.IsId90 || trip.StaffFlag` (the outer `if` on line 314) remains in place, so only staff flights attempt the fetch.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- [ ] (25-12-2026 21:55:00) Push the branch (SSH key unavailable on this machine; needs push from a machine with the key)
+
+**Confirmed (user provided):**
+
+- (25-12-2026 21:55:00) "on the web I can already see the flight load and priority link enabled" → confirms the load IS visible for `timer-label` segments
+
+### Subtasks / Plan
+
+- [x] Identify the blocking condition (`loadOk` allowlist rejects `timer-label`)
+- [x] Fix: replace allowlist with denylist (only reject `checkin-closed-label`)
+- [ ] Push the branch (SSH key not on this machine)
+
+### Full Context Notes for AI Agents
+
+> **File**: `src/EtihadFlights/MainWindow.cs` lines 304-311
+> **Method**: `LoadDataAsync()` → inner enrichment loop (per-booking, per-segment).
+> **Gate condition (was)**: `loadOk = lbl.Equals("within-window-label", ...) || lbl.Equals("already-checkedin-label", ...) || lbl.Length == 0;`
+> **Gate condition (now)**: `loadOk = !lbl.Equals("checkin-closed-label", StringComparison.OrdinalIgnoreCase);`
+> **Outer gate (unchanged)**: `if (token != null && (trip.IsId90 || trip.StaffFlag) && (loadOk || ETIHAD_FORCE_LOAD != null))`
+> **Browser method**: `EtihadBrowser.GetLoadViaSpa(token, segIdx, refreshToken)` — navigates the tokenized SPA page, switches to the segment's tab, clicks the "Flight load and priority" control, captures the SPA's XHR response.
+> **Timer model**: `CheckInTimer` with `LabelKey` (JSON `checkInLabelKey`) matched to `leg.Id` via `FindTimer(order, leg)`.
+> **Fixtures**: `order.json` has `mybCheckInTimer` entries with labels `checkin-closed-label` (ST1), `within-window-label` (ST4), `timer-label` (ST2).
+> **Why the old comment mentioned 2.5 min**: the load SPA click + capture takes ~2.5 min when the control is missing (the probe loops for 60 s × 2 passes). For non-staff flights this is pure waste; for staff flights with `timer-label`, the control IS present and the capture succeeds.
 
 ---
 
