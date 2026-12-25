@@ -301,17 +301,14 @@ public class MainWindow : GadgetWindow<EtihadSettings>
                                 if (fstatus != null) v.Fs = fstatus;
                                 RenderTrips(views);   // status badge as soon as the order lands
 
-                                // load/priority: the control exists while the check-in window is open
-                                // OR after the passenger checked in (proven 2026-12-20 22:55: the
-                                // already-checkedin flight still serves flightLoadAndPriority). Skip
-                                // when check-in is closed (departed) or the window hasn't opened yet
-                                // (timer-label) — probing those burns ~2.5 min per cycle for nothing.
+                                // load/priority: for staff/ID90 flights the control is visible on the
+                                // web whenever the segment is upcoming (proven 2026-12-25: the site
+                                // shows flightLoadAndPriority for a timer-label segment). Skip only
+                                // when check-in is closed (departed) — those have no data.
                                 var leg = order == null ? null : FindLegIn(order.Segments?.FirstOrDefault(s => FindLegIn(s, v.Segment) != null), v.Segment);
                                 var timer = FindTimer(order, leg);
                                 var lbl = timer?.LabelKey ?? "";
-                                var loadOk = lbl.Equals("within-window-label", StringComparison.OrdinalIgnoreCase)
-                                    || lbl.Equals("already-checkedin-label", StringComparison.OrdinalIgnoreCase)
-                                    || lbl.Length == 0;   // no timer found — try anyway
+                                var loadOk = !lbl.Equals("checkin-closed-label", StringComparison.OrdinalIgnoreCase);
                                 try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "etihad_debug", "gate.log"),
                                     $"{DateTime.Now:HH:mm:ss} key={v.Key} leg={leg?.Id} lbl='{lbl}' loadOk={loadOk} token={(token != null)} staff={(trip.IsId90 || trip.StaffFlag)}\n"); } catch { }
                                 if (token != null && (trip.IsId90 || trip.StaffFlag)
