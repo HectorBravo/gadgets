@@ -647,15 +647,18 @@ public class MainWindow : GadgetWindow<EtihadSettings>
             // its split cell (" 6/ 1") must never overflow under the Name cell (clipped first digit)
             double[] w = { 1.35, 1.35, 1.6, 0.5, 1.0 };
             for (int c = 0; c < 5; c++) lg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(w[c], GridUnitType.Star) });
-            for (int r = 0; r < 1 + (load.Boarding.EconomyOnloadList?.Count ?? 0); r++) lg.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            string[] hd = { "Prio", "Name", "Status", "Ci", "Seat" };
-            for (int c = 0; c < 5; c++)
-            {
-                var t = new TextBlock { Text = hd[c], FontSize = 8, Foreground = Theme.White, FontWeight = FontWeights.Bold, Margin = new Thickness(c == 0 ? 0 : 2, 0, c == 4 ? 0 : 2, 1) };
-                Grid.SetColumn(t, c); Grid.SetRow(t, 0); lg.Children.Add(t);
-            }
-            var bizMap = (load.Boarding.BusinessOnloadList ?? [])
-                .GroupBy(e => e.LastName + "|" + e.FirstName).ToDictionary(g => g.Key, g => g.First());
+            var ecoList = load.Boarding.EconomyOnloadList ?? [];
+            // The web's business section merges TWO payload lists: businessOnloadList AND
+            // firstOnloadList — confirmed passengers (e.g. the first passenger with a seat
+            // assigned) land in firstOnloadList, so the gadget must union them: they are shown
+            // AND they consume the site's priority slots (the first listed staff after a
+            // granted entry is number 1). A name in both lists keeps the granted (seated) entry.
+            var bizList = (load.Boarding.BusinessOnloadList ?? [])
+                .Concat(load.Boarding.FirstOnloadList ?? [])
+                .GroupBy(e => e.LastName + "|" + e.FirstName)
+                .Select(g => g.OrderBy(e => SeatGranted(e) ? 0 : 1).First())
+                .ToList();
+            var bizMap = bizList.ToDictionary(e => e.LastName + "|" + e.FirstName);
             var ecoCab = load.Load?.CabinCounters?.FirstOrDefault(c => c.CabinName == "economy");
             var bizCab = load.Load?.CabinCounters?.FirstOrDefault(c => c.CabinName == "business");
             // The site numbers priorities from 1 INCLUDING the GRANTED staff — entries the site
@@ -665,10 +668,22 @@ public class MainWindow : GadgetWindow<EtihadSettings>
             // business CAN already have a confirmed seat for the first passenger). The verdict
             // needs the rank AMONG LISTED staff only, so count the granted entries ahead and
             // subtract them (first listed staff after 5 granted = 1).
-            var ecoList = load.Boarding.EconomyOnloadList ?? [];
-            var bizList = load.Boarding.BusinessOnloadList ?? [];
             int confirmedAhead = ecoList.Count(SeatGranted);
             int bizAhead = bizList.Count(SeatGranted);
+            // Passengers listed ONLY in business (no economy entry) get their own rows — e.g.
+            // the first business passenger, confirmed with a seat assigned: invisible before,
+            // because the listing iterated the economy entries only.
+            var ecoKeys = new HashSet<string>(ecoList.Select(e => e.LastName + "|" + e.FirstName));
+            var bizOnly = bizList
+                .Where(b => !ecoKeys.Contains(b.LastName + "|" + b.FirstName))
+                .GroupBy(b => b.LastName + "|" + b.FirstName).Select(g => g.First()).ToList();
+            for (int r = 0; r < 1 + ecoList.Count + bizOnly.Count; r++) lg.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            string[] hd = { "Prio", "Name", "Status", "Ci", "Seat" };
+            for (int c = 0; c < 5; c++)
+            {
+                var t = new TextBlock { Text = hd[c], FontSize = 8, Foreground = Theme.White, FontWeight = FontWeights.Bold, Margin = new Thickness(c == 0 ? 0 : 2, 0, c == 4 ? 0 : 2, 1) };
+                Grid.SetColumn(t, c); Grid.SetRow(t, 0); lg.Children.Add(t);
+            }
             int row = 1;
             foreach (var e in ecoList)
             {
@@ -676,6 +691,11 @@ public class MainWindow : GadgetWindow<EtihadSettings>
                     : e.Priority.HasValue ? e.Priority - confirmedAhead : null;
                 ListingRow(lg, k, row, e, bizMap.GetValueOrDefault(e.LastName + "|" + e.FirstName),
                     ecoCab, bizCab, effPri, bizAhead);
+                row++;
+            }
+            foreach (var b in bizOnly)
+            {
+                ListingRow(lg, k, row, null, b, ecoCab, bizCab, null, bizAhead);
                 row++;
             }
             p.Children.Add(lg);
@@ -708,10 +728,11 @@ public class MainWindow : GadgetWindow<EtihadSettings>
         return ln;
     }
 
-    private void ListingRow(Grid lg, string booking, int row, StaffEntry e, StaffEntry? biz,
+    private void ListingRow(Grid lg, string booking, int row, StaffEntry? e, StaffEntry? biz,
         CabinCounters? ecoCab, CabinCounters? bizCab, int? ecoEffPri, int bizAhead)
     {
-        var pc = e.IsCurrentStaffTraveler ? Theme.Yellow : Theme.Blue;
+        var self = e ?? biz!;   // identity/seat/check-in source: the economy entry, or the business-only one
+        var pc = self.IsCurrentStaffTraveler ? Theme.Yellow : Theme.Blue;
         // per-cabin fly-ability verdict (independent — never mixed across cabins), using the
         // rank AMONG LISTED staff (ecoEffPri/bizEffPri): green = safe vs booked (incl. GRANTED
         // staff — Confirmed/Accepted WITH a seat assigned, whose granted seat already counts as
