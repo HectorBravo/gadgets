@@ -746,19 +746,20 @@ public class MainWindow : GadgetWindow<EtihadSettings>
             : SeatGranted(biz) ? null
             : biz.Priority.HasValue ? biz.Priority - bizAhead : null;
         var bizV = biz == null ? Theme.Green : StaffVerdict(bizEffPri, bizCab, Theme.Green);
-        string nm = $"{e.FirstName[..Math.Min(1, e.FirstName.Length)]} {e.LastName[..Math.Min(3, e.LastName.Length)]}";
+        string fn = self.FirstName ?? "", ln = self.LastName ?? "";
+        string nm = $"{(fn.Length > 0 ? fn[..1] : "?")} {(ln.Length > 0 ? ln[..3] : "?")}";
         // "Accepted" = seat granted (same fly-ability as Confirmed, no priority); "Not" = rejected
-        string stE = e.Status switch { "Confirmed" => "Con", "Accepted" => "Acc", "Listed" => "Lis", _ => "Not" };
+        string stE = e == null ? "---" : e.Status switch { "Confirmed" => "Con", "Accepted" => "Acc", "Listed" => "Lis", _ => "Not" };
         string stB = biz == null ? "---" : biz.Status switch { "Confirmed" => "Con", "Accepted" => "Acc", "Listed" => "Lis", _ => "Not" };
-        string ci = e.CheckedIn == "green-tick" ? "\u2713" : e.CheckedIn == "red-cross" ? "\u2717" : "-";
+        string ciSrc = (e?.CheckedIn ?? biz?.CheckedIn) ?? "";
+        string ci = ciSrc == "green-tick" ? "\u2713" : ciSrc == "red-cross" ? "\u2717" : "-";
         // seat from the load & priority data when available: economy first, business when it is
         // the only cabin that has one assigned
-        string seat = string.IsNullOrEmpty(e.Seat) || e.Seat == "-" ? "-" : e.Seat;
-        if (seat == "-" && biz != null && !string.IsNullOrWhiteSpace(biz.Seat) && biz.Seat != "-")
-            seat = biz.Seat;
+        string seat = !string.IsNullOrWhiteSpace(e?.Seat) && e!.Seat != "-" ? e.Seat
+            : (!string.IsNullOrWhiteSpace(biz?.Seat) && biz!.Seat != "-" ? biz.Seat : "-");
         // key includes the row index: two staff can share a name (e.g. two "P GAR"), and a
         // name-only key would make them fight over the same flash signature → permanent flash
-        string id = $"{booking}:{row}:{e.FirstName}|{e.LastName}";
+        string id = $"{booking}:{row}:{fn}|{ln}";
 
         TextBlock C(int col, string txt, System.Windows.Media.Brush b)
         {
@@ -779,12 +780,13 @@ public class MainWindow : GadgetWindow<EtihadSettings>
 
         string priTxt = $"{P2(ecoEffPri)}/{P2(bizEffPri)}";
         FlashIfChanged($"list:{id}:pri",
-            CSplit(0, P2(ecoEffPri), ecoV, P2(bizEffPri), bizV, true), priTxt);
+            CSplit(0, P2(ecoEffPri), e == null ? Theme.Muted : ecoV, P2(bizEffPri), bizV, true), priTxt);
         C(1, nm, pc);
         string stTxt = $"{stE}/{stB}";
-        // "Not" (not accepted) keeps its red regardless of the verdict
+        // "Not" (not accepted) keeps its red regardless of the verdict; a business-only row's
+        // economy half ("---") is muted
         FlashIfChanged($"list:{id}:st",
-            CSplit(2, stE, stE == "Not" ? Theme.Red : ecoV, stB, stB == "Not" ? Theme.Red : bizV, false), stTxt);
+            CSplit(2, stE, stE == "Not" ? Theme.Red : e == null ? Theme.Muted : ecoV, stB, stB == "Not" ? Theme.Red : bizV, false), stTxt);
         FlashIfChanged($"list:{id}:ci", C(3, ci, ci == "\u2713" ? Theme.Green : ci == "\u2717" ? Theme.Red : Theme.Muted), ci);
         FlashIfChanged($"list:{id}:seat", C(4, seat, seat != "-" ? Theme.Green : Theme.Muted), seat);
     }
