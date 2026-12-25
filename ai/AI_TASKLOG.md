@@ -4,12 +4,57 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 25-12-2026 22:55:00 | [T70: Business listing misses firstOnloadList passengers (rank off by granted count)](#task-t70-business-listing-misses-firstonloadlist-passengers-rank-off-by-granted-count) | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">pending</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/5 | 6m | login window open (session expired) |
 | 25-12-2026 22:40:00 | [T69: `--no-update-check` flag alias honored (auto-update stayed on)](#task-t69-no-update-check-flag-alias-honored-auto-update-stayed-on) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 8m | none |
 | 25-12-2026 22:30:00 | [T68: README mojibake fix, seat-rule relaxation, Etihad README screenshot](#task-t68-readme-mojibake-fix-seat-rule-relaxation-etihad-readme-screenshot) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 10m | none |
 | 25-12-2026 22:23:21 | [T67: Update-notice regression fix + Etihad screenshot in README + consolidated release](#task-t67-update-notice-regression-fix--etihad-screenshot-in-readme--consolidated-release) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 8/8 | 16m | none |
 | 25-12-2026 21:55:00 | [T66: Load/priority gate blocks timer-label staff flights](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 10m | none |
 
 > ✅ **1 completed task(s)** — [View completed tasks](#completed-tasks) · [T66](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights)
+
+---
+
+## Task T70: Business listing misses firstOnloadList passengers (rank off by granted count)
+
+- **Status**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">pending</span> (code shipped, UI verification blocked by the login window)
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 25-12-2026 22:55:00
+- **Last Updated**: 25-12-2026 23:00:00
+- **Time Spent**: 6m
+- **Branch**: [`fix/ai-biz-listing-first-onload`](https://github.com/HectorBravo/gadgets/tree/fix/ai-biz-listing-first-onload)
+- **Commit(s)**: [`e1847e2`](https://github.com/HectorBravo/gadgets/commit/e1847e2)
+- **Blockers**: login window open on the running instance (session expired → SPA load returned "Etihad - Invalid Request" → visual login flow with Gmail-OTP helper is waiting); listing capture pending login completion
+- **Findings & Notes**:
+  - **User report 1**: "the first passenger listed on business class has his ticket confirmed and has a seat there — why is this not shown on the gadget?" Root cause: the LISTING iterated `EconomyOnloadList` only; business entries were only shown when the SAME name existed in economy → a business-only passenger got NO row.
+  - **User report 2**: "the priority shown for me in business is 2, not 1 — the passenger before me has a confirmed seat (slot 1)". Same root: the granted first passenger is absent from `businessOnloadList` — he lives in the payload's THIRD list `firstOnloadList` (Models: `Boarding.FirstOnloadList`), which the gadget ignored → not displayed AND not counted in `bizAhead` → rank = raw 2 − 0 = 2.
+  - **Fix** (MainWindow.cs, listing block): `bizList` = union(`BusinessOnloadList`, `FirstOnloadList`) deduped by `LastName|FirstName` (granted/seated entry wins on duplicates). `bizMap`, `bizAhead`, `bizOnly` all derive from the union → the confirmed passenger now gets his own row (`bizOnly` loop; `ListingRow` economy param made nullable, `self = e ?? biz` supplies name/seat/checked-in, eco halves show `---`/muted) and consumes slot 1 → user's business rank = raw − 1 = 1.
+  - **Build/deploy**: `etihad-flights/20261225_2250` (id 497754654, asset uploaded; 2245 deleted) → `D:\Archivos de programa\gadgets\`, PID 12556 with `--no-update-check`.
+- **Release**: `etihad-flights/20261225_2250` (consolidated for today; notes list the 5 fixes).
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+- [ ] (25-12-2026 23:00:00) The gadget's login window is open (session expired) — complete it (auto "Fetch OTP from Gmail" or type in the window) so the LOAD/LISTING cycle can run and the new business rows + rank can be verified.
+
+**Confirmed (user provided):**
+
+- (25-12-2026 22:50:00) "the first passenger listed on business class has his ticket confirmed, and has a seat there. Why is this not shown on the gadget"
+- (25-12-2026 22:55:00) "the priority shown for me in business is 2, not 1, despite 1 is not there on business because the passenger before me has a confirmed seat"
+
+### Subtasks / Plan
+
+- [x] Subtask 1 — locate: listing iterates economy only; `FirstOnloadList` exists in the model, unused
+- [x] Subtask 2 — union business+first lists; business-only rows via nullable economy param
+- [x] Subtask 3 — build 20261225_2250, deploy, publish consolidated release (id 497754654)
+- [ ] Subtask 4 — after login completes: verify the confirmed business passenger row + user biz priority = 1 (screenshot)
+- [ ] Subtask 5 — commit task log, merge branch to main, delete branch
+
+### Full Context Notes for AI Agents
+
+> `src/EtihadFlights/MainWindow.cs` listing block (~line 650): `bizList` = union of `BusinessOnloadList`+`FirstOnloadList` (dedupe by name, `SeatGranted` entry wins); `ecoKeys` HashSet; `bizOnly` = bizList minus ecoKeys; row-defs = 1+eco+bizOnly; loops: eco rows (effPri = raw − confirmedAhead for non-granted), then bizOnly rows `ListingRow(lg, k, row, null, b, ecoCab, bizCab, null, bizAhead)`. `ListingRow(StaffEntry? e, ...)`: `self = e ?? biz!`; stE `"---"` when e null (muted); seat = eco seat → biz seat → "-"; id uses self. `SeatGranted` = Confirmed/Accepted && Seat non-empty/"-".
+> Verified: release 2250 asset 634104 bytes; running PID 12556 `--no-update-check` (footer "Auto update disabled"); SPA load hit "Etihad - Invalid Request" (session expiry) → visual login window (920x760 WebView2, Okta form) + "Fetch OTP from Gmail" helper. Poll helper: `d:\temp\ai_artifacts\20261225_2259_biz-listing-verify\poll.ps1` (dot-source, `[Gd]::Sizes(pid)`, `Save-Shot path` via PrintWindow PW_RENDERFULLCONTENT=2).
+> After login: expand a flight (UIA: TextBlock Name '▸' = 0x25B8 → GetClickablePoint + mouse_event), then screenshot the LISTING: expect the first business passenger row (Prio "  /", Con, seat) and the user's row Prio "x/1".
 
 ---
 
