@@ -4,7 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
-| 25-12-2026 22:40:00 | [T69: `--no-update-check` flag alias honored (auto-update stayed on)](#task-t69-no-update-check-flag-alias-honored-auto-update-stayed-on) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/4 | 5m | none |
+| 25-12-2026 22:40:00 | [T69: `--no-update-check` flag alias honored (auto-update stayed on)](#task-t69-no-update-check-flag-alias-honored-auto-update-stayed-on) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 8m | none |
 | 25-12-2026 22:30:00 | [T68: README mojibake fix, seat-rule relaxation, Etihad README screenshot](#task-t68-readme-mojibake-fix-seat-rule-relaxation-etihad-readme-screenshot) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 10m | none |
 | 25-12-2026 22:23:21 | [T67: Update-notice regression fix + Etihad screenshot in README + consolidated release](#task-t67-update-notice-regression-fix--etihad-screenshot-in-readme--consolidated-release) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 8/8 | 16m | none |
 | 25-12-2026 21:55:00 | [T66: Load/priority gate blocks timer-label staff flights](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 10m | none |
@@ -15,13 +15,13 @@
 
 ## Task T69: `--no-update-check` flag alias honored (auto-update stayed on)
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
 - **Created**: 25-12-2026 22:40:00
-- **Last Updated**: 25-12-2026 22:44:00
-- **Time Spent**: 5m
+- **Last Updated**: 25-12-2026 22:48:00
+- **Time Spent**: 8m
 - **Branch**: [`fix/ai-update-notice-clear`](https://github.com/HectorBravo/gadgets/tree/fix/ai-update-notice-clear) → merged to `main`
-- **Commit(s)**: pending
+- **Commit(s)**: [`032c1fa`](https://github.com/HectorBravo/gadgets/commit/032c1fa) (alias + README), merge [`ab50686`](https://github.com/HectorBravo/gadgets/commit/ab50686)
 - **Blockers**: none
 - **Findings & Notes**:
   - **User report**: launching with `--no-update-check` → gadget still fetched the latest release from GitHub. Root cause: `UpdateService.NoAutoUpdate` (src/GadgetCore/UpdateService.cs:164) matched ONLY `--no-auto-update` — the `--no-update-check` spelling was silently ignored (no error, no effect).
@@ -44,7 +44,7 @@ None yet.
 - [x] Subtask 1 — reproduce/locate: `NoAutoUpdate` matches only `--no-auto-update` (UpdateService.cs)
 - [x] Subtask 2 — add `--no-update-check` alias (case-insensitive) in GadgetCore
 - [x] Subtask 3 — build 2245, deploy, launch with `--no-update-check`: disabled line + zero fetches verified
-- [ ] Subtask 4 — commit, push, merge to main, release 2245
+- [x] Subtask 4 — commit, push, merge to main (ab50686), release 2245 live
 
 ### Full Context Notes for AI Agents
 
