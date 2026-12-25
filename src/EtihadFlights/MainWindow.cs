@@ -685,17 +685,19 @@ public class MainWindow : GadgetWindow<EtihadSettings>
                 Grid.SetColumn(t, c); Grid.SetRow(t, 0); lg.Children.Add(t);
             }
             int row = 1;
+            // Business-only passengers first: the site lists the confirmed business passenger
+            // (granted, seat assigned) at the TOP of its business section, so his row goes first
+            foreach (var b in bizOnly)
+            {
+                ListingRow(lg, k, row, null, b, ecoCab, bizCab, null, bizAhead);
+                row++;
+            }
             foreach (var e in ecoList)
             {
                 int? effPri = SeatGranted(e) ? null
                     : e.Priority.HasValue ? e.Priority - confirmedAhead : null;
                 ListingRow(lg, k, row, e, bizMap.GetValueOrDefault(e.LastName + "|" + e.FirstName),
                     ecoCab, bizCab, effPri, bizAhead);
-                row++;
-            }
-            foreach (var b in bizOnly)
-            {
-                ListingRow(lg, k, row, null, b, ecoCab, bizCab, null, bizAhead);
                 row++;
             }
             p.Children.Add(lg);
@@ -778,9 +780,14 @@ public class MainWindow : GadgetWindow<EtihadSettings>
             return t;
         }
 
-        string priTxt = $"{P2(ecoEffPri)}/{P2(bizEffPri)}";
+        // Prio column = the site's RAW number, exactly as the web shows it (user 2026-12-25:
+        // web shows 2 → gadget must show 2); granted entries show blank like the site.
+        // The rank AMONG LISTED (ecoEffPri/bizEffPri) is used ONLY for the verdict colors.
+        int? ecoShow = e == null || SeatGranted(e) ? null : e.Priority;
+        int? bizShow = biz == null || SeatGranted(biz) ? null : biz.Priority;
+        string priTxt = $"{P2(ecoShow)}/{P2(bizShow)}";
         FlashIfChanged($"list:{id}:pri",
-            CSplit(0, P2(ecoEffPri), e == null ? Theme.Muted : ecoV, P2(bizEffPri), bizV, true), priTxt);
+            CSplit(0, P2(ecoShow), e == null ? Theme.Muted : ecoV, P2(bizShow), bizV, true), priTxt);
         C(1, nm, pc);
         string stTxt = $"{stE}/{stB}";
         // "Not" (not accepted) keeps its red regardless of the verdict; a business-only row's
