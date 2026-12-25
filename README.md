@@ -27,6 +27,9 @@ snapping to screen edges and other gadgets, and a common right-click menu.
     <td align="center"><b>Drives Meter</b><br><img src="docs/screenshots/DrivesMeter.png" width="190" alt="Drives Meter"></td>
     <td align="center"><b>Digital Clock</b><br><img src="docs/screenshots/DigitalClock.png" width="190" alt="Digital Clock"></td>
   </tr>
+  <tr>
+    <td align="center" colspan="2"><b>Etihad Flights</b><br><img src="docs/screenshots/EtihadFlights.png" width="190" alt="Etihad Flights"></td>
+  </tr>
 </table>
 
 ## Common right-click menu (every gadget)
