@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 25-12-2026 23:25:00 | [T71: Prio column must show the site's raw numbers; business-only passengers on top](#task-t71-prio-column-must-show-the-sites-raw-numbers-business-only-passengers-on-top) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 4/4 | 10m | none |
 | 25-12-2026 22:55:00 | [T70: Business listing misses firstOnloadList passengers (rank off by granted count)](#task-t70-business-listing-misses-firstonloadlist-passengers-rank-off-by-granted-count) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 20m | none |
 | 25-12-2026 22:40:00 | [T69: `--no-update-check` flag alias honored (auto-update stayed on)](#task-t69-no-update-check-flag-alias-honored-auto-update-stayed-on) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 8m | none |
 | 25-12-2026 22:30:00 | [T68: README mojibake fix, seat-rule relaxation, Etihad README screenshot](#task-t68-readme-mojibake-fix-seat-rule-relaxation-etihad-readme-screenshot) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 10m | none |
@@ -11,6 +12,48 @@
 | 25-12-2026 21:55:00 | [T66: Load/priority gate blocks timer-label staff flights](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 10m | none |
 
 > ✅ **1 completed task(s)** — [View completed tasks](#completed-tasks) · [T66](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights)
+
+---
+
+## Task T71: Prio column must show the site's raw numbers; business-only passengers on top
+
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
+- **Type**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span>
+- **Created**: 25-12-2026 23:25:00
+- **Last Updated**: 25-12-2026 23:29:00
+- **Time Spent**: 10m
+- **Branch**: [`fix/ai-prio-raw-numbers`](https://github.com/HectorBravo/gadgets/tree/fix/ai-prio-raw-numbers) → merged to `main`
+- **Commit(s)**: [`c4bcb2e`](https://github.com/HectorBravo/gadgets/commit/c4bcb2e)
+- **Blockers**: none
+- **Findings & Notes**:
+  - **User (2)**: "instead of placing the first staff passenger on the top you're placing him on the bottom, and you are still putting me prio 1 on business where the one shown on the web is 2".
+  - **Display rule corrected**: the Prio column shows the site's RAW payload numbers (`e.Priority`/`biz.Priority`) exactly as the web shows them; GRANTED entries (Confirmed/Accepted WITH seat) show blank — the site shows no number for them (capture proves: `DAL T Confirmed pri=(none) seat=1K` first; `BRAVO GARCIA HECTOR Listed pri=2` = the user's web "2"). The rank-among-listed (`ecoEffPri`/`bizEffPri` = raw − granted ahead) is used ONLY for the verdict colors.
+  - **Order corrected**: business-only rows (from `firstOnloadList` / names absent from economy) render BEFORE the economy rows — the web lists the confirmed business passenger at the TOP of the business section.
+  - **Verified live** (2330, PID 21340, capture 23:26:10 `CLICKED_LOAD+CAPTURED+NEW`): LISTING top row = DAL (blank prio, Con, 1K); user row shows biz 2; seats from load data. Screenshot: `d:\temp\ai_artifacts\20261225_2327_final-verify\final.png`.
+  - **Release**: `etihad-flights/20261225_2330` (id 497783664; 2315 deleted) — consolidated single release for today.
+  - **Debug**: live payload captured at `%TEMP%\etihad_debug\capture_flightload.json` (boarding.businessOnloadList / firstOnloadList / economyOnloadList) — authoritative source for rule checks.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (25-12-2026 23:25:00) "instead of placing the first staff passenger on the top you're placing him on the bottom, and also you are still putting me prio 1 on business where the one shown on the web is 2"
+
+### Subtasks / Plan
+
+- [x] Subtask 1 — raw payload numbers shown (granted blank); rank subtraction kept only for verdict colors
+- [x] Subtask 2 — business-only rows rendered first (top), matching the web's business section
+- [x] Subtask 3 — build 20261225_2330, deploy, publish (id 497783664), relaunch
+- [x] Subtask 4 — live LISTING screenshot verifies top row = DAL granted + user biz = 2
+
+### Full Context Notes for AI Agents
+
+> `ListingRow` display: `ecoShow = e==null||SeatGranted(e) ? null : e.Priority`, `bizShow = biz==null||SeatGranted(biz) ? null : biz.Priority`; Prio cell renders `P2(ecoShow)/P2(bizShow)`; verdict colors from `ecoEffPri`/`bizEffPri` (rank = raw − grantedAhead) — the two are now decoupled. Listing loop: bizOnly rows first (row 1..), then ecoList rows. Payload truth: biz granted = Confirmed + seat + priority null (site shows it first, no number); listed biz staff carry the site's numbers (user BRAVO GARCIA HECTOR pri=2 = web).
+> Release chain today (all deleted except latest): 2207, 2216, 2224, 2235, 2245, 2250, 2315 → **2330** (id 497783664) final.
 
 ---
 
