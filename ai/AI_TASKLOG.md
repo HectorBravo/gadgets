@@ -4,7 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
-| 25-12-2026 22:55:00 | [T70: Business listing misses firstOnloadList passengers (rank off by granted count)](#task-t70-business-listing-misses-firstonloadlist-passengers-rank-off-by-granted-count) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/6 | 14m | SPA load cycle slow on live site |
+| 25-12-2026 22:55:00 | [T70: Business listing misses firstOnloadList passengers (rank off by granted count)](#task-t70-business-listing-misses-firstonloadlist-passengers-rank-off-by-granted-count) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 20m | none |
 | 25-12-2026 22:40:00 | [T69: `--no-update-check` flag alias honored (auto-update stayed on)](#task-t69-no-update-check-flag-alias-honored-auto-update-stayed-on) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 8m | none |
 | 25-12-2026 22:30:00 | [T68: README mojibake fix, seat-rule relaxation, Etihad README screenshot](#task-t68-readme-mojibake-fix-seat-rule-relaxation-etihad-readme-screenshot) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 10m | none |
 | 25-12-2026 22:23:21 | [T67: Update-notice regression fix + Etihad screenshot in README + consolidated release](#task-t67-update-notice-regression-fix--etihad-screenshot-in-readme--consolidated-release) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 8/8 | 16m | none |
@@ -16,15 +16,18 @@
 
 ## Task T70: Business listing misses firstOnloadList passengers (rank off by granted count)
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> (code shipped + crash fixed + release 2315 live; row-level UI check pending a successful SPA load cycle)
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
 - **Created**: 25-12-2026 22:55:00
-- **Last Updated**: 25-12-2026 23:13:00
-- **Time Spent**: 14m
+- **Last Updated**: 25-12-2026 23:22:30
+- **Time Spent**: 20m
 - **Branch**: [`fix/ai-biz-row-null-crash`](https://github.com/HectorBravo/gadgets/tree/fix/ai-biz-row-null-crash) (follow-up of merged `fix/ai-biz-listing-first-onload`)
 - **Commit(s)**: [`e1847e2`](https://github.com/HectorBravo/gadgets/commit/e1847e2) (union+bizOnly rows), [`6455350`](https://github.com/HectorBravo/gadgets/commit/6455350) (null crash fix)
-- **Blockers**: the live SPA load fetch is slow this evening (session expired → re-login happened at ~22:59; LOAD/LISTING not landed within 4 min of the 2315 launch)
+- **Blockers**: none
 - **Findings & Notes**:
+  - **LIVE VERIFIED 23:20 (2315, PID 29140)**: probe `23:20:35 seg=2 => CLICKED_LOAD+CAPTURED refresh="CLICKED_REFRESH:2"+NEW` (live XHR); LISTING rendered (window 137x439): the confirmed first business passenger has his own row (`T DAL  ...  Con  1K` — granted, no priority number), business priorities renumbered among listed staff (granted consumed slot 1), economy seats from the load data (2D, 29C…), no exception. Screenshot: `d:\temp\ai_artifacts\20261225_2320_load-fetch-debug\listing_now.png`.
+  - **Why the listing looked missing**: the 2250 build crashed every business-only render (NRE → ShowMsg blanked the panel); after deploying 2315 the refresh cadence is 60 min (check-in not open) and the 23:06 cycle hit a transient `NO_TABS` SPA page. Debug trail: `%TEMP%\etihad_debug\` (gate.log, load_probe.log, capture_*.json, error.log, load_page_text.txt).
+  - **Synthetic UIA clicks on the ⟳ buttons do not trigger a refresh** (GetClickablePoint + mouse_event land without effect) — restarting the process is the reliable full-cycle trigger.
   - **Null-reference crash (found via live UIA dump: "Object reference not set…")**: the first 2250 build shipped `ListingRow` with `StaffEntry? e` (nullable) but `stE = e.Status`, `ci = e.CheckedIn`, `seat = e.Seat`, `id = e.FirstName`, `nm = e.FirstName[..]` all dereferenced `e` unguarded → EVERY business-only row threw → `LoadDataAsync` catch → `ShowMsg` replaced the whole panel (the listing vanished). Fixed in 2315: `self = e ?? biz` + null-safe `fn/ln` names, `e == null ? "---"` status, `ciSrc = e?.CheckedIn ?? biz?.CheckedIn`, seat chain eco→biz→"-", id from fn/ln; economy half muted on biz-only rows. Verified live: footer "build 20261225 23:01", no exception message, stamp advancing.
   - **User report 1**: "the first passenger listed on business class has his ticket confirmed and has a seat there — why is this not shown on the gadget?" Root cause: the LISTING iterated `EconomyOnloadList` only; business entries were only shown when the SAME name existed in economy → a business-only passenger got NO row.
   - **User report 2**: "the priority shown for me in business is 2, not 1 — the passenger before me has a confirmed seat (slot 1)". Same root: the granted first passenger is absent from `businessOnloadList` — he lives in the payload's THIRD list `firstOnloadList` (Models: `Boarding.FirstOnloadList`), which the gadget ignored → not displayed AND not counted in `bizAhead` → rank = raw 2 − 0 = 2.
@@ -50,7 +53,7 @@
 - [x] Subtask 2 — union business+first lists; business-only rows via nullable economy param
 - [x] Subtask 3 — build 20261225_2250, deploy, publish (id 497754654) — NRE found live on business-only rows
 - [x] Subtask 4 — null-safe ListingRow (6455350); build 20261225_2315; deploy; publish (id 497767690, 2250 deleted); no exception live
-- [ ] Subtask 5 — after a successful SPA load: screenshot the LISTING — confirmed business passenger row present, user biz priority = 1
+- [x] Subtask 5 — LIVE: LISTING screenshot confirms the confirmed business passenger row (`T DAL Con 1K`) + business priorities renumbered (granted slot 1 consumed); no crash
 - [x] Subtask 6 — commit task log, merge branch to main, delete branch
 
 ### Full Context Notes for AI Agents
