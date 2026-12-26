@@ -4,7 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
-| 26-12-2026 20:20:09 | [T73: Check-in label stuck on countdown fallback (anchor not seeded + leg-match mismatch)](#task-t73-check-in-label-stuck-on-countdown-fallback) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 1/5 | 0m | none |
+| 26-12-2026 20:20:09 | [T73: Check-in label stuck on countdown fallback (anchor not seeded + leg-match mismatch)](#task-t73-check-in-label-stuck-on-countdown-fallback) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/5 | 3m | none |
 | 25-12-2026 23:40:00 | [T72: Check-in opens/closes time drifted every refresh (wall-clock recomputed per render)](#task-t72-check-in-opens-closes-time-drifted-every-refresh-wall-clock-recomputed-per-render) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 8m | none |
 | 25-12-2026 23:25:00 | [T71: Prio column must show the site's raw numbers; business-only passengers on top](#task-t71-prio-column-must-show-the-sites-raw-numbers-business-only-passengers-on-top) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 4/4 | 10m | none |
 | 25-12-2026 22:55:00 | [T70: Business listing misses firstOnloadList passengers (rank off by granted count)](#task-t70-business-listing-misses-firstonloadlist-passengers-rank-off-by-granted-count) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 20m | none |
@@ -22,10 +22,10 @@
 - **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
 - **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
 - **Created**: 26-12-2026 20:20:09
-- **Last Updated**: 26-12-2026 20:20:09
-- **Time Spent**: 0m
+- **Last Updated**: 26-12-2026 20:22:42
+- **Time Spent**: 3m
 - **Branch**: [`fix/ai-checkin-anchor-seed`](https://github.com/HectorBravo/gadgets/tree/fix/ai-checkin-anchor-seed)
-- **Commit(s)**: pending
+- **Commit(s)**: [`1899855`](https://github.com/HectorBravo/gadgets/commit/1899855e9878d5ef0bb264c9397792e28c7b39c1)
 - **Blockers**: none
 - **Findings & Notes**:
   - **User**: "the etihad gadget still shows 'check-in opens in 1d 15h' instead of the absolute date/time, not sure if it's a regression".
@@ -36,6 +36,8 @@
   - **Payload has no absolute field** (checked live capture `%TEMP%\etihad_debug\capture_order.json`: only days/hours/mins + labelKey) → the fetch-time anchor remains the correct mechanism; the fix makes it robust.
   - **Fix** (MainWindow.cs): seed `CheckinAt` through `_lastEnrich` (4-tuple); extract `FindLegOf` (the full render leg chain) as the single source shared by the anchor and `BuildTripSection`; anchor the fixture path too (fixtures simulate a fetch → dev mode renders the same absolute label).
   - **Testing note (user)**: always run local builds with `--no-update-check` (alias added by T69, `032c1fa`; canonical `--no-auto-update` / `GADGET_NO_AUTO_UPDATE`) — otherwise the local exe self-installs the newest GitHub release after launch.
+  - **Verified (fixtures, PID 50344, `--no-update-check`)**: screenshot `c:\temp\ai_artifacts\20261226_202130_checkin-anchor-test\fixture_render2.png` (PrintWindow capture — CopyFromScreen grabbed an overlapping app instead): label reads **"Check-in opens 2 Jan 19:21"** (fixture ST2 timer 6d 23h from 20:21 = 2 Jan 19:21 ✓); footer "build 20261226 20:21" + "Auto update disabled" confirm local build + escape hatch. Config flipped to fixtures at 200,100 then RESTORED from backup.
+  - **Limitation**: the `_lastEnrich` seed path is live-mode only (fixtures build views fresh) — runtime verification there needs the user's Etihad session on their machine; covered by code review + the fixture anchor sharing the same `FindLegOf`/`FindTimer` calls.
 
 ### User Confirmations
 
@@ -51,9 +53,9 @@ None yet.
 ### Subtasks / Plan
 
 - [x] Subtask 1 — locate root cause (anchor not seeded + leg-match mismatch); sync local main to origin/main
-- [ ] Subtask 2 — seed `CheckinAt` through `_lastEnrich`; shared `FindLegOf` leg resolution; fixture anchor
-- [ ] Subtask 3 — build, run with fixtures + `--no-update-check`, screenshot-verify the absolute label
-- [ ] Subtask 4 — commit on `fix/ai-checkin-anchor-seed`, push `-u`
+- [x] Subtask 2 — seed `CheckinAt` through `_lastEnrich`; shared `FindLegOf` leg resolution; fixture anchor
+- [x] Subtask 3 — build, run with fixtures + `--no-update-check`, screenshot-verify the absolute label
+- [x] Subtask 4 — commit on `fix/ai-checkin-anchor-seed`, push `-u`
 - [ ] Subtask 5 — (after user merge) final log + FF the AI branch
 
 ### Full Context Notes for AI Agents
