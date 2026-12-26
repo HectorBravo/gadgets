@@ -4,8 +4,8 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
-| 26-12-2026 20:24:31 | [T74: Drop the `--no-update-check` alias (user no longer needs it)](#task-t74-drop-the---no-update-check-alias-user-no-longer-needs-it) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">chore</span> | 0/4 | 0m | none |
-| 26-12-2026 20:20:09 | [T73: Check-in label stuck on countdown fallback (anchor not seeded + leg-match mismatch)](#task-t73-check-in-label-stuck-on-countdown-fallback) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/5 | 3m | none |
+| 26-12-2026 20:24:31 | [T74: Drop the `--no-update-check` alias (user no longer needs it)](#task-t74-drop-the---no-update-check-alias-user-no-longer-needs-it) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">chore</span> | 3/4 | 4m | none |
+| 26-12-2026 20:20:09 | [T73: Check-in label stuck on countdown fallback (anchor not seeded + leg-match mismatch)](#task-t73-check-in-label-stuck-on-countdown-fallback) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/6 | 9m | none |
 | 25-12-2026 23:40:00 | [T72: Check-in opens/closes time drifted every refresh (wall-clock recomputed per render)](#task-t72-check-in-opens-closes-time-drifted-every-refresh-wall-clock-recomputed-per-render) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 8m | none |
 | 25-12-2026 23:25:00 | [T71: Prio column must show the site's raw numbers; business-only passengers on top](#task-t71-prio-column-must-show-the-sites-raw-numbers-business-only-passengers-on-top) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 4/4 | 10m | none |
 | 25-12-2026 22:55:00 | [T70: Business listing misses firstOnloadList passengers (rank off by granted count)](#task-t70-business-listing-misses-firstonloadlist-passengers-rank-off-by-granted-count) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 20m | none |
@@ -23,10 +23,10 @@
 - **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
 - **Type**: <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">chore</span>
 - **Created**: 26-12-2026 20:24:31
-- **Last Updated**: 26-12-2026 20:24:31
-- **Time Spent**: 0m
+- **Last Updated**: 26-12-2026 20:28:54
+- **Time Spent**: 4m
 - **Branch**: [`chore/ai-drop-update-check-alias`](https://github.com/HectorBravo/gadgets/tree/chore/ai-drop-update-check-alias)
-- **Commit(s)**: pending
+- **Commit(s)**: [`faa5560`](https://github.com/HectorBravo/gadgets/commit/faa5560c09e1baa5349fa174a42c8afebb6b5bd0)
 - **Blockers**: none
 - **Findings & Notes**:
   - **User**: "no need for any alias for the noupdatecheck, I just forgot which it was" — the T69 alias (`032c1fa`) was added because the user misremembered the flag name; it is no longer wanted. Canonical stays: `--no-auto-update` flag / `GADGET_NO_AUTO_UPDATE` env.
@@ -46,9 +46,9 @@ None yet.
 
 ### Subtasks / Plan
 
-- [ ] Subtask 1 — remove the alias condition + comment in UpdateService.cs; README mentions
-- [ ] Subtask 2 — build; smoke-test that `--no-auto-update` still disables updates (footer line)
-- [ ] Subtask 3 — commit on `chore/ai-drop-update-check-alias`, push `-u`
+- [x] Subtask 1 — remove the alias condition + comment in UpdateService.cs; README mentions
+- [x] Subtask 2 — build; smoke-test that `--no-auto-update` still disables updates (footer line)
+- [x] Subtask 3 — commit on `chore/ai-drop-update-check-alias`, push `-u`
 - [ ] Subtask 4 — (after user merge) final log + FF the AI branch
 
 ### Full Context Notes for AI Agents
@@ -62,8 +62,8 @@ None yet.
 - **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
 - **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
 - **Created**: 26-12-2026 20:20:09
-- **Last Updated**: 26-12-2026 20:22:42
-- **Time Spent**: 3m
+- **Last Updated**: 26-12-2026 20:28:54
+- **Time Spent**: 9m
 - **Branch**: [`fix/ai-checkin-anchor-seed`](https://github.com/HectorBravo/gadgets/tree/fix/ai-checkin-anchor-seed)
 - **Commit(s)**: [`1899855`](https://github.com/HectorBravo/gadgets/commit/1899855e9878d5ef0bb264c9397792e28c7b39c1)
 - **Blockers**: none
@@ -96,7 +96,8 @@ None yet.
 - [x] Subtask 2 — seed `CheckinAt` through `_lastEnrich`; shared `FindLegOf` leg resolution; fixture anchor
 - [x] Subtask 3 — build, run with fixtures + `--no-update-check`, screenshot-verify the absolute label
 - [x] Subtask 4 — commit on `fix/ai-checkin-anchor-seed`, push `-u`
-- [ ] Subtask 5 — (after user merge) final log + FF the AI branch
+- [x] Subtask 5 — deploy to the user's gadget: release `etihad-flights/20261226_2027` published from the fix branch; exe copied to `bin\`; relaunched (user permission) — LIVE-VERIFIED 20:28 (PID 52008): **"Check-in opens 27 Dec 18:04"** + LOAD/LISTING rendered, no self-install (tag == latest). Screenshot: `c:\temp\ai_artifacts\20261226_202721_fix-deploy\live2.png` (folder deleted after task).
+- [ ] Subtask 6 — (after user merge) final log + FF the AI branch
 
 ### Full Context Notes for AI Agents
 
