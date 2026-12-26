@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 26-12-2026 20:24:31 | [T74: Drop the `--no-update-check` alias (user no longer needs it)](#task-t74-drop-the---no-update-check-alias-user-no-longer-needs-it) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">chore</span> | 0/4 | 0m | none |
 | 26-12-2026 20:20:09 | [T73: Check-in label stuck on countdown fallback (anchor not seeded + leg-match mismatch)](#task-t73-check-in-label-stuck-on-countdown-fallback) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/5 | 3m | none |
 | 25-12-2026 23:40:00 | [T72: Check-in opens/closes time drifted every refresh (wall-clock recomputed per render)](#task-t72-check-in-opens-closes-time-drifted-every-refresh-wall-clock-recomputed-per-render) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 8m | none |
 | 25-12-2026 23:25:00 | [T71: Prio column must show the site's raw numbers; business-only passengers on top](#task-t71-prio-column-must-show-the-sites-raw-numbers-business-only-passengers-on-top) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 4/4 | 10m | none |
@@ -14,6 +15,45 @@
 | 25-12-2026 21:55:00 | [T66: Load/priority gate blocks timer-label staff flights](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 10m | none |
 
 > ✅ **1 completed task(s)** — [View completed tasks](#completed-tasks) · [T66](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights)
+
+---
+
+## Task T74: Drop the `--no-update-check` alias (user no longer needs it)
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">chore</span>
+- **Created**: 26-12-2026 20:24:31
+- **Last Updated**: 26-12-2026 20:24:31
+- **Time Spent**: 0m
+- **Branch**: [`chore/ai-drop-update-check-alias`](https://github.com/HectorBravo/gadgets/tree/chore/ai-drop-update-check-alias)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - **User**: "no need for any alias for the noupdatecheck, I just forgot which it was" — the T69 alias (`032c1fa`) was added because the user misremembered the flag name; it is no longer wanted. Canonical stays: `--no-auto-update` flag / `GADGET_NO_AUTO_UPDATE` env.
+  - **Sites to clean**: `src/GadgetCore/UpdateService.cs` — `NoAutoUpdate` condition (~line 168) + the doc comment (~line 157); `README.md` lines 107 + 115. Task-log history entries (T69, T73) are records — untouched.
+  - **Deploy note (user, same session)**: "you can kill my current gadget and relaunch it again" — the running gadget (install dir `D:\Archivos de programa\gadgets\`) may be replaced + relaunched to apply the T73 fix without waiting for merge+release. Watch the auto-update trap: a local build with a different embedded tag self-installs the newest GitHub release on launch — stamp the deployed exe with the newest release tag (or launch flagged) so it stays put.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (26-12-2026 20:2x) "no need for any alias for the noupdatecheck, I just forgot which it was"
+- (26-12-2026 20:2x) "you can kill my current gadget and relaunch it again"
+
+### Subtasks / Plan
+
+- [ ] Subtask 1 — remove the alias condition + comment in UpdateService.cs; README mentions
+- [ ] Subtask 2 — build; smoke-test that `--no-auto-update` still disables updates (footer line)
+- [ ] Subtask 3 — commit on `chore/ai-drop-update-check-alias`, push `-u`
+- [ ] Subtask 4 — (after user merge) final log + FF the AI branch
+
+### Full Context Notes for AI Agents
+
+> `UpdateService.cs`: `NoAutoUpdate` = env OR args match `--no-auto-update` (OrdinalIgnoreCase) OR args match `--no-update-check` (the line to remove). Gates: UpdateNotifier lines, GadgetWindow footer `_noAutoUpdateLine` ("Auto update disabled"). README "Testing a local build" section lines ~104-120. T73 fix lives on `fix/ai-checkin-anchor-seed` (NOT on this branch — chore was cut from main 19103ed which has log-only commits).
 
 ---
 
