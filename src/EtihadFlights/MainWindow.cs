@@ -54,7 +54,7 @@ public class MainWindow : GadgetWindow<EtihadSettings>
     private readonly Dictionary<string, (string depT, string arrT, string depD, string arrD)> _prevTimes = new();
     // last fully-rendered enrichment per segment key — seeds the NEXT refresh so the UI never
     // regresses to the bare (pre-enrichment) stage while fresh order/load data is being fetched
-    private readonly Dictionary<string, (OrderResponse? order, FlightStatusResponse? fs, FlightLoadResponse? load)> _lastEnrich = new();
+    private readonly Dictionary<string, (OrderResponse? order, FlightStatusResponse? fs, FlightLoadResponse? load, DateTime? checkinAt)> _lastEnrich = new();
     private string? _nextKey;   // soonest upcoming segment key (expanded by default)
 
 
@@ -212,11 +212,16 @@ public class MainWindow : GadgetWindow<EtihadSettings>
                     {
                         bool isThis = t.BookingId == orderF?.RecordLocator;
                         // attach load/status fixtures ONLY to the segment they describe (by date)
+                        var orderFv = isThis ? orderF : null;
+                        var tmrF = FindTimer(orderFv, FindLegOf(orderFv, sg));
                         var v = new TripView(t, sg, $"{t.BookingId}:{sg.Origin}{sg.Destination}{sg.DepartureDate}")
                         {
-                            Order = isThis ? orderF : null,
+                            Order = orderFv,
                             Load = isThis && loadF?.Load?.DepartureDate == sg.DepartureDate ? loadF : null,
                             Fs = isThis ? fstatusF : null,
+                            // fixtures simulate a fetch: anchor like the live path so the dev mode
+                            // renders the same absolute label (T73)
+                            CheckinAt = tmrF != null ? DateTime.Now.Add(new TimeSpan(tmrF.Days, tmrF.Hours, tmrF.Mins, 0)) : null,
                         };
                         views.Add(v);
                     }
@@ -269,7 +274,7 @@ public class MainWindow : GadgetWindow<EtihadSettings>
                                 // bare stage while this cycle's order/load fetches are in flight
                                 var v = new TripView(trip, sg, key);
                                 if (_lastEnrich.TryGetValue(key, out var last))
-                                { v.Order = last.order; v.Fs = last.fs; v.Load = last.load; }
+                                { v.Order = last.order; v.Fs = last.fs; v.Load = last.load; v.CheckinAt = last.checkinAt; }
                                 views.Add(v);
                             }
                         views = views.OrderBy(v => v.Segment.DepartureDate).ThenBy(v => v.Segment.Origin).ToList();
@@ -303,8 +308,10 @@ public class MainWindow : GadgetWindow<EtihadSettings>
                                     // anchor the countdown to an absolute time ONCE, at fetch time:
                                     // fetchTime + site countdown = the moment it points to. Later
                                     // cycles shift both sides equally → the displayed time is stable.
-                                    var legC = FindLegIn(order.Segments?.FirstOrDefault(s => FindLegIn(s, v.Segment) != null), v.Segment);
-                                    var tmrC = FindTimer(order, legC);
+                                    // FindLegOf = the RENDER's leg chain (T73): the anchor must find the
+                                    // same timer RouteBlock renders, else the label falls back to the
+                                    // stale countdown fallback forever.
+                                    var tmrC = FindTimer(order, FindLegOf(order, v.Segment));
                                     if (tmrC != null)
                                         v.CheckinAt = DateTime.Now.Add(new TimeSpan(tmrC.Days, tmrC.Hours, tmrC.Mins, 0));
                                 }
@@ -403,7 +410,9 @@ public class MainWindow : GadgetWindow<EtihadSettings>
         /// the window is open). Anchored ONCE at order-fetch time: fetchTime + site countdown.
         /// Stable across refreshes (a later fetch advances the fetch time and the site countdown
         /// shrinks by the same amount). Rendering must NOT recompute now+countdown per render —
-        /// that is what made the "opens" time drift on every refresh (fixed 2026-12-25).</summary>
+        /// that is what made the "opens" time drift on every refresh (fixed 2026-12-25).
+        /// Seeded across cycles via _lastEnrich (T73): a render whose fresh order fetch failed keeps
+        /// the previous anchor instead of regressing to the stale countdown fallback.</summary>
         public DateTime? CheckinAt { get; set; }
     }
 
@@ -441,6 +450,21 @@ public class MainWindow : GadgetWindow<EtihadSettings>
             && l.DepartureDate == seg.DepartureDate)
         ?? s?.Legs?.FirstOrDefault(l => l.OriginAirportCode == seg.Origin && l.DepartureDate == seg.DepartureDate);
 
+    /// <summary>Resolve the order leg describing a trip segment — the FULL render chain (segment
+    /// match, else first segment; leg: route+date, else origin+date, else origin-only). Shared by
+    /// BuildTripSection's timer and the check-in anchor (T73) so the two can never disagree — a
+    /// mismatch left the label stuck on the stale countdown fallback.</summary>
+    private static OrderLeg? FindLegOf(OrderResponse? order, Segment seg)
+    {
+        if (order == null) return null;
+        var orderSeg = order.Segments?.FirstOrDefault(s => FindLegIn(s, seg) != null)
+                       ?? order.Segments?.FirstOrDefault();
+        var legs = orderSeg?.Legs ?? new();
+        return FindLegIn(orderSeg, seg)
+               ?? legs.FirstOrDefault(l => l.OriginAirportCode == seg.Origin && l.DepartureDate == seg.DepartureDate)
+               ?? legs.FirstOrDefault(l => l.OriginAirportCode == seg.Origin);
+    }
+
     /// <summary>The per-segment check-in timer (order.mybCheckInTimer), matched via the leg id.</summary>
     private static CheckInTimer? FindTimer(OrderResponse? order, OrderLeg? leg) =>
         leg == null ? null
@@ -463,7 +487,7 @@ public class MainWindow : GadgetWindow<EtihadSettings>
         PruneFlashing();
         // remember the enrichment shown, so the NEXT refresh seeds from it instead of the bare stage
         foreach (var v in views)
-            _lastEnrich[v.Key] = (v.Order, v.Fs, v.Load);
+            _lastEnrich[v.Key] = (v.Order, v.Fs, v.Load, v.CheckinAt);
         // recompute the default-expanded flight on EVERY render: order/timer data lands
         // progressively, so an early render must not lock in the wrong (e.g. landed) flight
         _nextKey = DefaultExpandKey(views);
@@ -524,9 +548,7 @@ public class MainWindow : GadgetWindow<EtihadSettings>
         var orderSeg = order?.Segments?.FirstOrDefault(s => FindLegIn(s, seg) != null)
                        ?? order?.Segments?.FirstOrDefault();
         var legs = orderSeg?.Legs ?? new();
-        var leg = FindLegIn(orderSeg, seg)
-                  ?? legs.FirstOrDefault(l => l.OriginAirportCode == seg.Origin && l.DepartureDate == seg.DepartureDate)
-                  ?? legs.FirstOrDefault(l => l.OriginAirportCode == seg.Origin);
+        var leg = FindLegOf(order, seg);   // the render chain — single source shared with the check-in anchor (T73)
         var model = leg?.AirCraftDetails?.Model ?? AircraftInfo(leg?.AirCraftDetails?.Make).model;
         var svc = AircraftInfo(leg?.AirCraftDetails?.Make).services;
         var timer = FindTimer(order, leg);
@@ -1144,8 +1166,9 @@ public class MainWindow : GadgetWindow<EtihadSettings>
         //   within-window-label  → "Check-in is open · closes HH:mm" (orange link, flashes until acknowledged)
         //   timer-label          → "Check-in opens 27 Dec 07:00" (blue)
         // The absolute time is the fetch-time anchor (view.CheckinAt = fetchTime + countdown) — stable
-        // across refreshes. Recomputing now+countdown at EVERY render was the drift bug (fixed 2026-12-25).
-        // Countdown text is the fallback when no anchor exists (e.g. fixtures).
+        // across refreshes and seeded across cycles (T73). Recomputing now+countdown at EVERY render
+        // was the drift bug (fixed 2026-12-25); a missing anchor was the stale-countdown bug (fixed
+        // 2026-12-26). Countdown text remains only as a last-resort fallback (no anchor at all).
         if (!checkedIn && timer != null)
         {
             bool open = string.Equals(timer.LabelKey, "within-window-label", StringComparison.OrdinalIgnoreCase);
