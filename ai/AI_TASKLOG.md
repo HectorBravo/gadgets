@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 26-12-2026 20:20:09 | [T73: Check-in label stuck on countdown fallback (anchor not seeded + leg-match mismatch)](#task-t73-check-in-label-stuck-on-countdown-fallback) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 1/5 | 0m | none |
 | 25-12-2026 23:40:00 | [T72: Check-in opens/closes time drifted every refresh (wall-clock recomputed per render)](#task-t72-check-in-opens-closes-time-drifted-every-refresh-wall-clock-recomputed-per-render) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 8m | none |
 | 25-12-2026 23:25:00 | [T71: Prio column must show the site's raw numbers; business-only passengers on top](#task-t71-prio-column-must-show-the-sites-raw-numbers-business-only-passengers-on-top) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">feat</span> | 4/4 | 10m | none |
 | 25-12-2026 22:55:00 | [T70: Business listing misses firstOnloadList passengers (rank off by granted count)](#task-t70-business-listing-misses-firstonloadlist-passengers-rank-off-by-granted-count) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 20m | none |
@@ -13,6 +14,51 @@
 | 25-12-2026 21:55:00 | [T66: Load/priority gate blocks timer-label staff flights](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 10m | none |
 
 > ✅ **1 completed task(s)** — [View completed tasks](#completed-tasks) · [T66](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights)
+
+---
+
+## Task T73: Check-in label stuck on countdown fallback (anchor not seeded + leg-match mismatch)
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 26-12-2026 20:20:09
+- **Last Updated**: 26-12-2026 20:20:09
+- **Time Spent**: 0m
+- **Branch**: [`fix/ai-checkin-anchor-seed`](https://github.com/HectorBravo/gadgets/tree/fix/ai-checkin-anchor-seed)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - **User**: "the etihad gadget still shows 'check-in opens in 1d 15h' instead of the absolute date/time, not sure if it's a regression".
+  - **Local repo was STALE**: local `main` @ b16b1d3 (24-12) lagged origin/main by 20+ commits incl. T72 (absolute-time anchor, `9e6b830`, release `etihad-flights/20261225_2340` — the user's gadget auto-installed it). Synced with `git pull --ff-only` before analysis.
+  - **The countdown string is T72's FALLBACK** (`MainWindow.cs` RouteBlock label switch: `checkinAt.HasValue ? absolute : "Check-in opens in " + Countdown(timer)`). User sees the fallback ⇒ `CheckinAt` is null at render. Two root causes:
+    1. **Anchor not seeded across cycles**: `_lastEnrich` stores `(Order, Fs, Load)` only. Every cycle views are re-seeded with the previous `Order` but `CheckinAt` starts null → the initial render (before the fresh order lands) shows the STALE countdown fallback; it persists for as long as the fresh order fetch fails or is slow (WebView2 SPA nav = 10–30 s, can fail entirely).
+    2. **Anchor/render leg-match mismatch**: the anchor block used strict `FindLegIn` (no fallback) while `BuildTripSection` resolves the leg with fallbacks (first segment + origin-only). If the strict match misses but the render match finds the timer, the label renders the timer with a null anchor → countdown FOREVER, even with successful fetches.
+  - **Payload has no absolute field** (checked live capture `%TEMP%\etihad_debug\capture_order.json`: only days/hours/mins + labelKey) → the fetch-time anchor remains the correct mechanism; the fix makes it robust.
+  - **Fix** (MainWindow.cs): seed `CheckinAt` through `_lastEnrich` (4-tuple); extract `FindLegOf` (the full render leg chain) as the single source shared by the anchor and `BuildTripSection`; anchor the fixture path too (fixtures simulate a fetch → dev mode renders the same absolute label).
+  - **Testing note (user)**: always run local builds with `--no-update-check` (alias added by T69, `032c1fa`; canonical `--no-auto-update` / `GADGET_NO_AUTO_UPDATE`) — otherwise the local exe self-installs the newest GitHub release after launch.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (26-12-2026 20:1x) "the etihad gadget still shows 'check-in opens in 1d 15h' instead of the absolute date/time, not sure if it's a regression but you need to fix it"
+- (26-12-2026 20:1x) "remember to use the --no-update-check for your tests otherwise it will auto download the latest from github after you compile to test"
+
+### Subtasks / Plan
+
+- [x] Subtask 1 — locate root cause (anchor not seeded + leg-match mismatch); sync local main to origin/main
+- [ ] Subtask 2 — seed `CheckinAt` through `_lastEnrich`; shared `FindLegOf` leg resolution; fixture anchor
+- [ ] Subtask 3 — build, run with fixtures + `--no-update-check`, screenshot-verify the absolute label
+- [ ] Subtask 4 — commit on `fix/ai-checkin-anchor-seed`, push `-u`
+- [ ] Subtask 5 — (after user merge) final log + FF the AI branch
+
+### Full Context Notes for AI Agents
+
+> `MainWindow.cs` (post-T72, 202d1c8): `_lastEnrich` decl ~line 57; seed ~line 271; anchor block ~line 300 (`v.CheckinAt = DateTime.Now.Add(TimeSpan(Days,Hours,Mins,0))`); `RenderTrips` store ~line 466; `BuildTripSection` leg chain ~line 511; label switch ~line 1153; `Countdown` helper ~line 822 ("1d 15h" compact form — the string the user sees). Fixture path ~line 204 (was the only countdown-by-design path). `FindLegIn` ~line 437 (strict). Render chain in BuildTripSection: `orderSeg = segment-match ?? first segment`; leg = route+date ?? origin+date ?? origin-only. Live order payload: no absolute check-in field (verified in capture_order.json). User's gadget runs on ANOTHER machine (auto-update from GitHub releases; this machine's etihad_debug logs are stale 24-12). Test: config `%APPDATA%\EtihadFlights\config.json` `UseFixtures` (flip+restore), run `bin`-built exe with `--no-update-check`, screenshot via session ai_artifacts folder.
 
 ---
 
