@@ -104,7 +104,7 @@ Network Meter's speed test.
 Every gadget therefore accepts a **temporary auto-update disable**, honoured for
 that process only (nothing is persisted):
 
-- command-line flags: `CpuMeter.exe --no-auto-update` (alias: `--no-update-check`)
+- command-line flag: `CpuMeter.exe --no-auto-update`
 - environment variable: `GADGET_NO_AUTO_UPDATE=1` (or `true`)
 
 With it set, the gadget never checks GitHub, never shows "New version available",
@@ -112,8 +112,8 @@ and never self-installs — the manual ⟳ reports "Auto-update disabled for thi
 and a flashing **"Auto update disabled"** line shows below the build stamp.
 
 **Rule:** when launching a freshly-built exe for testing or smoke checks, ALWAYS
-pass `--no-auto-update` (alias `--no-update-check`, or set the env var for the
-launch). Only launch plain (no flag) when you deliberately want the gadget to
+pass `--no-auto-update` (or set the env var for the launch). Only launch plain
+(no flag) when you deliberately want the gadget to
 update itself to the latest release. GitHub's releases list is CDN-cached ~60 s
 after publishing: right after a publish an unflagged launch can see the PREVIOUS
 release as "newer" and download it — keep the flag on for the first minute after
