@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 27-12-2026 04:42:56 | [T75: Green verdict ranks must start at the NON-confirmed staff (confirmed seats don't consume open seats)](#task-t75-green-verdict-ranks-must-start-at-the-non-confirmed-staff-confirmed-seats-dont-consume-open-seats) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/6 | 15m | none |
 | 26-12-2026 20:24:31 | [T74: Drop the `--no-update-check` alias (user no longer needs it)](#task-t74-drop-the---no-update-check-alias-user-no-longer-needs-it) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">chore</span> | 4/4 | 14m | none |
 | 26-12-2026 20:20:09 | [T73: Check-in label stuck on countdown fallback (anchor not seeded + leg-match mismatch)](#task-t73-check-in-label-stuck-on-countdown-fallback) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 18m | none |
 | 25-12-2026 23:40:00 | [T72: Check-in opens/closes time drifted every refresh (wall-clock recomputed per render)](#task-t72-check-in-opens-closes-time-drifted-every-refresh-wall-clock-recomputed-per-render) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 3/3 | 8m | none |
@@ -15,6 +16,52 @@
 | 25-12-2026 21:55:00 | [T66: Load/priority gate blocks timer-label staff flights](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 10m | none |
 
 > ✅ **1 completed task(s)** — [View completed tasks](#completed-tasks) · [T66](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights)
+
+---
+
+## Task T75: Green verdict ranks must start at the NON-confirmed staff (confirmed seats don't consume open seats)
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 27-12-2026 04:42:56
+- **Last Updated**: 27-12-2026 04:58:00
+- **Time Spent**: 15m
+- **Branch**: [`fix/ai-green-ranks-start-unconfirmed`](https://github.com/HectorBravo/gadgets/tree/fix/ai-green-ranks-start-unconfirmed)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - **User**: "despite having 3 spots open on economy, only … D CAL, S RUI and H BRA are indicated in green … the first two already have the confirmed status and it makes them apart from that 3 open, as they already have their seats confirmed. So for the colors, the extra staff that can travel according to the current status should start from the non confirmed ones. Same for the business, where T DAL already has the seat confirmed so he doesn't count for the open seats."
+  - **Root cause (live capture `%TEMP%\etihad_debug\capture_flightload.json`, EY 104 MAD→AUH 28 Dec)**: economy cap 260 / booked 257 → open 3; list starts with `D CAL` + `S RUI` (Confirmed, seat "-", priority null) occupying priority slots 1-2 on the site (first Listed carries RAW prio 3). The T68 rule counted only `SeatGranted` (seat assigned in payload) in `confirmedAhead` → 0 here → H BRA rank 3 (not 1), S CER 4, P CER 5 → green threshold cap−booked=3 colors ONLY H BRA; the two confirmed staff silently ate the 3-open allotment.
+  - **Fix**: new `Granted(s)` = status Confirmed/Accepted (seat committed, counted in booked — the site shows them without a priority number even while the seat field is "-"). `confirmedAhead`/`bizAhead` count `Granted`; a `Granted` entry gets the green verdict WITHOUT a computed rank. `SeatGranted` (seat FIELD assigned) survives only for the Seat column + blank-priority display (T71/T62 rules untouched).
+  - **Verified (fixture mode, PID 8468, config UseFixtures flipped temporarily then restored to false)**: screenshot `d:\temp\ai_artifacts\20261227_044346_etihad-green-ranks\zoom_listing.png` — eco greens: H BRA (raw 3), S CER (4), P CER (5) = ranks 1-3 ≤ open 3; blue from S CER (6); D CAL/S RUI Con green; biz: T DAL Con+1K green (not counted), H BRA (raw 2) + N ALI (raw 3) green ≤ open 6.
+  - **GUI-capture gotchas (this session)**: tray-mode window starts hidden → show it via `PostMessage(hwnd, 0x0450, 1, 0x0203)` (WM_TRAYICON + WM_LBUTTONDBLCLK); `PrintWindow` returns BLACK for this layered window in this environment → use `CopyFromScreen` over the window rect AFTER `SetWindowPos(hwnd, HWND_TOPMOST, …, SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE)` (a terminal window overlaps 120,120); 137px-wide captures need 4x nearest-neighbor zoom to read.
+  - **Deploy note**: T74 log records the user's standing approval to replace + relaunch the running gadget in `D:\Archivos de program`… (install dir `D:\Archivos de programa\gadgets\`) to apply fixes without waiting for merge+release.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (27-12-2026 04:42:56) "the extra staff that can travel according to the current status should start from the non confirmed ones. Same for the business, where T DAL already has the seat confirmed so he doesn't count for the open seats"
+
+### Subtasks / Plan
+
+- [x] Subtask 1 — reproduce from live capture: confirmedAhead=0 (seat field "-") → ranks off by the confirmed count
+- [x] Subtask 2 — `Granted` status-based counting + green-without-rank for Confirmed/Accepted (eco + biz)
+- [x] Subtask 3 — README LISTING wording updated to the new rule
+- [x] Subtask 4 — build + fixture-mode GUI screenshot verified (greens start at non-confirmed; T DAL not counted)
+- [ ] Subtask 5 — deploy stamped build to `D:\Archivos de programa\gadgets\`, relaunch, live verify
+- [ ] Subtask 6 — merge to main + release + final log commit
+
+### Full Context Notes for AI Agents
+
+> `src/EtihadFlights/MainWindow.cs`: listing block ~line 700: `confirmedAhead = ecoList.Count(Granted)`, `bizAhead = bizList.Count(Granted)`; eco effPri ~line 735 `Granted(e) ? null : Priority - confirmedAhead`; `ListingRow` bizEffPri ~line 786 `Granted(biz) ? null : Priority - bizAhead`; helpers ~line 854: `Granted(s)` = status Confirmed/Accepted; `SeatGranted(s)` = same + seat field assigned/non-"-" (Seat column + blank-prio display only); `StaffVerdict` unchanged (null effPri → base green; green ≤ cap−booked; blue ≤ cap−accepted; red beyond).
+> Payload proof (27 Dec capture): eco list = CAL/S RUI Confirmed seat="-" prio=null, then Listed raw prio 3..10 → site numbering INCLUDES the confirmed-without-seat staff; cap−booked=3=open=availability. biz list: DAL Confirmed seat 1K prio null, BRAVO raw 2, ALI raw 3; biz cap−booked=6.
+> Fixture verification recipe: `UseFixtures=true` in `%APPDATA%\EtihadFlights\config.json` (RESTORE false afterwards!), fixtures next to the test exe (`fixtures\flightLoadAndPriority.json` = the live capture), `GADGET_NO_AUTO_UPDATE=1`, `GADGET_TEST_XY=120,120`; show window via tray-toggle PostMessage; capture via CopyFromScreen after TopMost; zoom 4x.
+> Deploy/build: `& 'C:\Program Files\dotnet\dotnet.exe' publish src\EtihadFlights\EtihadFlights.csproj -c Release -o <dir> -r win-x64 --self-contained false -p:PublishSingleFile=true -p:InformationalVersion=etihad-flights/<STAMP> -p:IncludeSourceRevisionInInformationalVersion=false`. Install dir `D:\Archivos de programa\gadgets\`; running PID 4552 (user's, since 26-12 17:40) must be killed before overwriting the exe (standing approval per T74 log).
 
 ---
 
