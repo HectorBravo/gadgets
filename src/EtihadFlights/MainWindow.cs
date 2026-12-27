@@ -295,7 +295,11 @@ public class MainWindow : GadgetWindow<EtihadSettings>
                             {
                                 if (order == null && token != null)
                                 {
-                                    var o = await _browser.GetOrderViaSpa(token);
+                                    // fresh-token retry callback: a same-URL navigation is a no-op
+                                    // for the SPA (no new order XHR) — the 2nd pass remounts via
+                                    // about:blank with a FRESH token (T76, like the load path)
+                                    var o = await _browser.GetOrderViaSpa(token,
+                                        () => _browser.GetTokenAsync(trip.BookingId, forceFresh: true));
                                     if (o.Ok) order = JsonSerializer.Deserialize(
                                         JsonSerializer.Deserialize<JsonElement>(o.Text), ApiJsonContext.Default.OrderResponse);
                                     var fsr = _browser.LastFlightStatus();
@@ -1047,8 +1051,18 @@ public class MainWindow : GadgetWindow<EtihadSettings>
         var leg = FindLegIn(orderSeg, v.Segment);
         var timer = FindTimer(v.Order, leg);
         if (timer != null)
-            return string.Equals(timer.LabelKey, "within-window-label", StringComparison.OrdinalIgnoreCase)
-                   && leg?.CheckedInFlag != true;
+        {
+            if (string.Equals(timer.LabelKey, "within-window-label", StringComparison.OrdinalIgnoreCase))
+                return leg?.CheckedInFlag != true;
+            // Stale-seed guard (T76): a timer-label whose anchored OPEN moment has already
+            // PASSED is open — the site flips labelKey to within-window on its next successful
+            // order fetch, but while fetches fail the seed would otherwise report "opens
+            // <past time>" forever and hold the 60-min slow cadence for hours.
+            return string.Equals(timer.LabelKey, "timer-label", StringComparison.OrdinalIgnoreCase)
+                   && leg?.CheckedInFlag != true
+                   && !FltLanded(v)
+                   && v.CheckinAt.HasValue && v.CheckinAt.Value <= DateTime.Now;
+        }
         // no timer (e.g. order not yet loaded): fall back to the load acceptance status
         bool checkedIn = leg?.CheckedInFlag == true
             || (v.Load?.Boarding?.EconomyOnloadList ?? []).Any(e => e.IsCurrentStaffTraveler && e.CheckedIn == "green-tick")
@@ -1178,7 +1192,15 @@ public class MainWindow : GadgetWindow<EtihadSettings>
         // 2026-12-26). Countdown text remains only as a last-resort fallback (no anchor at all).
         if (!checkedIn && timer != null)
         {
-            bool open = string.Equals(timer.LabelKey, "within-window-label", StringComparison.OrdinalIgnoreCase);
+            // Stale-seed guard (T76): the timer-label anchor is the OPEN moment (fetch-time +
+            // countdown). If it has PASSED, the window IS open — the site's labelKey flip to
+            // within-window only arrives with the next successful order fetch; until then the
+            // seed would render "Check-in opens <past time>" for hours. The close time is unknown
+            // from a timer-label seed — it lands with the fresh order (then "closes HH:mm").
+            bool staleOpen = string.Equals(timer.LabelKey, "timer-label", StringComparison.OrdinalIgnoreCase)
+                && checkinAt.HasValue && checkinAt.Value <= DateTime.Now;
+            bool open = string.Equals(timer.LabelKey, "within-window-label", StringComparison.OrdinalIgnoreCase)
+                || staleOpen;
             var ci = System.Globalization.CultureInfo.GetCultureInfo("en-US");
             string? label = timer.LabelKey switch
             {
@@ -1186,9 +1208,11 @@ public class MainWindow : GadgetWindow<EtihadSettings>
                 "within-window-label" => checkinAt.HasValue
                     ? $"Check-in is open \u00B7 closes {checkinAt.Value:HH:mm}"
                     : $"Check-in is open \u00B7 closes in {Countdown(timer)}",
-                "timer-label" => checkinAt.HasValue
-                    ? $"Check-in opens {checkinAt.Value.ToString("d MMM HH:mm", ci)}"
-                    : $"Check-in opens in {Countdown(timer)}",
+                "timer-label" => staleOpen
+                    ? "Check-in is open"
+                    : checkinAt.HasValue
+                        ? $"Check-in opens {checkinAt.Value.ToString("d MMM HH:mm", ci)}"
+                        : $"Check-in opens in {Countdown(timer)}",
                 _ => null,
             };
             if (label != null)

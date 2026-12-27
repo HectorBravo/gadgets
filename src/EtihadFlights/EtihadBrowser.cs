@@ -611,14 +611,28 @@ public class EtihadBrowser
         return r;
     }
 
-    public async Task<FetchResult> GetOrderViaSpa(string token)
+    public async Task<FetchResult> GetOrderViaSpa(string token, Func<Task<string?>>? refreshToken = null)
     {
         long before = _cap.TryGetValue("order", out var v) ? v.seq : 0;
         await NavigateAsync(_ss, Landing + "#encryptedParameters=" + token);
         await Task.Delay(2500);   // mount + let the SPA issue its order XHR
         if (Environment.GetEnvironmentVariable("ETIHAD_DEBUG") != null) await DumpSsgHtml();  // dev: rendered card HTML
         var r = await AwaitCapture("order", before, 15000);
-        DebugDump("SPA-order", r);
+        if (r.Ok) { DebugDump("SPA-order", r); return r; }
+        // Pass 2 (T76): navigating to the SAME tokenized URL is a NO-OP for the SPA — it keeps
+        // the previous view and never re-fires the order XHR (2026-12-27: 11 straight cycles
+        // captured nothing while GetLoadViaSpa's about:blank remount kept succeeding). Force a
+        // real remount, with a FRESH token when one can be fetched — same recipe as the load path.
+        if (refreshToken != null)
+        {
+            try { var fresh = await refreshToken(); if (!string.IsNullOrEmpty(fresh)) token = fresh; } catch { }
+        }
+        try { await NavigateAsync(_ss, "about:blank", 5000); } catch { }
+        await Task.Delay(1500);
+        await NavigateAsync(_ss, Landing + "#encryptedParameters=" + token);
+        await Task.Delay(2500);
+        r = await AwaitCapture("order", before, 15000);
+        DebugDump("SPA-order(retry)", r);
         return r;
     }
 
