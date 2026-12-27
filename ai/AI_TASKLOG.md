@@ -4,7 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
-| 27-12-2026 20:41:09 | [T76: Check-in stuck on "opens later" + hourly cadence (stale timer-label seed; order fetch no-ops on same URL)](#task-t76-check-in-stuck-on-opens-later--hourly-cadence-stale-timer-label-seed-order-fetch-no-ops-on-same-url) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/6 | 31m | none |
+| 27-12-2026 20:41:09 | [T76: Check-in stuck on "opens later" + hourly cadence (stale timer-label seed; order fetch no-ops on same URL)](#task-t76-check-in-stuck-on-opens-later--hourly-cadence-stale-timer-label-seed-order-fetch-no-ops-on-same-url) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 37m | none |
 | 27-12-2026 04:42:56 | [T75: Green verdict ranks must start at the NON-confirmed staff (confirmed seats don't consume open seats)](#task-t75-green-verdict-ranks-must-start-at-the-non-confirmed-staff-confirmed-seats-dont-consume-open-seats) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 31m | none |
 | 26-12-2026 20:24:31 | [T74: Drop the `--no-update-check` alias (user no longer needs it)](#task-t74-drop-the---no-update-check-alias-user-no-longer-needs-it) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">chore</span> | 4/4 | 14m | none |
 | 26-12-2026 20:20:09 | [T73: Check-in label stuck on countdown fallback (anchor not seeded + leg-match mismatch)](#task-t73-check-in-label-stuck-on-countdown-fallback) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 18m | none |
@@ -22,12 +22,12 @@
 
 ## Task T76: Check-in stuck on "opens later" + hourly cadence (stale timer-label seed; order fetch no-ops on same URL)
 
-- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Status**: <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span>
 - **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
 - **Created**: 27-12-2026 20:41:09
-- **Last Updated**: 27-12-2026 21:12:00
-- **Time Spent**: 31m
-- **Branch**: [`fix/ai-checkin-open-stale-seed`](https://github.com/HectorBravo/gadgets/tree/fix/ai-checkin-open-stale-seed)
+- **Last Updated**: 27-12-2026 21:18:00
+- **Time Spent**: 37m
+- **Branch**: [`fix/ai-checkin-open-stale-seed`](https://github.com/HectorBravo/gadgets/tree/fix/ai-checkin-open-stale-seed) → merged to `main` ([`2728cae`](https://github.com/HectorBravo/gadgets/commit/2728cae)), branch removed
 - **Commit(s)**: [`4209ba6`](https://github.com/HectorBravo/gadgets/commit/4209ba6) (log), [`0c6e8bc`](https://github.com/HectorBravo/gadgets/commit/0c6e8bc) (fix)
 - **Blockers**: none
 - **Findings & Notes**:
@@ -38,6 +38,7 @@
   - **Fix**: (a) `GetOrderViaSpa(token, refreshToken?)` 2-pass like the load path (about:blank remount + fresh token retry); MainWindow passes `GetTokenAsync(forceFresh:true)`. (b) stale-seed guard: `timer-label` + `CheckinAt <= now` (+ not checked in, not landed) counts as OPEN in `FlightCheckinOpen` (→ 5-min cadence) and renders the orange open link ("Check-in is open"; close time arrives with the next fresh order) in `RouteBlock`.
   - **Verified live (deployed 20:48, PID 19068)**: gate.log cycles 20:44:40 → 20:49:48 → 20:55:13 (~5 min apart, was 60 min); every cycle `leg=ST2 lbl='within-window-label'` (order fetch succeeding). The check-in row is HIDDEN now because the user IS checked in (load capture: `HECTOR BRAVO GARCIA checkedIn=green-tick`) — by design ("hidden once checked in"); the afternoon complaint was the stale `timer-label` seed while order fetches failed.
   - **Verified GUI (fixture mode)**: test exe at `c:\temp\...\test` with `UseFixtures=true` (config flipped+restored; the user's running instance REWRITES the config from its memory — flip+launch must be atomic or it clobbers), order fixture ST2 = `timer-label` 0d0h0m (anchor = now → elapsed): renders orange **"Check-in is open"** (screenshot `fixture_pw.png`). Capture gotcha: `CopyFromScreen` shows whatever terminal pane is on top (screen is full of terminals, even after TOPMOST); `PrintWindow(hwnd, hdc, PW_RENDERFULLCONTENT=2)` captures the layered gadget correctly regardless of z-order.
+  - **Ship**: merged FF to `main` ([`2728cae`](https://github.com/HectorBravo/gadgets/commit/2728cae), user-approved); release **etihad-flights/20261227_2116** (zip = the stamped single-file exe); `bin\EtihadFlights.exe` synced to that build and relaunched (PID 58520, 21:17) — stamp = newest release tag so the updater stays put. `gh release create --target <short-sha>` 422s ("target_commitish is invalid") — omit `--target` after pushing main (default-branch HEAD is the merge commit anyway).
 
 ### User Confirmations
 
@@ -57,7 +58,7 @@ None yet.
 - [x] Subtask 3 — build (dotnet publish, stamped)
 - [x] Subtask 4 — GUI screenshot verification (fixture: orange "Check-in is open"; live: 5-min cadence in gate.log)
 - [x] Subtask 5 — deploy to install dir + relaunch; verify 5-min cadence via gate.log
-- [ ] Subtask 6 — commit log+code, push branch; merge+release per user
+- [x] Subtask 6 — commit log+code, push branch; merge+release per user
 
 ### Full Context Notes for AI Agents
 
