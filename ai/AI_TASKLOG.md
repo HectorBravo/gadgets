@@ -28,7 +28,7 @@
 - **Last Updated**: 27-12-2026 21:12:00
 - **Time Spent**: 31m
 - **Branch**: [`fix/ai-checkin-open-stale-seed`](https://github.com/HectorBravo/gadgets/tree/fix/ai-checkin-open-stale-seed)
-- **Commit(s)**: pending
+- **Commit(s)**: [`4209ba6`](https://github.com/HectorBravo/gadgets/commit/4209ba6) (log), [`0c6e8bc`](https://github.com/HectorBravo/gadgets/commit/0c6e8bc) (fix)
 - **Blockers**: none
 - **Findings & Notes**:
   - **User**: "the etihad gadget now still shows that the checkin opens later on today, but it's already open since some hours ago … probably because of this the updater happens only once per hour instead of every 5 minutes when checkin is open."
