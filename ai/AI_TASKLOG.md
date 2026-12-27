@@ -4,6 +4,7 @@
 
 | Created | Task | Status | Type | Subtasks | Time Spent | Blockers |
 |---------|------|--------|------|----------|------------|----------|
+| 27-12-2026 20:41:09 | [T76: Check-in stuck on "opens later" + hourly cadence (stale timer-label seed; order fetch no-ops on same URL)](#task-t76-check-in-stuck-on-opens-later--hourly-cadence-stale-timer-label-seed-order-fetch-no-ops-on-same-url) | <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 5/6 | 31m | none |
 | 27-12-2026 04:42:56 | [T75: Green verdict ranks must start at the NON-confirmed staff (confirmed seats don't consume open seats)](#task-t75-green-verdict-ranks-must-start-at-the-non-confirmed-staff-confirmed-seats-dont-consume-open-seats) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 31m | none |
 | 26-12-2026 20:24:31 | [T74: Drop the `--no-update-check` alias (user no longer needs it)](#task-t74-drop-the---no-update-check-alias-user-no-longer-needs-it) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#57606a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">chore</span> | 4/4 | 14m | none |
 | 26-12-2026 20:20:09 | [T73: Check-in label stuck on countdown fallback (anchor not seeded + leg-match mismatch)](#task-t73-check-in-label-stuck-on-countdown-fallback) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 6/6 | 18m | none |
@@ -16,6 +17,54 @@
 | 25-12-2026 21:55:00 | [T66: Load/priority gate blocks timer-label staff flights](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights) | <span style="background-color:#22863a;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">done</span> | <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span> | 4/4 | 10m | none |
 
 > ✅ **1 completed task(s)** — [View completed tasks](#completed-tasks) · [T66](#task-t66-loadpriority-gate-blocks-timer-label-staff-flights)
+
+---
+
+## Task T76: Check-in stuck on "opens later" + hourly cadence (stale timer-label seed; order fetch no-ops on same URL)
+
+- **Status**: <span style="background-color:#0969da;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">in_progress</span>
+- **Type**: <span style="background-color:#9e6a03;color:#fff;padding:2px 8px;border-radius:12px;font-size:12px;">fix</span>
+- **Created**: 27-12-2026 20:41:09
+- **Last Updated**: 27-12-2026 21:12:00
+- **Time Spent**: 31m
+- **Branch**: [`fix/ai-checkin-open-stale-seed`](https://github.com/HectorBravo/gadgets/tree/fix/ai-checkin-open-stale-seed)
+- **Commit(s)**: pending
+- **Blockers**: none
+- **Findings & Notes**:
+  - **User**: "the etihad gadget now still shows that the checkin opens later on today, but it's already open since some hours ago … probably because of this the updater happens only once per hour instead of every 5 minutes when checkin is open."
+  - **Live evidence** (`%TEMP%\etihad_debug`): `capture_order.json` (27-12 20:39) shows ST2 MAD→AUH 28 Dec = `within-window-label` (check-in OPEN, countdown 26h25m → close). `gate.log`: order fetch FAILED 11 consecutive cycles 09:40→18:58 today (`leg='' lbl=''`) while `load_probe.log` shows the LOAD fetch succeeded every cycle. Check-in actually opened ~14:42 (T72/T73 anchor); all afternoon the gadget rendered the seeded stale `timer-label` ("Check-in opens 27 Dec 14:42" — a past time) and held the 60-min slow cadence.
+  - **Root cause 1 (fetch)**: `EtihadBrowser.GetOrderViaSpa` navigates the SPA host to `Landing#encryptedParameters=<token>` once and waits 15 s for a new order XHR. Navigating to the SAME tokenized URL is a no-op for the SPA (no remount → no new XHR) — the exact trap `GetLoadViaSpa` documents and solves with an `about:blank` + fresh-token 2nd pass. Hence order failed all night while load (2-pass) succeeded.
+  - **Root cause 2 (stale seed trusted blindly)**: `FlightCheckinOpen` and the `RouteBlock` label switch trust `timer.LabelKey` only. A `timer-label` whose anchored open moment (`CheckinAt`) has PASSED is in fact open — the site flips labelKey on its next successful fetch, but while fetches fail the seed renders "opens <past time>" forever and `Schedule` keeps 60 min.
+  - **Fix**: (a) `GetOrderViaSpa(token, refreshToken?)` 2-pass like the load path (about:blank remount + fresh token retry); MainWindow passes `GetTokenAsync(forceFresh:true)`. (b) stale-seed guard: `timer-label` + `CheckinAt <= now` (+ not checked in, not landed) counts as OPEN in `FlightCheckinOpen` (→ 5-min cadence) and renders the orange open link ("Check-in is open"; close time arrives with the next fresh order) in `RouteBlock`.
+  - **Verified live (deployed 20:48, PID 19068)**: gate.log cycles 20:44:40 → 20:49:48 → 20:55:13 (~5 min apart, was 60 min); every cycle `leg=ST2 lbl='within-window-label'` (order fetch succeeding). The check-in row is HIDDEN now because the user IS checked in (load capture: `HECTOR BRAVO GARCIA checkedIn=green-tick`) — by design ("hidden once checked in"); the afternoon complaint was the stale `timer-label` seed while order fetches failed.
+  - **Verified GUI (fixture mode)**: test exe at `c:\temp\...\test` with `UseFixtures=true` (config flipped+restored; the user's running instance REWRITES the config from its memory — flip+launch must be atomic or it clobbers), order fixture ST2 = `timer-label` 0d0h0m (anchor = now → elapsed): renders orange **"Check-in is open"** (screenshot `fixture_pw.png`). Capture gotcha: `CopyFromScreen` shows whatever terminal pane is on top (screen is full of terminals, even after TOPMOST); `PrintWindow(hwnd, hdc, PW_RENDERFULLCONTENT=2)` captures the layered gadget correctly regardless of z-order.
+
+### User Confirmations
+
+**Pending (awaiting user response):**
+
+None yet.
+
+**Confirmed (user provided):**
+
+- (27-12-2026 20:41) "review the code that checks it … investigate that and fix it"
+- (standing, T74/T75 logs) gadget in `D:\Archivos de programa\gadgets\` may be killed + replaced + relaunched to apply fixes without waiting for merge+release.
+
+### Subtasks / Plan
+
+- [x] Subtask 1 — `GetOrderViaSpa`: about:blank remount + fresh-token retry pass (mirror `GetLoadViaSpa`)
+- [x] Subtask 2 — stale-seed open guard in `FlightCheckinOpen` (cadence) and `RouteBlock` (label)
+- [x] Subtask 3 — build (dotnet publish, stamped)
+- [x] Subtask 4 — GUI screenshot verification (fixture: orange "Check-in is open"; live: 5-min cadence in gate.log)
+- [x] Subtask 5 — deploy to install dir + relaunch; verify 5-min cadence via gate.log
+- [ ] Subtask 6 — commit log+code, push branch; merge+release per user
+
+### Full Context Notes for AI Agents
+
+> **Symptom chain**: order fetch fails (same-URL no-op) → `order=null` → views seeded from `_lastEnrich` (stale `timer-label` + `CheckinAt` anchor) → label renders "Check-in opens <past>" and `FlightCheckinOpen=false` → `Schedule(false)` = 60 min. Evidence: `gate.log` 11× `leg=''` overnight vs `load_probe.log` success every cycle (load has the 2-pass remount).
+> **Code map**: `MainWindow.cs` — `LoadDataAsync` order fetch ~line 298 (`_browser.GetOrderViaSpa(token)`); anchor block ~line 314 (`v.CheckinAt = DateTime.Now.Add(TimeSpan(Days,Hours,Mins,0))`); `FlightCheckinOpen` ~line 1044; `FlightNeedsFastRefresh` ~line 1033 (drives `Schedule` ~line 1004, `RefreshMinutes=5` / `SlowRefreshMinutes=60` in `Settings.cs`); `RouteBlock` label switch ~line 1179 (`timer-label`/`within-window-label`/`checkin-closed-label`, `open` → orange link + persistent `chk:` flash). `EtihadBrowser.cs` — `GetOrderViaSpa` ~line 614 (single nav + `AwaitCapture("order",…,15000)`); `GetLoadViaSpa` ~line 635 (proven 2-pass: about:blank → fresh token → nav); `GetTokenAsync(bookingId, forceFresh)` ~line 148; `Landing` const ~line 52.
+> **Live state at investigation (27-12 ~20:40)**: PID 36304 running since 08:38; order capture 20:39 = within-window (26h25m to close ≈ 28 Dec 23:04 local); window opened ~14:42 per the T72/T73 anchor.
+> **Deploy trap (T74)**: stamp the deployed exe with the newest release tag (`etihad-flights/20261227_0455`) or launch with `GADGET_NO_AUTO_UPDATE=1`, else it self-installs an older release.
 
 ---
 
