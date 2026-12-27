@@ -23,11 +23,15 @@ Shows, per upcoming trip:
   minutes stale.
 - **LISTING** — staff priority listing merged across cabins: priority
   (economy/business), name, status (`Con`firmed / `Acc`epted / `Lis`ted /
-  `Not` accepted), checked-in tick, seat. A granted entry (Confirmed/Accepted
-  **with** a seat assigned) shows no priority number; a Confirmed entry whose
-  seat is not assigned yet ranks like a listed one. The seat column shows
-  whatever the load & priority data provides (business can already have a
-  confirmed seat for the first passenger). Your own row is highlighted in green.
+  `Not` accepted), checked-in tick, seat. Confirmed/Accepted entries show no
+  priority number and are always green — their seat is committed (counted in
+  booked), so they do NOT consume the open-seat allotment. Non-confirmed staff
+  rank from 1 after them; the verdict color then reflects the OPEN seats
+  (capacity − booked): green within the open count, blue when paid no-shows at
+  check-in close are needed, red when the checked-in count kicks them out. The
+  seat column shows whatever the load & priority data provides (business can
+  already have a confirmed seat for the first passenger). Your own row is
+  highlighted in green.
 
 Changed values **flash until you click the gadget** (a later update re-flashes
 with the new value). The "updated HH:mm:ss" stamp moves at every stage that

@@ -699,15 +699,15 @@ public class MainWindow : GadgetWindow<EtihadSettings>
             var bizMap = bizList.ToDictionary(e => e.LastName + "|" + e.FirstName);
             var ecoCab = load.Load?.CabinCounters?.FirstOrDefault(c => c.CabinName == "economy");
             var bizCab = load.Load?.CabinCounters?.FirstOrDefault(c => c.CabinName == "business");
-            // The site numbers priorities from 1 INCLUDING the GRANTED staff — entries the site
-            // shows without a priority number. GRANTED means Confirmed/Accepted WITH a seat
-            // assigned in the load data (relaxed 2026-12-25: the status alone does NOT imply a
-            // seat — economy staff can be Confirmed with the seat not assigned yet — and
-            // business CAN already have a confirmed seat for the first passenger). The verdict
-            // needs the rank AMONG LISTED staff only, so count the granted entries ahead and
-            // subtract them (first listed staff after 5 granted = 1).
-            int confirmedAhead = ecoList.Count(SeatGranted);
-            int bizAhead = bizList.Count(SeatGranted);
+            // The site numbers priorities from 1 INCLUDING the Confirmed/Accepted staff — even
+            // while their seat field is still "-" (capture 2026-12-27: D CAL + S RUI Confirmed
+            // seat="-" prio=null occupy slots 1-2; the first Listed carries raw prio 3). The
+            // verdict needs the rank AMONG UNCONFIRMED staff, so subtract EVERY confirmed/
+            // accepted entry ahead. User 2026-12-27: confirmed staff already hold a seat
+            // (counted in booked) — they do NOT consume the open-seat allotment; the green
+            // ranks start from the non-confirmed ones (first listed after 2 confirmed = 1).
+            int confirmedAhead = ecoList.Count(Granted);
+            int bizAhead = bizList.Count(Granted);
             // Passengers listed ONLY in business (no economy entry) get their own rows — e.g.
             // the first business passenger, confirmed with a seat assigned: invisible before,
             // because the listing iterated the economy entries only.
@@ -732,7 +732,7 @@ public class MainWindow : GadgetWindow<EtihadSettings>
             }
             foreach (var e in ecoList)
             {
-                int? effPri = SeatGranted(e) ? null
+                int? effPri = Granted(e) ? null
                     : e.Priority.HasValue ? e.Priority - confirmedAhead : null;
                 ListingRow(lg, k, row, e, bizMap.GetValueOrDefault(e.LastName + "|" + e.FirstName),
                     ecoCab, bizCab, effPri, bizAhead);
@@ -774,16 +774,17 @@ public class MainWindow : GadgetWindow<EtihadSettings>
         var self = e ?? biz!;   // identity/seat/check-in source: the economy entry, or the business-only one
         var pc = self.IsCurrentStaffTraveler ? Theme.Yellow : Theme.Blue;
         // per-cabin fly-ability verdict (independent — never mixed across cabins), using the
-        // rank AMONG LISTED staff (ecoEffPri/bizEffPri): green = safe vs booked (incl. GRANTED
-        // staff — Confirmed/Accepted WITH a seat assigned, whose granted seat already counts as
-        // booked), blue = LUCKY (needs paid no-shows at check-in close), red = checked-in count
-        // kicks them out. Confirmed/Accepted WITHOUT a seat is NOT granted: it ranks and gets a
-        // verdict like a listed entry (relaxed 2026-12-25). Business granted entries (seat
-        // assigned, e.g. the first passenger) are subtracted ahead like economy. Only the NAME
-        // keeps a distinct identity color (yellow for me).
+        // rank AMONG UNCONFIRMED staff (ecoEffPri/bizEffPri): green = safe vs booked (incl.
+        // GRANTED staff — Confirmed/Accepted, whose committed seat already counts as booked),
+        // blue = LUCKY (needs paid no-shows at check-in close), red = checked-in count kicks
+        // them out. Confirmed/Accepted entries get the green verdict WITHOUT a computed rank —
+        // they hold a seat and are NOT part of the open-seat allotment (user 2026-12-27: the
+        // green ranks start from the non-confirmed ones). Business granted entries (e.g. the
+        // confirmed first passenger) are subtracted ahead like economy. Only the NAME keeps a
+        // distinct identity color (yellow for me).
         var ecoV = StaffVerdict(ecoEffPri, ecoCab, Theme.Green);
         int? bizEffPri = biz == null ? null
-            : SeatGranted(biz) ? null
+            : Granted(biz) ? null
             : biz.Priority.HasValue ? biz.Priority - bizAhead : null;
         var bizV = biz == null ? Theme.Green : StaffVerdict(bizEffPri, bizCab, Theme.Green);
         string fn = self.FirstName ?? "", ln = self.LastName ?? "";
@@ -850,23 +851,29 @@ public class MainWindow : GadgetWindow<EtihadSettings>
         return string.Join(" ", parts);
     }
 
-    /// <summary>A load/priority entry is GRANTED when the site shows it without a priority
-    /// number — status Confirmed/Accepted AND a seat already assigned in the load data.
-    /// Relaxed 2026-12-25: the status alone does NOT imply a seat (economy staff can be
-    /// Confirmed with the seat not assigned yet), and business CAN have a confirmed seat
-    /// (e.g. the first passenger), so the seat field decides.</summary>
+    /// <summary>FLYING status — Confirmed/Accepted: the seat is committed (the site shows
+    /// these entries without a priority number and counts them in the booked total, even
+    /// while the seat field is still "-"). Such entries occupy priority slots ahead of the
+    /// listed staff (subtracted in confirmedAhead/bizAhead) and get the green verdict
+    /// without a computed rank — user 2026-12-27: they do NOT consume the open-seat
+    /// allotment; the green ranks start from the non-confirmed ones.</summary>
+    private static bool Granted(StaffEntry s) => s.Status is "Confirmed" or "Accepted";
+
+    /// <summary>Seat FIELD assigned in the load data — drives the Seat column and the
+    /// blank-priority display only (the site shows the number only while the seat is
+    /// unassigned). The verdict/counting uses Granted (status), not this.</summary>
     private static bool SeatGranted(StaffEntry s) =>
         s.Status is "Confirmed" or "Accepted" && !string.IsNullOrWhiteSpace(s.Seat) && s.Seat != "-";
 
     /// <summary>Fly-ability verdict per cabin (economy and business are independent).
     /// green = safe against the BOOKED count (effPri ≤ cap − booked), or granted
-    /// (Confirmed/Accepted WITH a seat assigned — already counted in booked — no priority);
+    /// (Confirmed/Accepted — committed seat already counted in booked — no priority);
     /// blue = LUCKY — cannot make it against booked, but paid no-shows at check-in close
     /// free seats that may reach them (effPri ≤ cap − checked-in);
     /// red = the checked-in count kicks them out (effPri > cap − checked-in).
-    /// `effPri` is the rank AMONG LISTED staff: the site numbers priorities from 1 including
-    /// granted staff, so the first listed staff (e.g. displayed 6 after 5 granted) is rank 1.
-    /// Confirmed/Accepted WITHOUT a seat is NOT granted — it gets a computed rank/verdict.</summary>
+    /// `effPri` is the rank AMONG UNCONFIRMED staff: the site numbers priorities from 1
+    /// including the confirmed staff, so the first listed staff (e.g. displayed 3 after
+    /// 2 confirmed) is rank 1 and competes for the OPEN seats (cap − booked).</summary>
     private static System.Windows.Media.Brush StaffVerdict(int? effPri, CabinCounters? cab, System.Windows.Media.Brush baseB)
     {
         if (effPri == null || cab == null) return baseB;
